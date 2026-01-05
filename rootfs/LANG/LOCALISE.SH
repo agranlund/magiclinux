@@ -1,10 +1,22 @@
+#!/bin/bash
+
 # Localise MagiC root fs
 # Note that this script can be run from anywhere.
-# Note that macOS only knows "-v" and "-n" and not "--verbose" and "--update=none".
 # TODO: should run recursively
 
+# Note that macOS only knows "-v" and "-n" and not "--verbose" and "--update=none".
+if [[ "${OSTYPE}" == "linux-gnu"* ]]; then
+    OPT_UPDATE_NONE='--update=none'
+    OPT_VERBOSE='--verbose'
+elif [[ "$OSTYPE" == "darwin"* ]]; then
+    OPT_UPDATE_NONE='-n'
+    OPT_VERBOSE='-v'
+else
+    OPT_UPDATE_NONE='-n'
+    OPT_VERBOSE='-v'
+fi
 
-#VERBOSE="-v"
+#VERBOSE=$OPT_VERBOSE
 VERBOSE=""
 
 if [ "$#" -eq 1 ]; then
@@ -26,8 +38,8 @@ if [ "$#" -eq 1 ]; then
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.PRG ../GEMSYS/GEMDESK/
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.TXT ../GEMSYS/GEMDESK/
         # do not overwrite application database, if exists
-        cp $VERBOSE -pn $CODE/GEMSYS/GEMDESK/APPLICAT.DAT ../GEMSYS/GEMDESK/ 2>/dev/null
-        cp $VERBOSE -pn $CODE/GEMSYS/GEMDESK/APPLICAT.INF ../GEMSYS/GEMDESK/
+        cp $VERBOSE -p $OPT_UPDATE_NONE $CODE/GEMSYS/GEMDESK/APPLICAT.DAT ../GEMSYS/GEMDESK/ 2>/dev/null
+        cp $VERBOSE -p $OPT_UPDATE_NONE $CODE/GEMSYS/GEMDESK/APPLICAT.INF ../GEMSYS/GEMDESK/
     fi
 else
     echo "usage: LOCALISE.SH DE|EN|FR"
