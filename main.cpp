@@ -17,7 +17,7 @@
 #endif
 
 #if !defined(DEFAULT_CONFIG)
-#define DEFAULT_CONFIG "~/.config/magiclinux.conf"
+#define DEFAULT_CONFIG "~/.config/magic-on-linux.conf"
 #endif
 
 
@@ -55,7 +55,7 @@ static void print_opt(const struct option *options)
     {
         "                     display help text and exit",
         "       open configuration file in editor and exit",
-        "              configuration file (default: ~/.config/magiclinux.conf)",
+        "              configuration file (default: ~/.config/magic-on-linux.conf)",
         "             write configuration file with default values and exit",
         "   Atari compatibility mode st-low/mid/high, overrides --geometry",
         "     size wxh and colour mode m (mono/4/16/16ip/256/hc/tc)",
@@ -342,6 +342,9 @@ static int localise(const char *arg_lang)
     {
         arg_lang = Preferences::AtariLanguage;
     }
+
+    // An empty language string means default, i.e. no checks here.
+    // The "0" is for backward compatibility only.
     if ((arg_lang[0] != '\0') && (arg_lang[0] != '0'))
     {
         // Note that the shell script converts language code to uppercase.
