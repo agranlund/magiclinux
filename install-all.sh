@@ -16,6 +16,7 @@ sudo make install
 popd
 echo "register MIME type and icon for Atari executables ..."
 sudo ./install-program-mime-types.sh
+sudo ./install-cartridge-mime-types.sh
 if [ -f "/usr/local/share/mime/packages/hatari.xml" ]; then
     echo "Hatari is installed. Please read instructions in ./install-image-mime-types.sh"!
 else
