@@ -74,26 +74,26 @@ void CDebug::_DebugPrint(const char *head, const char *format, va_list arglist)
 
 	s = line + strlen(line);
 	vsprintf(s, format, arglist);
-	// Steuerzeichen entfernen
-	while((s = strchr(line, '\r')) != NULL)
+
+	// Remove line breaks from input
+	while((s = strchr(line, '\r')) != nullptr)
 	{
 		memmove(s, s+1, strlen(s+1) + 1);
 	}
-
-	while((s = strchr(line, '\n')) != NULL)
+	while((s = strchr(line, '\n')) != nullptr)
 	{
 		memmove(s, s+1, strlen(s+1) + 1);
 	}
 
 	if (dbgFile != nullptr)
 	{
-		// Zeilenende
-		strcat(line, "\r\n");
+		// all line break
+		strcat(line, "\n");
 		(void) fwrite(line, 1, strlen(line), dbgFile);
 	}
 	else
 	{
-		fprintf(dbgFile, "%s\n", line);
+		fprintf(stderr, "%s\n", line);
 	}
 }
 
