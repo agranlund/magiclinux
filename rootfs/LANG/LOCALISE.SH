@@ -32,8 +32,10 @@ if [ "$#" -eq 1 ]; then
         exit 1
     fi
     if [ $STATUS -eq 1 ]; then
-        # overwrite all programs and kernel
+        # overwrite all programs, documents and kernel
         cp $VERBOSE -pf $CODE/MAGICLIN.OS ../
+        cp $VERBOSE -pf $CODE/EXTRAS/*.INF ../EXTRAS/
+        cp $VERBOSE -pf $CODE/EXTRAS/AES_LUPE/*.TXT ../EXTRAS/AES_LUPE/
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.RSC ../GEMSYS/GEMDESK/
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.PRG ../GEMSYS/GEMDESK/
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.TXT ../GEMSYS/GEMDESK/

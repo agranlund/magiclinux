@@ -48,3 +48,12 @@ Trying to resolve macOS's incompatible "cp" options.
 
 Some compiler warning solved.
 Cartridge ROM support with MIME type, icon, command line and "Open with".
+
+2026-01-10
+
+FLOCK_OK removed from rootfs, it's only relevant for real hardware.
+German COPS.ACC 1.08 updated to multilingual 1.09
+AES_LUPE.TXT translated to English. However, no French and no localised executable.
+MAGX.INF localised from [https://github.com/th-otto/MagicMac/tree/master/doc/usage]
+Crash in debug output resolved.
+Next steps: localise PDLG and tidy-up CPXs.

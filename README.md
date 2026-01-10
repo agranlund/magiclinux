@@ -179,8 +179,11 @@ The MagicOnLinux emulator is licensed according to GPLv3, see LICENSE file.
 **AtariX application for older macOS, multilingual root FS and sources**
 see: https://gitlab.com/AndreasK/AtariX
 
-**Atari Sources**
+**My Atari Sources**
 see: https://gitlab.com/AndreasK/Atari-Mac-MagiC-Sources
+
+**Foreign Atari Sources**
+see: https://github.com/freemint/cops
 
 **Musashi 68k emulator in C**
 Copyright 1998-2002 Karl Stenerud

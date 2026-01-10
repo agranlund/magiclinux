@@ -1,3 +1,9 @@
+ROMDRVR
+=======
+
+Does not support Dopendir/readdir(). Must be used from MCMD via "dir".
+
+
 GFABASIC 3.6 hängt in folgender Schleife:
 
 lblA7E4:
