@@ -24,6 +24,7 @@
 
 #include "config.h"
 #include "Debug.h"
+#include "Globals.h"
 #include "emulation_globals.h"
 #include "MagiCScreen.h"
 #include "preferences.h"
