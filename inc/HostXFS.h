@@ -156,21 +156,6 @@ class CHostXFS
         UINT32  fd_dev;                // MX_DEV *fd_dev
     } __attribute__((packed));
 
-    /*
-     * MagiC internal file open modes.
-     * NOINHERIT is not supported, because according to GEMDOS rules only
-     * handles 0..5 are inherited to child processes.
-     * HiByte used like in MiNT
-     */
-
-    #define   OM_RPERM       1
-    #define   OM_WPERM       2
-    #define   OM_EXEC        4
-    #define   OM_APPEND      8
-    #define   OM_RDENY       16
-    #define   OM_WDENY       32
-    #define   OM_NOCHECK     64
-
 
     /// File Descriptor for the Host XFS.
     /// Theoretically this could be expanded, because the Atari side of the XFS (MACXFS.S)

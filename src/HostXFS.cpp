@@ -1035,7 +1035,12 @@ INT32 CHostXFS::hostpath2HostFD
         hostFD->dev = statbuf.st_dev;
         hostFD->ino = statbuf.st_ino;
 
-        *hhdl = HostHandles::allocHostFD(&hostFD);
+        *hhdl = HostHandles::allocHostFD(&hostFD, OM_NOCHECK);
+        if (*hhdl == 0xffff)
+        {
+            DebugError2("() -> EACCDN");
+            return EACCDN;
+        }
         DebugInfo2("() : host fd = %d", hostFD->fd);
     }
 
@@ -1579,7 +1584,7 @@ INT32 CHostXFS::xfs_fopen
 {
     (void) attrib;
 
-    DebugInfo2("(name = \"%s\", drv = %u, omode = %d, attrib = %d)", name, drv, omode, attrib);
+    DebugInfo2("(name = \"%s\", drv = %u, omode = 0x%04x, attrib = %d)", name, drv, omode, attrib);
     CHK_DRIVE(drv)
     GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
     CONV8p3(drv, name, host_name)
@@ -1626,6 +1631,10 @@ INT32 CHostXFS::xfs_fopen
         }
         host_oflags |= O_TRUNC;
     }
+    if (omode & _ATARI_O_EXCL)
+    {
+        host_oflags |= O_EXCL;
+    }
 
     /*
     so far ignore these
@@ -1662,9 +1671,15 @@ INT32 CHostXFS::xfs_fopen
     file_hostFD->dev = statbuf.st_dev;
     file_hostFD->ino = statbuf.st_ino;
 
-    hhdl = HostHandles::allocHostFD(&file_hostFD);
+    static const uint32_t omode_mask = OM_RPERM | OM_WPERM | OM_RDENY | OM_WDENY | OM_NOCHECK;
 
-    assert(hhdl <= 0xfffff);
+    hhdl = HostHandles::allocHostFD(&file_hostFD, omode & omode_mask);
+    if (hhdl == 0xffff)
+    {
+        DebugError2("() -> EACCDN");
+        return EACCDN;
+    }
+
     DebugInfo2("() -> %d", hhdl);
     return hhdl;
 }
@@ -2043,7 +2058,7 @@ INT32 CHostXFS::xfs_attrib(uint16_t drv, MXFSDD *dd, const unsigned char *name, 
  *
  * @return E_OK or 32-bit negative error code
  *
- * @note We could that implement later, but it has not much use.
+ * @note We could implement that, but an emulator should not do things like this.
  *
  ************************************************************************************************/
 INT32 CHostXFS::xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name,
@@ -2054,6 +2069,7 @@ INT32 CHostXFS::xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name,
     GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
     CONV8p3(drv, name, host_name)
 
+    #if 0
     if ((uid == 0) || (gid == 0))
     {
         DebugWarning2("() : invalid uid %u or gid %u", uid, gid);
@@ -2066,6 +2082,12 @@ INT32 CHostXFS::xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name,
         DebugWarning2("() : fchownat(%s) -> %s", host_name, strerror(errno));
         return CConversion::host2AtariError(errno);
     }
+    #else
+    (void) dir_fd;
+    (void) host_name;
+    (void) uid;
+    (void) gid;
+    #endif
 
     return E_OK;
 }

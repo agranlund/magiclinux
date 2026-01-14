@@ -39,6 +39,7 @@ struct HostFD
     host_dev_t dev;  // Device, retrieved from struct stat
     host_ino_t ino;  // File serial number (inode), retrieved from struct stat
     int fd;          // open file handle
+    uint32_t mode;   // OM_RPERM, OM_WPERM, OM_RDENY, OM_WDWENY, OM_NOCHECK
     // Maybe better store the host path here?
     // Maybe also store Atari drive here?
 };
@@ -59,7 +60,7 @@ class HostHandles
     static void init();
 
     static HostFD *getFreeHostFD();
-    static uint16_t allocHostFD(HostFD **pfd);
+    static uint16_t allocHostFD(HostFD **pfd, uint32_t mode);
     static void freeHostFD(HostFD *fd);
     static HostFD *getHostFD(uint16_t hhdl);
     static HostFD *findHostFD(host_dev_t dev, host_ino_t ino, uint16_t *hhdl);

@@ -72,6 +72,21 @@ typedef uint32_t PTR32x4_HOST[4];   // might be used as 64 bit function pointer 
 #define _ATARI_O_TRUNC     0x400
 #define _ATARI_O_EXCL      0x800
 
+/*
+* MagiC internal file open modes.
+* NOINHERIT is not supported, because according to GEMDOS rules only
+* handles 0..5 are inherited to child processes.
+* HiByte used like in MiNT
+*/
+
+#define   OM_RPERM       1
+#define   OM_WPERM       2
+#define   OM_EXEC        4
+#define   OM_APPEND      8
+#define   OM_RDENY       0x10
+#define   OM_WDENY       0x20
+#define   OM_NOCHECK     0x40
+
 /* supported Dcntl modes (Mag!X specific!) */
 #define KER_GETINFO 	        0x0100
 #define KER_INSTXFS             0x0200

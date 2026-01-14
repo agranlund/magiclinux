@@ -57,3 +57,10 @@ AES_LUPE.TXT translated to English. However, no French and no localised executab
 MAGX.INF localised from [https://github.com/th-otto/MagicMac/tree/master/doc/usage]
 Crash in debug output resolved.
 Next steps: localise PDLG and tidy-up CPXs.
+
+2026-01-14
+
+Added forgotten MCMD.TOS to localise script.
+Do not re-use open host file handles.
+Process Fopen() modes O_DENY*** and O_EXCL.
+Do no longer process xfs_fchown(), as this is not suitable for an emulator.

@@ -35,6 +35,7 @@
 // program headers
 #include "Globals.h"
 #include "Debug.h"
+#include "Atari.h"
 #include "HostHandles.h"
 
 
@@ -78,22 +79,24 @@ HostFD *HostHandles::getFreeHostFD()
 
 /** **********************************************************************************************
  *
- * @brief Allocate a free host FD or co-use an already opened one
+ * @brief Allocate a free host FD or cancel it in case of access conflict
  *
  * @param[in,out] pfd       in: host FD, whose refcnt is still zero, out: allocated host FD
+ * @param[in]     mode      OM_RPERM, OM_WPERM, OM_RDENY, OM_WDWENY, OM_NOCHECK
  *
  * @return host FD handle, 16 bits are suitable for old MAC_XFS API
  *
- * @note When using an already opened host FD, its reference counter is incremented,
- *       and the pointer is changed to that one.
+ * @note Used for directories, by hostpath2HostFD(), and for files, by xfs_fopen()
  *
  ************************************************************************************************/
-uint16_t HostHandles::allocHostFD(HostFD **pfd)
+uint16_t HostHandles::allocHostFD(HostFD **pfd, uint32_t mode)
 {
     HostFD *fd = *pfd;
     assert(fd->ref_cnt == 0);
     uint16_t handle = 0xffff;
     HostFD *p = fdTab;
+    DebugInfo2("(fd = %d, mode = 0x%04x)", fd->fd, mode);
+
     for (unsigned n = 0; n < HOST_HANDLE_NUM; n++, p++)
     {
         if (p == fd)
@@ -106,30 +109,26 @@ uint16_t HostHandles::allocHostFD(HostFD **pfd)
             // check if this descriptor references the same file or directory
             if ((p->dev == fd->dev) &&
                 (p->ino == fd->ino))
-               {
-                    // FWFR it seems to happen, that we get the same file descriptor
-                    // for the same directory. Thus we may not close it here,
-                    // we just use the existing HostFD.
-                    if (p->fd == fd->fd)
+            {
+                if (!(p->mode & OM_NOCHECK) || !(mode & OM_NOCHECK))
+                {
+                    // old or new owner wants to deny concurrent access
+                    // e.g. 0x0001 and 0x0023 should not conflict
+                    if (((p->mode & 3) & ((mode >> 4) & 3)) ||
+                        ((mode & 3) & ((p->mode >> 4) & 3)))
                     {
-                        // new and old host fd are the same?!?
-                        DebugInfo("%s() - FWFR got host fd %d twice", __func__, fd->fd);
-                    }
-                    else
-                    {
-                        // close new host fd, as we can use the old one
-                        DebugInfo("%s() - close new host fd %d", __func__, fd->fd);
+                        DebugError2("() -- File sharing access conflict with fd %d, mode 0x%08x", p->fd, p->mode);
+                        // close new host fd, because access was denied
                         close(fd->fd);  // do not use it
+                        return 0xffff;
                     }
-                    handle = n;     // this one has already been opened, reuse it
-                    fd = p;
-                    *pfd = fd;
-                    break;
                }
+            }
         }
     }
 
     fd->ref_cnt++;
+    fd->mode = mode;
     return handle;
 }
 
