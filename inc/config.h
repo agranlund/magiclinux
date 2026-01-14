@@ -19,10 +19,10 @@
 #ifndef _CONFIG_H_
 #define _CONFIG_H_
 
-#define PROGRAM_NAME "MagicOnLinux v0.91"
-#define VERSION_STRING "0.91"
+#define PROGRAM_NAME "MagicOnLinux v0.92"
+#define VERSION_STRING "0.92"
 #define PROGRAM_VERSION_MAJOR 0
-#define PROGRAM_VERSION_MINOR 91
+#define PROGRAM_VERSION_MINOR 92
 #define MAGIC_KERNEL_API_VERSION  3     // must match the API of the loaded kernel file
 
 #define STE_COLOUR_PALETTE      // STe has additional low bit at positions 3,7 and 11

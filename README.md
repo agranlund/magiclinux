@@ -16,9 +16,7 @@ Basically MagicOnLinux is an extended and improved AtariX with removed GUI and r
 
 Additionally to AtariX and its predecessors, MagicOnLinux has limited hardware emulation, mainly for video registers, for higher compatibility, basic sound for key click and bell, and network support.
 
-# How to Build and Install on Linux (new method, partially tested)
-
-(Use method below, if it does not work!)
+# How to Build and Install on Linux
 
 - git clone https://gitlab.com/AndreasK/magiclinux
 - cd magiclinux
@@ -34,6 +32,8 @@ Then:
 This should build the emulator program, install it and also register the respective file types and icons.
 Finally the Atari root filesystem (C:) is created, populated and configured for your default language.
 
+In case of problems you may run the commands, included in the shell script, one-by-one.
+
 Alternative root filesystems can be found here: https://tho-otto.de/snapshots/magicmac/.
 Make sure that the MAGICLIN.OS files match!
 
@@ -46,52 +46,6 @@ Optionaly edit install-rootfs.sh to change rootfs path or initial Atari language
 
 - Follow the instructions in MACOS.txt.
 - ./install_rootfs.sh
-
-
-# Old Method: How To Build (Linux, tested with Ubuntu 24.04)
-
-- sudo apt install libsdl2-dev libsdl2-mixer-dev gxmessage
-- cd ~/Documents
-- git clone https://gitlab.com/AndreasK/magiclinux
-- git clone https://gitlab.com/AndreasK/AtariX
-- mkdir magiclinux/build
-- pushd magiclinux/build
-- cmake -DCMAKE_BUILD_TYPE=Release ..
-- make
-- popd
-- cp -rp AtariX/src/AtariX-MT/AtariX/rootfs-common Atari-rootfs
-- rm Atari-rootfs/GEMSYS/MFM16M-1fff.SYS
-- rm -rf Atari-rootfs/GEMSYS/OLD
-- mv Atari-rootfs/GEMSYS/NEU/OFF16MOV.OSD Atari-rootfs/GEMSYS/
-- rmdir Atari-rootfs/GEMSYS/NEU
-- mkdir Atari-rootfs/GEMSYS/GEMSCRAP
-- mkdir Atari-rootfs/LANG Atari-rootfs/LANG/DE Atari-rootfs/LANG/EN Atari-rootfs/LANG/FR
-- rsync -a AtariX/src/AtariX-MT/AtariX/English.lproj/rootfs/ Atari-rootfs/LANG/EN/
-- rsync -a AtariX/src/AtariX-MT/AtariX/de.lproj/rootfs/ Atari-rootfs/LANG/DE/
-- rsync -a AtariX/src/AtariX-MT/AtariX/fr.lproj/rootfs/ Atari-rootfs/LANG/FR/
-- cp -p magiclinux/kernel/VDI/DRIVERS/MAC/SRC/MFM4IP.SYS Atari-rootfs/GEMSYS/
-- cp -p magiclinux/kernel/BUILD/EN/MAGICLIN.OS Atari-rootfs/LANG/EN/
-- cp -p magiclinux/kernel/BUILD/DE/MAGICLIN.OS Atari-rootfs/LANG/DE/
-- cp -p magiclinux/kernel/BUILD/FR/MAGICLIN.OS Atari-rootfs/LANG/FR/
-- cp -p magiclinux/kernel/LOCALISE.SH Atari-rootfs/LANG/
-- cp -p magiclinux/rootfs/LANG/DE/GEMSYS/GEMDESK/MAGXDESK.RSC Atari-rootfs/LANG/DE/GEMSYS/GEMDESK/
-- cp -p magiclinux/rootfs/LANG/EN/GEMSYS/GEMDESK/MAGXDESK.RSC Atari-rootfs/LANG/EN/GEMSYS/GEMDESK/
-- cp -p magiclinux/rootfs/LANG/FR/GEMSYS/GEMDESK/MAGXDESK.RSC Atari-rootfs/LANG/FR/GEMSYS/GEMDESK/
-- touch Atari-rootfs/MAGICLIN.OS
-- Atari-rootfs/LANG/LOCALISE.SH EN
-- mv Atari-rootfs MAGIC_C
-
-Replace "LOCALISE.SH EN" with "LOCALISE.SH DE" or "LOCALISE.SH FR" for German or French as initial language. However, the Atari's language can be changed later via config file or command line.
-
-If you like, add cmake parameter -DCMAKE_INSTALL_PREFIX:PATH=/opt for changing the installation directory tree from "/usr/local" to "/opt". Note that installation is an additional, optional, but recommended step, see below.
-
-Optionally adapt some default values in "CMakeLists.txt".
-
-Without gxmessage you will not see error message dialogues, instead the text will be printed to stderr only.
-
-You might replace CMAKE_BUILD_TYPE with "Debug" (to get debug log output) or omit this parameter.
-
-Alternatively you can put your Atari root file system (drive C:) and kernel (MAGICLIN.OS) anywhere and configure the emulator accordingly.
 
 # How To Run
 
