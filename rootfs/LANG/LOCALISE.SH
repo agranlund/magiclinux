@@ -38,6 +38,7 @@ if [ "$#" -eq 1 ]; then
         cp $VERBOSE -pf $CODE/EXTRAS/AES_LUPE/*.TXT ../EXTRAS/AES_LUPE/
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.RSC ../GEMSYS/GEMDESK/
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.PRG ../GEMSYS/GEMDESK/
+        cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.TOS ../GEMSYS/GEMDESK/
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.TXT ../GEMSYS/GEMDESK/
         # do not overwrite application database, if exists
         cp $VERBOSE -p $OPT_UPDATE_NONE $CODE/GEMSYS/GEMDESK/APPLICAT.DAT ../GEMSYS/GEMDESK/ 2>/dev/null
