@@ -69,4 +69,5 @@ PDLG.SLB localised, thanks to Thorsten Otto.
 2026-01-17
 
 CPX tidy-up (incomplete)
+COPS reverted from 1.09 multi-lingual back to 1.08 German, due to misbehaviour when saving settings.
 
