@@ -65,3 +65,8 @@ Do not re-use open host file handles.
 Process Fopen() modes O_DENY*** and O_EXCL.
 Do no longer process xfs_fchown(), as this is not suitable for an emulator.
 PDLG.SLB localised, thanks to Thorsten Otto.
+
+2026-01-17
+
+CPX tidy-up (incomplete)
+
