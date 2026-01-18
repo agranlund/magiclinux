@@ -73,9 +73,11 @@ COPS reverted from 1.09 multi-lingual back to 1.08 German, due to misbehaviour w
 
 2026-01-18
 
-Added keytables for FRA, CZ, SWG, UK and US. Note that the DE keytable is a dummy and will be skipped on boot.
+Added keytables for FRA, CZ, SWG, UK and US and DE-ISO. Note that the DE keytable is a dummy and will be skipped on boot.
 Table for UK is in LANG/EN, and table for FR is in LANG/FR.
 Other tables in rootfs/EXTRAS/KEYTABS, including source code.
+
+DE-ISO is a special table designed for use in the emulator. It should mainly produce the characters printed to the keycaps.
 
 Table format:
 - unshift (128 bytes)
