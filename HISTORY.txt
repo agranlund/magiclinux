@@ -71,3 +71,33 @@ PDLG.SLB localised, thanks to Thorsten Otto.
 CPX tidy-up (incomplete)
 COPS reverted from 1.09 multi-lingual back to 1.08 German, due to misbehaviour when saving settings.
 
+2026-01-18
+
+Added keytables for FRA, CZ, SWG, UK and US. Note that the DE keytable is a dummy and will be skipped on boot.
+Table for UK is in LANG/EN, and table for FR is in LANG/FR.
+Other tables in rootfs/EXTRAS/KEYTABS, including source code.
+
+Table format:
+- unshift (128 bytes)
+- shift (128 bytes)
+- caps (128 bytes)
+- altgr (128 bytes)
+- shift-altgr (128 bytes)
+- caps-altgr (128 bytes)
+- alt (128 bytes)
+- shift-alt (128 bytes)
+- caps-alt (128 bytes)
+- dead keys (empty: two zero bytes)
+Thus the minimum length, without dead keys, is 9*128+2=1154 bytes.
+Usually caps-altgr is identical to altgr, and caps-alt is identical to alt.
+AltGr can be emulated with Alt-CapsLock (for original Atari keyboard)
+Alt-Num0..9 enter code.
+
+This is the default dead key table.
+
+tab_dead:
+ DC.B	'´','`','^',0
+ DC.B	'a','á','e','é','E','É','i','í','o','ó','u','ú',0
+ DC.B	'a','à','A','À','e','è','i','ì','o','ò','u','ù',0
+ DC.B	'a','â','e','ê','i','î','o','ô','u','û',0,0
+
