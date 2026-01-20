@@ -103,3 +103,6 @@ tab_dead:
  DC.B	'a','à','A','À','e','è','i','ì','o','ò','u','ù',0
  DC.B	'a','â','e','ê','i','î','o','ô','u','û',0,0
 
+2026-01-20
+
+English and French APPLICAT.RSC	repaired, mainly the parent icon was missing
