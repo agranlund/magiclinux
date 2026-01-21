@@ -30,25 +30,46 @@ In the config file, Atari memory size is given in bytes and excludes video memor
 separately. On command line, the size can be specified in kbytes or Mbytes. Note that allocating
 more than 14 MB is discouraged (see below).
 
+Installation of NVDI
+====================
 
-Workarounds and Flaws
-=====================
-
-Due to a bug in MVDI and NVDI, the VT52 emulator draws graphics artifacts e.g. with CLR SCREEN,
-visible in the MagiC task manager or if VT52.PRG is missing, when the screen width and
-height are not dividable by the system character size (8x8 or 8x16).
-To avoid this effect, the geometry is adjusted accordingly.
-
-With no VT52.PRG, if starting a TOS program like MCMD, it takes a long time until the screen gets white.
-This results from the MagiC kernel which used to work with slow floppy disk drives.
-
-Contrary to other emulators, MagicOnLinux synchronises the mouse pointer positions of host and
-emulated Atari. Unfortunately at least Signum 3 and 4 move the mouse pointer inside the Atari,
-which then will be immediately moved back by the emulator. As workaround, a relative mouse
-mode was introduced. It can be activated in the config file or via command line switch.
-Note that in standard (i.e. absolute) mode, the mouse emulation key combinations
-Alt-Cursor and Alt-Shift-Cursor must be emulated by the host. As side effect there will be no
-keypress click sound then, contrary to Alt-Ins for emulation of the left mouse button.
+Prerequisites: A .zip file containing the installation files. Follow these steps:
+- Use host to unzip the zip file to a folder.
+- Create a new folder "MAGIC_C/NVDI5".
+- Open subdirectory Disk1 inside the unzipped directory and move its content, except NEXTDISK, to "MAGIC_C/NVDI5".
+- Open subdirectory Disk2 and move folder DOCS to folder "MAGIC_C/NVDI5".
+- Move Disk2/DISK2.SFX into folder MAGIC_C/NVDI5/INSTALL.DAT/.
+- The new directory structure should now look as follows:
+  NVDI5
+    DOCS/
+      DOCS.TOS
+    INSTALL.DAT/
+      NVDIA.SFX
+      NVDIB.SFX
+      DISK2.SFX
+    INSTALL.PRG
+    INSTALL.RSC
+    README.1ST
+- Start magic-on-linux and install from here:
+- Run INSTALL.PRG and follow the instructions, with this recommendations:
+    CPX folder is C:\AUTO\ACCS\CPX
+    Fonts folder is C:\GEMSYS\BTFONTS
+    Tools folder might be C:\GEMSYS\NVDITOOL
+  As printer type you might choose a PCL model. Maybe...
+- After installation:
+- Open C:\AUTO\AUTOEXEC.BAT e.g. with MGEDIT and add a line "NVDI.PRG" (without quotation marks).
+- Store the changed file and leave the editor.
+- Open C:\GEMSYS and remove -- or quarantine -- these Atari drivers:
+    NVDIDRV1.SYS
+    NVDIDRV2.SYS
+    NVDIDRV4.SYS
+    NVDIDRV8.SYS
+    NVDIDRVH.SYS
+  Otherwise MagiC will crash on boot.
+- Optional:
+- Open the SHOWME folder that NVDI has created.
+- Select SHOWME.APP and choose menu item "Install Application".
+- Approve installation and, if you like, assign file type "*.IMG" and others.
 
 
 Graphics Modes
@@ -87,6 +108,26 @@ suitable for the 68k emulation.
 
 The IP formats are impractical for any kind of software and thus
 are relatively slow. Maybe they are useful for specific Atari software.
+
+
+Workarounds and Flaws
+=====================
+
+Due to a bug in MVDI and NVDI, the VT52 emulator draws graphics artifacts e.g. with CLR SCREEN,
+visible in the MagiC task manager or if VT52.PRG is missing, when the screen width and
+height are not dividable by the system character size (8x8 or 8x16).
+To avoid this effect, the geometry is adjusted accordingly.
+
+With no VT52.PRG, if starting a TOS program like MCMD, it takes a long time until the screen gets white.
+This results from the MagiC kernel which used to work with slow floppy disk drives.
+
+Contrary to other emulators, MagicOnLinux synchronises the mouse pointer positions of host and
+emulated Atari. Unfortunately at least Signum 3 and 4 move the mouse pointer inside the Atari,
+which then will be immediately moved back by the emulator. As workaround, a relative mouse
+mode was introduced. It can be activated in the config file or via command line switch.
+Note that in standard (i.e. absolute) mode, the mouse emulation key combinations
+Alt-Cursor and Alt-Shift-Cursor must be emulated by the host. As side effect there will be no
+keypress click sound then, contrary to Alt-Ins for emulation of the left mouse button.
 
 
 Limitations
