@@ -109,3 +109,7 @@ English and French APPLICAT.RSC	repaired, mainly the parent icon was missing
 Replaced German COPS.ACC 1.08 with Thorsten's compilation of multilingual 1.09.
 Replaced German MAGXCONF.CPX and TSLICE.CPX with Thorsten's multilingual version.
 
+2026-01-21
+
+Added English MGFORMAT.RSC
+
