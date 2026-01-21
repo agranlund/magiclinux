@@ -135,7 +135,7 @@ void getActAtariPrg(const char **pName, uint32_t *pact_pd)
 static inline void OS_CreateCriticalRegion(pthread_mutex_t *criticalRegion)
 {
     //DebugInfo2("(%p)", criticalRegion);
-    *criticalRegion = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_init(criticalRegion, nullptr);
 }
 
 
@@ -275,9 +275,10 @@ CMagiC::CMagiC()
     m_EventId = 0;
     m_InterruptEventsId = 0;
 
-    m_KbCriticalRegionId = PTHREAD_MUTEX_INITIALIZER;
-    // m_AECriticalRegionId = PTHREAD_MUTEX_INITIALIZER;    // remnant from MagicMac(X) and AtariX
-    m_ScrCriticalRegionId = PTHREAD_MUTEX_INITIALIZER;
+    //if static, then see comments in MagiC.h
+    pthread_mutex_init(&m_KbCriticalRegionId, nullptr);
+    // pthread_mutex_init(&m_AECriticalRegionId, nullptr);    // remnant from MagicMac(X) and AtariX
+    pthread_mutex_init(&m_ScrCriticalRegionId, nullptr);
 
     //m_iNoOfAtariFiles = 0;  // remnant from MagicMac(X) and AtariX
     m_pKbWrite = m_pKbRead = m_cKeyboardOrMouseData;
@@ -297,10 +298,10 @@ CMagiC::CMagiC()
     m_bScreenBufferChanged = false;
     m_bEmulatorIsRunning = false;
 
-    // inter-thread synchronisation
-    m_EventMutex = PTHREAD_MUTEX_INITIALIZER;
-    m_ConditionMutex = PTHREAD_MUTEX_INITIALIZER;
-    m_Cond = PTHREAD_COND_INITIALIZER;
+    // inter-thread synchronisation (if static, then see comments in MagiC.h)
+    pthread_mutex_init(&m_EventMutex, nullptr);
+    pthread_mutex_init(&m_ConditionMutex, nullptr);
+    pthread_cond_init(&m_Cond, nullptr);
 
     atomic_init(&gbAtariVideoBufChanged, false);
 }
@@ -326,6 +327,14 @@ CMagiC::~CMagiC()
     {
         free(mem68k);
     }
+
+    pthread_mutex_destroy(&m_KbCriticalRegionId);
+    // pthread_mutex_destroy(&m_AECriticalRegionId);    // remnant from MagicMac(X) and AtariX
+    pthread_mutex_destroy(&m_ScrCriticalRegionId);
+    pthread_mutex_destroy(&m_EventMutex);
+    pthread_mutex_destroy(&m_ConditionMutex);
+    pthread_cond_destroy(&m_Cond);
+
     CVolumeImages::exit();
 }
 

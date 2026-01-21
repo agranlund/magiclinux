@@ -141,9 +141,9 @@ class CMagiC
     BasePage *m_BasePage;           // loaded MagiC Kernel
 
     pthread_t m_EmuTaskID;          // emulation thread
-    pthread_mutex_t m_EventMutex     = PTHREAD_MUTEX_INITIALIZER;
-    pthread_mutex_t m_ConditionMutex = PTHREAD_MUTEX_INITIALIZER;
-    pthread_cond_t m_Cond  = PTHREAD_COND_INITIALIZER;
+    pthread_mutex_t m_EventMutex;       // if static, then directly:  = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_t m_ConditionMutex;   // if static, then directly:  = PTHREAD_MUTEX_INITIALIZER;
+    pthread_cond_t m_Cond;              // if static, then directly:  = PTHREAD_COND_INITIALIZER;
     void OS_SetEvent(uint32_t *event, uint32_t flags);
     uint32_t OS_AskEvent(const uint32_t *event, uint32_t flags);
     void OS_WaitForEvent(uint32_t *event, uint32_t *flags);
