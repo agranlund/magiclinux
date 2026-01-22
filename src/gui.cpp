@@ -227,7 +227,7 @@ static void GuiAtariCrash
     sprintf(srbits + strlen(srbits), "INT=%u", (sr >> 8) & 7);
 
     bool pc_is_rom = (pc >= addrOsRomStart) && (pc < addrOsRomEnd);
-    bool pc_is_invalid = (pc >= mem68kSize);
+    bool pc_is_invalid = (pc < 4) || (pc >= mem68kSize);
     const char *register_name = CRegisterModel::name_addr(err_addr);
     uint32_t exception_addr = exception_no << 2;
     sprintf(text + strlen(text), "    exc = %s (%u)\n", exception68k_to_name(exception_addr), exception_no);
