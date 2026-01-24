@@ -25,6 +25,7 @@ extern volatile unsigned char sExitImmediately;     // m68kcpu.c
 extern "C" {
 #endif
 extern int m68k_get_super();
+extern unsigned m68k_get_pc();
 extern const char *exception68k_to_name(uint32_t addr);
 #if defined(__cplusplus)
 }
