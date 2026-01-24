@@ -151,7 +151,44 @@ In 16M Farben, ohne NVDI, 1280x960 Pixel:
 0x2072  WIDTH       0x1400          Bytes pro Bildzeile
 
 
+bunter Cursor:
 
+VRAM-Schreibzugriff mit Wert 0x00ff00ff
+PC = 0x18ad0
+Das ist der MFM16M-Treiber, und zwar bei
+
+0x18ace not.l (a1)+
+0x18ad0 not.l (a1)+
+..
+
+Also liest er Müll, aber woher?
+0x204e ist 0x00c9c1a0
+VRAM beginnt bei 0x00800000
+VRAM-Größe ist 0x004B0000
+-> VRAM endet bei 0xcb0000
+
+
+Wir haben beim Beenden von SD (oder SID?) einen 8-Bit-Schreibzugriff aufs VRAM
+pc = 0x007e1b08
+
+7e1aea:
+movem.l d0-d2/a0-a2,-(sp)
+move.w $2070,d0
+subq.w #1,d0
+move.w $2024,d2
+subq.w #1,d2
+movea.l $204e,a0        V_CUR_AD
+movea.w $206e,a2
+movea.l a0,a1
+move.w d2,d1
+0x7e1b06:
+not.b (a1)
+adda.w a2,a1
+dbf d1, ...
+
+vermutlich von hier:
+
+KERNEL/VDI/SRC/MAGICVDI.2/DOS.S:cursor_loop
 
 
 OMDRVR
