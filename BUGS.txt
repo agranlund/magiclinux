@@ -190,8 +190,77 @@ vermutlich von hier:
 
 KERNEL/VDI/SRC/MAGICVDI.2/DOS.S:cursor_loop
 
+Das kommt hierher:
 
-OMDRVR
+;Cursor einschalten
+cursor_on:			cmpi.w	#1,V_HID_CNT.w
+						bcs.s 	cursor_on_exit2
+						bhi.s 	cursor_on_exit1
+						move.b	V_PERIOD.w,V_CUR_CT.w
+						bsr.s 	cursor      <=== hierher
+						bset		#CURSOR_STATE,RESERVED.w ;Cursor sichtbar
+cursor_on_exit1:	subq.w	#1,V_HID_CNT.w
+cursor_on_exit2:	rts
+
+Der muß hier über den Vektor springen, für den Cursor, nicht direkt.
+
+Hier das gleiche Problem:
+
+;Cursor ausschalten
+cursor_off: 		addq.w	#1,V_HID_CNT.w	;Hochzhlen
+						cmpi.w	#1,V_HID_CNT.w
+						bne.s 	cursor_off_exit
+						bclr		#CURSOR_STATE,RESERVED.w ;Cursor sichtbar ?
+						bne.s 	cursor
+cursor_off_exit:	rts
+
+Diese Funktionen cursor_off() und cursor_on() gibt es auch im MFM16M.S.
+Aber warum werden die nicht angesprungen?
+
+Wir kommen hierher und springen nach cursor_on:
+
+;Show cursor (VT52 ESC e)
+vt_seq_e:			tst.w 	V_HID_CNT.w
+						beq.s 	vt_seq_e_exit
+						move.w	#1,V_HID_CNT.w
+						bra		cursor_on
+
+Das kommt aus Cursconf(). Hier ist der Fehler:
+
+_Cursconf:
+ DC.W     $a000
+ lea      -6(a0),a4
+ move.w   4(sp),d0
+ cmp.w    #7,d0
+ bhi.b    ccnf_err
+ add.w    d0,d0
+ add.w    d0,d0
+ move.l   ccnf_tab(pc,d0.w),a0
+ jmp      (a0)
+
+ccnf_tab:
+ DC.L     vt_seq_f       ; CURS_HIDE        <=== springt am Treiber vorbei
+ DC.L     vt_seq_e       ; CURS_SHOW        <=== dito
+ DC.L     ccnf_blink     ; CURS_BLINK
+ DC.L     ccnf_noblink   ; CURS_NOBLINK
+ DC.L     ccnf_setrate   ; CURS_SETRATE
+ DC.L     ccnf_getrate   ; CURS_GETRATE
+ DC.L     ccnf_setdelay  ; CURS_SETDELAY
+ DC.L     ccnf_getdelay  ; CURS_GETDELAY
+
+Sollten wir über vdi_conout gehen?
+
+;Bconout(CON)
+vdi_conout:
+bconout:				lea		6(sp),a0			;Achtung: hier mu lea 6(sp) stehen, da MagiC diese Stelle evtl. berspringt
+						move.w	(a0),d1
+						and.w 	#$ff,d1
+						movea.l	con_state.w,a0
+						jmp		(a0)
+Oder über con_state?
+
+
+ROMDRVR
 =======
 
 Does not support Dopendir/readdir(). Must be used from MCMD via "dir".
