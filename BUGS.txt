@@ -1,4 +1,160 @@
-ROMDRVR
+VT52 - Cursor
+=============
+
+In HOSTBIOS.S:
+Der VBL-Interrupt int_vbl() ruft auf: vdi_cursor() fürs Cursor-Blinken.
+
+vdi_cursor() wird exportiert in MXVDIKNL.S, liegt aber in "MAGICVDI.2/DOS.S".
+V_CUR_CT.b ist der VBL-Zähler, und das Blinken erfolgt immer nach V_PERIOD.b VBL-Aufrufen.
+Das Blinken selbst erfolgt durch Sprung über den Vektor cursor_vbl_vec.
+Der müßte an Adresse 0x194c liegen. Das ist im VDI-Bereich (0x1200..2900).
+In MXVDIKNL.S wird der Vektor initialisiert auf vbl_cursor().
+vbl_cursor springt nach cursor(). Das liegt in "MAGICVDI.2/DOS.S" bei 0x00017882.
+In den Grafiktreibern kommt immer vor:
+    move.l	#vbl_cursor,_cursor_vbl_vec(a1)	;Zeiger auf Cursor-Routine im VBL
+    a1 ist _nvdi_bios_tab(a0)
+    a0 ist nvdi_struct, das ist Parameter bei der init-Funktion eines Grafiktreibers.
+    Die Struktur ist definiert in VDI/SRC/MAGICVDI.2/INCLUDE/DRIVER.I
+    Das sind die Offsets von bconout_tab, also schreiben die Treiber vermutlich
+    direkt auf 0x194c.
+Wozu ist das?
+Die Grafiktreiber haben anscheinend eigene Funktionen vbl_cursor() und cursor(),
+die vermutlich für den Grafikmodus optimiert sind.
+Aber was macht NVDI? Wir überwachen mal 0x194c.
+Mit dem Debugger SID.TTP kann man Atari-Speicher analysieren.
+Z.B. mit dem Kommando: dl 194c 1950 -> 18a94.
+Der Vektor ist der gleiche, egal ob NVDI geladen oder nicht.
+Den SID beendet man mit Strg-C.
+0x18a94 ist ein Block:
+  Nr      Adr magic      len      own                     prev
+--------------------------------------------------------------
+   1     bf4c  ANDR       8c     2d72             boot        0
+   2     bfe8  ANDR     259c     2d72             boot     bf4c
+   3     e594  ANDR      358   3570fc     XCONTROL.ACC     bfe8
+   4     e8fc  ANDR       74   3570fc     XCONTROL.ACC     e594    Environment
+   5     e980  ANDR      358   366860         COPS.ACC     e8fc
+   6     ece8  ANDR       70   366860         COPS.ACC     e980    Environment
+   7     ed68  ANDR      358   1884c8              AES     ece8
+   8     f0d0  ANDR      100     f0e0              aes     ed68    Basepage
+   9     f1e0  ANDR       14   366860         COPS.ACC     f0d0
+  10     f204  ANDR      358    1f22c      DEV_SER.DEV     f1e0
+  11     f56c  ANDR       28   3a2688     MAGXDESK.APP     f204
+  12     f5a4  ANDR      a58     2d72p            boot     f56c
+  13    1000c  ANDR      a58     2d72p            boot     f5a4
+  14    10a74  ANDR     4000     2d72p            boot    1000c
+  15    14a84  ANDR       38     2d72p            boot    10a74
+  16    14acc  ANDR       38     2d72p            boot    14a84
+  17    14b14  ANDR       38     2d72p            boot    14acc
+  18    14b5c  ANDR       38     2d72p            boot    14b14
+  19    14ba4  ANDR       38     2d72p            boot    14b5c
+  20    14bec  ANDR       38     2d72p            boot    14ba4
+  21    14c34  ANDR       38     2d72p            boot    14bec
+  22    14c7c  ANDR       38     2d72p            boot    14c34
+  23    14cc4  ANDR       38     2d72p            boot    14c7c
+  24    14d0c  ANDR       38     2d72p            boot    14cc4
+  25    14d54  ANDR       38     2d72p            boot    14d0c
+  26    14d9c  ANDR       38     2d72p            boot    14d54
+  27    14de4  ANDR       38     2d72p            boot    14d9c
+  28    14e2c  ANDR       38     2d72p            boot    14de4
+  29    14e74  ANDR       38     2d72p            boot    14e2c
+  30    14ebc  ANDR       38     2d72p            boot    14e74
+  31    14f04  ANDR       38     2d72p            boot    14ebc
+  32    14f4c  ANDR       38     2d72p            boot    14f04
+  33    14f94  ANDR       38     2d72p            boot    14f4c
+  34    14fdc  ANDR       38     2d72p            boot    14f94
+  35    15024  ANDR       38     2d72p            boot    14fdc
+  36    1506c  ANDR       38     2d72p            boot    15024
+  37    150b4  ANDR     3080     2d72p            boot    1506c
+  38    18144  ANDR     1b14     2d72p            boot    150b4  === HIER IST ES ===
+
+  Der gehört nicht zu NVDI:
+
+  -d 18144
+00018144  41 4E 44 52 00 00 1B 14 80 00 2D 72 00 01 50 B4   ANDR......-r..P.
+00018154  60 4E 4E 56 44 49 44 52 56 00 03 13 00 50 00 01   `NNVDIDRV....P..
+00018164  00 01 81 A6 00 01 82 10 00 01 94 B8 00 01 94 FE   ................
+
+Ohne NVDI: Wenn ich SID mit Strg-C beende, kriege ich einen bunten VT52-Cursor, aber nur,
+bis ich einmal ENTER drücke.
+Der Cursor invertiert ja die Pixel. Ob der Hintergrund kaputtgeht?
+
+VDI-Variablen:
+- LINE_A_BASE liegt bei 0x2070
+- V_CEL_HT.w liegt bei 0x2042
+    EQU LINE_A_BASE-$2e		;Zeichenhöhe in Zeilen
+    bei 16M Farben ist das 16 (wegen 8*16 Pixeln pro Zeichen)
+- V_CUR_AD.l liegt bei 0x204e
+    EQU LINE_A_BASE-$22		;aktuelle Cursoradresse
+- V_CUR_XY0.w liegt bei 0x0254
+	EQU LINE_A_BASE-$1c		;x-Koordinate des Textcursors
+- V_CUR_XY1.w liegt bei 0x2056
+    EQU LINE_A_BASE-$1a		;y-Koordinate des Textcursors
+- V_CUR_CT.b liegt bei 0x2059
+    EQU LINE_A_BASE-$17		;Zähler fürs Textcursorblinken
+- V_FNT_AD.l liegt bei 0x205a
+    EQU LINE_A_BASE-$16		;Adresse des Fontimage
+
+Wir schauen uns an LINE_A_BASE-0x1d4 bis LINE_A_BASE+4,
+das ist 0x1e9c bis 2074.
+
+In 16M Farben, ohne NVDI, 1280x960 Pixel:
+
+0x1e9c  RESERVED4   0
+0x1ea0  CUR_WORK    0   (weil im VT52-Modus?)
+0x1ea4  DEF_FONT    0x0000153c      Adresse des Standardsystemfonts
+0x1ea8  FONT_RING	0x0000148c      FONT_HDR *FONT_RING[4]
+                    0x000014e4
+                    0x00000000
+                    0x00000000
+0x1eb8  FONT_COUNT  1               Zeichensatzanzahl in FONT_RING
+0x1eba  RESERVED3   0               RESERVED3[45]
+0x1f14  CUR_MS_STAT 0               Bewegungsflag und Status der Maustasten
+0x1f16  V_HID_CNT   0               Flag für Sichtbarkeit des Textcursors
+0x1f18  CUR_X 		                x-Koordinate des Mauszeigers
+0x1f1a  CUR_Y 				        y-Koordinate des Mauszeigers
+0x1f1c  CUR_FLAG 			        Flag fürs Zeichnen des Mauszeigers
+0x1f1d  MOUSE_FLAG			        Flag für den Mauszeiger (0 = ein)
+0x1f1e  RESERVED1
+0x1f22  V_SAV_XY                    Bei ESC j gesicherte Koordinaten des Textcursors
+;Sprite-Save-Buffer für maximal 4 Bildebenen (bei 16M Farben sind hier nur Nullen!)
+0x1f26  SAVE_LEN                    Zeilenanzahl
+0x1f28  SAVE_ADDR                   Hintergrundadresse
+0x1f2c  SAVE_STAT                   Status des Hintergrundbuffers
+0x1f2e  SAVE_AREA                   Hintergrundbuffer
+0x202e  USER_TIM    0x007e97b4      Vektor für vex_timv
+0x2032  NEXT_TIM    0x007d15c8      Vektor für vex_timv
+0x2036  USER_BUT    0x007dc352      Vektor für vex_butv
+0x203a  USER_CUR    0x007e18b4      Vektor für vex_curv
+0x203e  USER_MOT    0x007dc352      Vektor für vex_motv
+0x2042  V_CEL_HT    16              Zeichenhöhe in Zeilen
+0x2044  V_CEL_MX    0x9f            Textspaltenanzahl -1
+0x2046  V_CEL_MY    0x3b            Textzeilenanzahl -1
+0x2048  V_CEL_WR    0x4000          Textzeilenlänge in Bytes  <=== das müßten 0x14000 sein, damit ein 16-Bit-Überlauf
+0x204a  V_COL_BG    0               Texthintergrundfarbe
+0x204c  V_COL_FG    0x00ff          Textvordergrundfarbe
+0x204e  V_CUR_AD    0x00c9c1e0      aktuelle Cursoradresse
+0x2052  V_CUR_OF    0               Byte-Offset zum Bildschirmanfang <==== seltsam, vielleicht wieder ein Überlauf
+0x2054  V_CUR_XY0                   x-Koordinate des Textcursors
+0x2056  V_CUR_XY1                   y-Koordinate des Textcursors
+0x2058  V_PERIOD    0x1e            Textcursor-Blinkfrequenz in 1/70
+0x2059  V_CUR_CT    2               Zähler fürs Textcursorblinken   <==== sollte sich eigentlich ändern?!?
+0x205a  V_FNT_AD    0x007d9858      Adresse des Fontimage
+0x205e  V_FNT_ND    0x00ff          Nummer des ersten Zeichens <=== Ich hätte 0 erwartet
+0x2060  V_FNT_ST    0               Nummer des letzten Zeichens <==== Ich hätte 255 erwartet
+0x2062  V_FNT_WD    0x100           Breite des Fontimage in Bytes (hier: 256 * 8)
+0x2064  V_REZ_HZ    0x0500          horizontale Auflösung in Pixeln (1280)
+0x2066  V_OFF_AD    0x007d8e56      Zeiger auf die Offset-Tabelle
+0x206a  RESERVED    0x0100          Status des Textcursors
+0x206c  V_REZ_VT    0x03c0          vertikale Auflösung (hier: 960)
+0x206e  BYTES_LIN   0x1400          Bytes pro Bildzeile (4 * 1280)
+0x2070  PLANES      32              Anzahl der Bildebenen
+0x2072  WIDTH       0x1400          Bytes pro Bildzeile
+
+
+
+
+
+OMDRVR
 =======
 
 Does not support Dopendir/readdir(). Must be used from MCMD via "dir".

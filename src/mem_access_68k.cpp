@@ -421,7 +421,7 @@ m68k_data_type m68k_read_memory_16(m68k_addr_type address)
         // read from host's video memory
         if (gbAtariVideoRamHostEndian)
         {
-            // x86 has bgr instead of rgb
+            // fast 16M mode with host endianess
             return *((uint16_t *) (hostVideoAddr + (address - addr68kVideo)));
         }
         else
@@ -479,7 +479,7 @@ m68k_data_type m68k_read_memory_32(m68k_addr_type address)
         // read from host's video memory
         if (gbAtariVideoRamHostEndian)
         {
-            // x86 has bgr instead of rgb
+            // fast 16M mode with host endianess
             return *((uint32_t *) (hostVideoAddr + (address - addr68kVideo)));
         }
         else
@@ -619,7 +619,7 @@ void m68k_write_memory_16(m68k_addr_type address, m68k_data_type value)
         address -= addr68kVideo;
         if (gbAtariVideoRamHostEndian)
         {
-            // x86 has bgr instead of rgb
+            // fast 16M mode with host endianess
             *((uint16_t *) (hostVideoAddr + address)) = (uint16_t) value;
         }
         else
@@ -689,7 +689,7 @@ void m68k_write_memory_32(m68k_addr_type address, m68k_data_type value)
         address -= addr68kVideo;
         if (gbAtariVideoRamHostEndian)
         {
-            // x86 has brg instead of rgb
+            // fast 16M mode with host endianess
             *((uint32_t *) (hostVideoAddr + address)) = value;
         }
         else
