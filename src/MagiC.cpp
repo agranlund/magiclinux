@@ -1283,7 +1283,7 @@ void CMagiC::terminateThread(void)
 {
     DebugInfo2("()");
     //dumpAtariMem();
-    #if defined(M68K_TRACE)
+    #if 0 //defined(M68K_TRACE)
         DebugWarning(" == FINAL TRACE ==");
         m68k_trace_print();
         dumpAtariMem();
@@ -1598,15 +1598,13 @@ void CMagiC::sendBusError(uint32_t addr, const char *AccessMode)
 }
 
 
-/**********************************************************************
-*
-* Das Programm soll beendet werden, dazu soll sich der Emulator
-* sauber, d.h. über Shutdown beenden.
-*
-* Wird im "main thread" aufgerufen
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief main thread: Send shutdown request
+ *
+ * @note The emulated system should end in a controlled way, via a clean shutdown
+ *
+ ************************************************************************************************/
 void CMagiC::sendShutdown(void)
 {
     m_bShutdown = true;
@@ -1615,14 +1613,12 @@ void CMagiC::sendShutdown(void)
 
 /** **********************************************************************************************
  *
- * @brief Send key press from event loop to the emulated machine
+ * @brief main thread: Send key press from event loop to the emulated machine
  *
  * @param[in]  sdlScanCode      SDL key scan code
  * @param[in]  KeyUp            true: up, false: down
  *
  * @return non-zero, if keyboard buffer is full
- *
- * @note Called from main event loop
  *
  ************************************************************************************************/
 int CMagiC::sendSdlKeyboard(int sdlScanCode, bool keyUp)
@@ -1701,7 +1697,7 @@ unsigned CMagiC::getKbshift(void)
 
 /** **********************************************************************************************
  *
- * @brief Update Atari kbshift system variable from host
+ * @brief main thread: Update Atari kbshift system variable from host
  *
  * @param[in]  atari_kbshift    desired state of the Atari system variable kbshift
  *
@@ -1721,18 +1717,18 @@ void CMagiC::sendKbshift(uint8_t atari_kbshift)
 
 
 #if 0
-/**********************************************************************
-*
-* Status von Shift/Alt/Ctrl schicken.
-*
-* Wird von der "main event loop" aufgerufen.
-* Löst einen Interrupt 6 aus.
-*
-* Rückgabe != 0, wenn die letzte Nachricht noch aussteht.
-*
-**********************************************************************/
-
-int CMagiC::SendKeyboardShift( uint32_t modifiers )
+/** **********************************************************************************************
+ *
+ * @brief Send status of keys Shift/Alt/Ctrl from main thread (!)
+ *
+ * @param[in] modifiers     bit vector
+ *
+ * @return zero, ignored
+ *
+ * @note Causes an interrupt #6 for the 68k thread.
+ *
+ ************************************************************************************************/
+int CMagiC::SendKeyboardShift(uint32_t modifiers)
 {
     unsigned char val;
     bool bAutoBreak;
@@ -1808,14 +1804,16 @@ int CMagiC::SendKeyboardShift( uint32_t modifiers )
 #endif
 
 
-/**********************************************************************
-*
-* Mausposition schicken (Atari-Bildschirm-relativ).
-*
-* Rückgabe != 0, wenn die letzte Nachricht noch aussteht.
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief main thread: Send new mouse position (absolute)
+ *
+ * @param[in] x         horizontal position, in pixels
+ * @param[in] y         vertical positon, in pixels
+ *
+ * @return zero, ignored
+ *
+ ************************************************************************************************/
 int CMagiC::sendMousePosition(int x, int y)
 {
 #ifdef _DEBUG_NO_ATARI_MOUSE_INTERRUPTS
@@ -1847,13 +1845,16 @@ int CMagiC::sendMousePosition(int x, int y)
 }
 
 
-/**********************************************************************
-*
-* Mausbewegung schicken
-*
-* Rückgabe != 0, wenn die letzte Nachricht noch aussteht.
-*
-**********************************************************************/
+/** **********************************************************************************************
+ *
+ * @brief main thread: Send (relative) mouse movement information
+ *
+ * @param[in] xrel      relative horizontal movement
+ * @param[in] yrel      relative vertical movement
+ *
+ * @return zero, ignored
+ *
+ ************************************************************************************************/
 int CMagiC::sendMouseMovement(double xrel, double yrel)
 {
     if (m_bEmulatorIsRunning)
@@ -1876,18 +1877,19 @@ int CMagiC::sendMouseMovement(double xrel, double yrel)
 }
 
 
-/**********************************************************************
-*
-* Mausknopf schicken.
-*
-* Wird von der "main event loop" aufgerufen.
-* Löst einen Interrupt 6 aus.
-*
-* Rückgabe != 0, wenn die letzte Nachricht noch aussteht.
-*
-**********************************************************************/
-
-int CMagiC::sendMouseButton(unsigned int NumOfButton, bool bIsDown)
+/** **********************************************************************************************
+ *
+ * @brief main thread: Send mouse button state
+ *
+ * @param[in] numOfButton       0: primary button, 1: secondary button
+ * @param[in] bIsDown           1: down, 0: up
+ *
+ * @return non-zero for invalid button
+ *
+ * @note Causes an interrupt #6 for the 68k thread.
+ *
+ ************************************************************************************************/
+int CMagiC::sendMouseButton(unsigned int numOfButton, bool bIsDown)
 {
 #ifdef _DEBUG_NO_ATARI_MOUSE_INTERRUPTS
     return 0;
@@ -1895,9 +1897,9 @@ int CMagiC::sendMouseButton(unsigned int NumOfButton, bool bIsDown)
 
     if (m_bEmulatorIsRunning)
     {
-        if (NumOfButton > 1)
+        if (numOfButton > 1)
         {
-            DebugWarning2("() -- mouse button %d is not supported", NumOfButton + 1);
+            DebugWarning2("() -- mouse button %d is not supported", numOfButton + 1);
             return 1;
         }
 
@@ -1905,22 +1907,21 @@ int CMagiC::sendMouseButton(unsigned int NumOfButton, bool bIsDown)
 #if 0
         if (!Preferences::KeyCodeForRightMouseButton)
         {
-
-            // Emulation der rechten Maustaste mit der linken und gedrückter Cmd-Taste
+            // emulation of right button with left one and Cmd key
 
             if (bIsDown)
             {
                 if (m_CurrModifierKeys & cmdKey)
                 {
-                    // linke Maustaste gedrückt mit gedrückter Cmd-Taste:
-                    // rechte, nicht linke
+                    // left button pressed, with Cmd key
+                    // right one, not left one
                     m_bInterruptMouseButton[0] = false;
                     m_bInterruptMouseButton[1] = true;
                 }
                 else
                 {
-                    // linke Maustaste gedrückt ohne gedrückter Cmd-Taste:
-                    // linke, nicht rechte
+                    // left button pressed, without Cmd
+                    // left one, not right one
                     m_bInterruptMouseButton[0] = true;
                     m_bInterruptMouseButton[1] = false;
                 }
@@ -1934,7 +1935,7 @@ int CMagiC::sendMouseButton(unsigned int NumOfButton, bool bIsDown)
         else
 #endif
         {
-            m_bInterruptMouseButton[NumOfButton] = bIsDown;
+            m_bInterruptMouseButton[numOfButton] = bIsDown;
         }
 
         m_bInterruptMouseKeyboardPending = true;
@@ -1952,14 +1953,13 @@ int CMagiC::sendMouseButton(unsigned int NumOfButton, bool bIsDown)
 }
 
 
-/**********************************************************************
-*
-* Joystick-Status schicken.
-*
-* Wird von der "main event loop" aufgerufen.
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief main thread: Send joystick state
+ *
+ * @return zero, ignored
+ *
+ ************************************************************************************************/
 int CMagiC::sendJoystickState(uint8_t header, uint8_t state0, uint8_t state1)
 {
     if (m_bEmulatorIsRunning)
@@ -1987,17 +1987,16 @@ int CMagiC::sendJoystickState(uint8_t header, uint8_t state0, uint8_t state1)
 }
 
 
-/**********************************************************************
-*
-* 200Hz-Timer auslösen.
-*
-* Wird im Interrupt aufgerufen!
-*
-* Löst einen 68k-Interrupt 5 aus (abweichend vom Atari, da ist es Interrupt 6,
-* der Interruptvektor 69 ist aber derselbe).
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief main thread: Initiate 200Hz interrupt
+ *
+ * @return zero, ignored
+ *
+ * @note Causes an interrupt #5 for the 68k thread, different from Atari hardware,
+ *       where interrupt #6 is used, but interrupt vector 69 is the same.
+ *
+ ************************************************************************************************/
 int CMagiC::sendHz200(void)
 {
 #ifdef _DEBUG_NO_ATARI_HZ200_INTERRUPTS
@@ -2006,31 +2005,6 @@ int CMagiC::sendHz200(void)
 
     if (m_bEmulatorIsRunning)
     {
-        /*
-         is of no use, because guest calls: "jsr v_clswk" to close VDI, no more redraws!
-
-        if (m_AtariShutDownDelay)
-        {
-            // delayed shutdown
-            m_AtariShutDownDelay--;
-            //atomic_store(p_bVideoBufChanged, true);
-            if (!m_AtariShutDownDelay)
-            {
-                DebugInfo2("() -- execute delayed shutdown");
-
-                // Emulator-Thread anhalten
-                pTheMagiC->m_bCanRun = false;
-                //    pTheMagiC->m_bAtariWasRun = false;    (entf. 4.11.07)
-
-                // setze mir selbst einen Event zum Beenden (4.11.07)
-                &OS_SetEvent(
-                            pTheMagiC->m_EventId,
-                            EMU_EVNT_TERM);
-                return 0;
-            }
-        }
-         */
-
         m_bInterrupt200HzPending = true;
         m68k_StopExecution();
 
@@ -2043,16 +2017,15 @@ int CMagiC::sendHz200(void)
 }
 
 
-/**********************************************************************
-*
-* VBL auslösen.
-*
-* Wird im Interrupt aufgerufen!
-*
-* Löst einen 68k-Interrupt 4 aus.
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief main thread: Initiate VBL interrupt
+ *
+ * @return zero, ignored
+ *
+ * @note causes an interrupt #4 for the 68k thread
+ *
+ ************************************************************************************************/
 int CMagiC::sendVBL(void)
 {
 #ifdef _DEBUG_NO_ATARI_VBL_INTERRUPTS
@@ -2073,12 +2046,16 @@ int CMagiC::sendVBL(void)
 }
 
 
-/**********************************************************************
-*
-* Callback des Emulators: Erste Initialisierung beendet
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: First initialisation done
+ *
+ * @param[in] params            68k address of Line-A variables
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ * @return zero, ignored
+ *
+ ************************************************************************************************/
 uint32_t CMagiC::AtariInit(uint32_t params, uint8_t *addrOffset68k)
 {
     DebugInfo2("() - ATARI: First initialisation phase done.");
@@ -2088,12 +2065,16 @@ uint32_t CMagiC::AtariInit(uint32_t params, uint8_t *addrOffset68k)
 }
 
 
-/**********************************************************************
-*
-* Callback des Emulators: Atari-BIOS initialisiert
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: Kernel tells BIOS initialisation done
+ *
+ * @param[in] params            68k address of Line-A variables
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ * @return zero, ignored
+ *
+ ************************************************************************************************/
 uint32_t CMagiC::AtariBIOSInit(uint32_t params, uint8_t *addrOffset68k)
 {
     DebugInfo2("() - ATARI: BIOS initialisation done.");
@@ -2107,30 +2088,22 @@ uint32_t CMagiC::AtariBIOSInit(uint32_t params, uint8_t *addrOffset68k)
 }
 
 
-/**********************************************************************
-*
-* Callback des Emulators: VDI initialisiert
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: Kernel tells VDI initialisation done
+ *
+ * @param[in] params            68k address of Line-A variables
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ * @return zero, ignored
+ *
+ ************************************************************************************************/
 uint32_t CMagiC::AtariVdiInit(uint32_t params, uint8_t *addrOffset68k)
 {
     DebugInfo2("() - ATARI: VDI initialisation done.");
-#if defined(M68K_BREAKPOINTS)
-    //breakpoint = 0x007c9c68 + 0x5cf2;   // Pdkill TODO: remove, if done
-    //breakpoint2 = 0x007c9c68 + 0x651c;   // Pexec
-    //breakpoint3 = 0x007c9c68 + 0x1e4ee;   // pgml_term
-    //breakpoint = 0x007c9c68 + 0x19c96;   // bsr pgm_loader
-    //breakpoint2 = 0x007c9c68 + 0x17ee;   // print_bombs10
-    //breakpoint2_range = 0x180a - 0x17ee;   // print_bombs10
-    //breakpoint3 = 0x007c9c68 + 0x1e2f2;   // pgm_loader
-    //m68k_breakpoints[0][0] = 0x007c9bf8 /* system TEXT segment */ + 0x1F5E;   // VsetRGB
-#endif
-//    (void) params;
-//    (void) addrOffset68k;
-
     m_LineAVars = addrOffset68k + params;
-    // Aktuelle Mausposition: Bildschirmmitte
+
+    // Initial mouse cursor position is screen centre
     int AtariMousePosX = ((CMagiCScreen::m_PixMap.bounds_right - CMagiCScreen::m_PixMap.bounds_left) >> 1);
     int AtariMousePosY = ((CMagiCScreen::m_PixMap.bounds_bottom - CMagiCScreen::m_PixMap.bounds_top) >> 1);
     CMagiCKeyboard::init();
@@ -2140,14 +2113,18 @@ uint32_t CMagiC::AtariVdiInit(uint32_t params, uint8_t *addrOffset68k)
 }
 
 
-/**********************************************************************
-*
-* 68k-Code im PPC-Code ausführen.
-* params = {pc,sp,arg}        68k-Programm ausführen
-* params = NULL            zurück in den PPC-Code
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief MagicMacX/AtariX relict: run 68k code from native plugin
+ *
+ * @param[in] params            {pc,sp,arg}, run 68k code, nullptr: return to native code
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ * @return zero or error code
+ *
+ * @note Currently unused, because there is no concept of native plugins (shared libraries)
+ *
+ ************************************************************************************************/
 uint32_t CMagiC::AtariExec68k(uint32_t params, uint8_t *addrOffset68k)
 {
     char Old68kContext[128];
@@ -2164,10 +2141,10 @@ uint32_t CMagiC::AtariExec68k(uint32_t params, uint8_t *addrOffset68k)
     {
         if (!m_bSpecialExec)
         {
-            DebugError2("() --- Kann speziellen Modus nicht beenden");
+            DebugError2("() -- Cannot end native->68k mode");
             return(0xffffffff);
         }
-        // speziellen Modus beenden
+        // end native->68k mode
         m_bSpecialExec = false;
         m68k_StopExecution();
         return 0;
@@ -2179,9 +2156,9 @@ uint32_t CMagiC::AtariExec68k(uint32_t params, uint8_t *addrOffset68k)
         return(0xffffffff);
     }
 
-    // alten 68k-Kontext retten
+    // save previous 68k context
     (void) m68k_get_context(Old68kContext);
-    // PC und sp setzen
+    // set PC and sp
     m68k_pulse_reset();
     NFReset();
     m68k_set_reg(M68K_REG_PC, be32toh(pNew68Context->regPC));
@@ -2189,11 +2166,14 @@ uint32_t CMagiC::AtariExec68k(uint32_t params, uint8_t *addrOffset68k)
     m68k_set_reg(M68K_REG_A0, be32toh(pNew68Context->arg));
     m68k_set_reg(M68K_REG_SR, 0x2700);
 
-    // 68k im PPC im 68k ausführen
+    // run 68k in native in 68k ...
     m_bSpecialExec = true;
     while(m_bSpecialExec)
+    {
         m68k_execute();
-    // alles zurück
+    }
+
+    // go back
     ret = m68k_get_reg(NULL, M68K_REG_D0);
     (void) m68k_set_context(Old68kContext);
 
