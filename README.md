@@ -85,6 +85,7 @@ To also remove the configuration file, root filesystem and the application itsel
 
 * Emulates MC68020 processor
 * Arbitrary screen sizes and colour depths
+* Atari languages EN, DE and FR (emulator EN only).
 * Zoom, helpful for original 640x400 or 640x200 resolution
 * Basic, limited hardware emulation for video registers
 * Basic sound, key click and bell only.
