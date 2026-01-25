@@ -113,3 +113,8 @@ Replaced German MAGXCONF.CPX and TSLICE.CPX with Thorsten's multilingual version
 
 Added English MGFORMAT.RSC
 
+2026-01-25
+
+Repaired Cursconf(). It used to jump directly to MVDI, surpassing video driver,
+causing artifact in various video modes.
+
