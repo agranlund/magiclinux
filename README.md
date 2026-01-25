@@ -91,6 +91,7 @@ To also remove the configuration file, root filesystem and the application itsel
 * Full access to host file system, up to root
 * Mounts Atari volume or floppy disk images and primary partions of MBR partitioned disk images.
 * Mount file systems, folder or image, via Drag&Drop, readable or read-only.
+* ROM cartridge files.
 * Copy/paste clipboard text between host and emulated system.
 * Command line option to convert Atari text files to UTF-8 and vice-versa, including line endings between CR/LF and LF.
 * Some command line switches are provided to override config file settings.
