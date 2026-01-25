@@ -144,11 +144,6 @@ Copyright 1998-2002 Karl Stenerud
 Source: https://github.com/kstenerud/Musashi
 License: https://github.com/kstenerud/Musashi/readme.txt
 
-**SDL library:**
-Source: https://www.libsdl.org
-Copyright: paultaylor@jthink.net
-License: http://www.gzip.org/zlib/zlib_license.html
-
 **Atari VDI Drivers**
 Copyright: Wilfried und Sven Behne, License: mit freundlicher Genehmigung
 
