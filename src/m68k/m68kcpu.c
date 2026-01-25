@@ -1275,7 +1275,7 @@ void m68k_execute(void)
             for (int i = 0; i < 32; i++)
             {
                 uint32_t prevpc = pc_ringbuf[(32 + pc_ringbuf_index - i - 1) % 32];
-                printf(" PC was 0x%08x (OS rel 0x%06x)\n", prevpc, prevpc - 0x007c9c68);
+                printf(" PC was 0x%08x (OS rel 0x%06x)\n", prevpc, prevpc - addrOsRomStart);
             }
             print_app(REG_A[3]);    // old context
             print_app(REG_A[0]);    // new context
@@ -1284,16 +1284,23 @@ void m68k_execute(void)
 
         for (unsigned i = 0; i < M68K_BREAKPOINTS; i++)
         {
-            if ((REG_PC >= m68k_breakpoints[i][0]) && (REG_PC <= m68k_breakpoints[i][1]))
+            if ((REG_PC >= m68k_breakpoints[i][0]) && (REG_PC <= m68k_breakpoints[i][0] + m68k_breakpoints[i][1]))
             {
-                int68k_enable(0);
+                #if 0
+                const uint8_t *p = (const uint8_t *) (mem68k + 0x4a8);
+                printf("con_stat = 0x%02x%02x%02x%02x\n", p[0], p[1], p[2], p[3]);
+                #else
+                //int68k_enable(0);
                 printf("68k breakpoint reached\n");   // <<<<<<<===== Set host debugger breakpoint here
+                const uint8_t *p = (const uint8_t *) (mem68k + 0x4a8);
+                printf("con_stat = 0x%02x%02x%02x%02x\n", p[0], p[1], p[2], p[3]);
                 print_cpu(1);
                 for (int i = 0; i < 32; i++)
                 {
                     uint32_t prevpc = pc_ringbuf[(32 + pc_ringbuf_index - i - 1) % 32];
-                    printf(" PC was 0x%08x (OS rel 0x%06x)\n", prevpc, prevpc - 0x007c9c68);
+                    printf(" PC was 0x%08x (OS rel 0x%06x)\n", prevpc, prevpc - addrOsRomStart);
                 }
+                #endif
             }
         }
 

@@ -2098,8 +2098,8 @@ uint32_t CMagiC::AtariBIOSInit(uint32_t params, uint8_t *addrOffset68k)
 {
     DebugInfo2("() - ATARI: BIOS initialisation done.");
 #if defined(M68K_BREAKPOINTS)
-    m68k_breakpoints[0][0] = 0x7c9bf8 + 0x1F5E;   // VsetRGB
-    m68k_breakpoints[0][1] = m68k_breakpoints[0][0] + 16;   // range
+    m68k_breakpoints[0][0] = addrOsRomStart + 0x126a;       // ccnf_cur
+    //m68k_breakpoints[0][1] = m68k_breakpoints[0][0] + 4;   // range
 #endif
     (void) params;
     (void) addrOffset68k;
