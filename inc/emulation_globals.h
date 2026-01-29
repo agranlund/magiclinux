@@ -37,6 +37,7 @@ extern const char *exception68k_to_name(uint32_t addr);
 
 #ifndef NDEBUG
 //#define M68K_BREAKPOINTS   4            // for debugging 68k code
+//#define M68K_PASSPOINTS      4            // for debugging 68k code
 //#define M68K_WRITE_WATCHES 3            // for debugging 68k code
 //#define M68K_TRACE  256
 
@@ -53,6 +54,10 @@ extern void m68k_trace_print();     // use Linux command tac to reverse output!
 
 #if defined(M68K_BREAKPOINTS)
 extern uint32_t m68k_breakpoints[M68K_BREAKPOINTS][2];      //  68k address and range, usually 0
+#endif
+
+#if defined(M68K_PASSPOINTS)
+extern uint32_t m68k_passpoints[M68K_PASSPOINTS][2];      //  68k address and range
 #endif
 
 #if defined(M68K_WRITE_WATCHES)

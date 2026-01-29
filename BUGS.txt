@@ -1,5 +1,5 @@
-VT52 - Cursor
-=============
+VT52 - Cursor ohne NVDI
+=======================
 
 In HOSTBIOS.S:
 Der VBL-Interrupt int_vbl() ruft auf: vdi_cursor() fürs Cursor-Blinken.
@@ -65,7 +65,90 @@ Den SID beendet man mit Strg-C.
   35    15024  ANDR       38     2d72p            boot    14fdc
   36    1506c  ANDR       38     2d72p            boot    15024
   37    150b4  ANDR     3080     2d72p            boot    1506c
-  38    18144  ANDR     1b14     2d72p            boot    150b4  === HIER IST ES ===
+  38    18144  ANDR     1b14     2d72p            boot    150b4  === MFM16M.SYS ===
+ ** ab hier mit NVDI **
+  39    19c68  ANDR     5568     2d72p            boot    18144
+  40    1f1e0  ANDR       2c    1f22c      DEV_SER.DEV    19c68    Environment
+  41    1f21c  ANDR     148c    1f22c      DEV_SER.DEV    1f1e0    Basepage
+  42    206b8  ANDR      358    20a68         NVDI.PRG    1f21c
+  43    20a20  ANDR       28    20a68         NVDI.PRG    206b8    Environment
+  44    20a58  ANDR    58180    20a68         NVDI.PRG    20a20    Basepage
+  45    78be8  ANDR    10010    20a68p        NVDI.PRG    20a58
+  46    88c08  ANDR     4010    20a68p        NVDI.PRG    78be8
+  47    8cc28  ANDR       44    20a68p        NVDI.PRG    88c08
+  48    8cc7c  ANDR       44    20a68p        NVDI.PRG    8cc28
+  49    8ccd0  ANDR       44    20a68p        NVDI.PRG    8cc7c
+  50    8cd24  ANDR       44    20a68p        NVDI.PRG    8ccd0
+  51    8cd78  ANDR       44    20a68p        NVDI.PRG    8cd24
+  52    8cdcc  ANDR       44    20a68p        NVDI.PRG    8cd78
+  53    8ce20  ANDR       44    20a68p        NVDI.PRG    8cdcc
+  54    8ce74  ANDR       44    20a68p        NVDI.PRG    8ce20
+  55    8cec8  ANDR       44    20a68p        NVDI.PRG    8ce74
+  56    8cf1c  ANDR       44    20a68p        NVDI.PRG    8cec8
+  57    8cf70  ANDR       44    20a68p        NVDI.PRG    8cf1c
+  58    8cfc4  ANDR       44    20a68p        NVDI.PRG    8cf70
+  59    8d018  ANDR      140   1884c8p             AES    8cfc4
+  60    8d168  ANDR       14        0             frei    8d018
+  61    8d18c  ANDR     4010    20a68p        NVDI.PRG    8d168
+  62    911ac  ANDR     27dc    20a68p        NVDI.PRG    8d18c
+  63    93998  ANDR     7d10    20a68p        NVDI.PRG    911ac
+  64    9b6b8  ANDR    17710    20a68p        NVDI.PRG    93998
+  65    b2dd8  ANDR    17710    20a68p        NVDI.PRG    9b6b8
+  66    ca4f8  ANDR     7d10    20a68p        NVDI.PRG    b2dd8
+  67    d2218  ANDR     7d10    20a68p        NVDI.PRG    ca4f8
+  68    d9f38  ANDR      358   1884c8              AES    d2218
+  69    da2a0  ANDR      350   1884c8p             AES    d9f38
+  70    da600  ANDR      840   1884c8p             AES    da2a0
+  71    dae50  ANDR      840   1884c8p             AES    da600
+  72    db6a0  ANDR      140   1884c8p             AES    dae50
+  73    db7f0  ANDR      500   1884c8              AES    db6a0
+  74    dbd00  ANDR       74   34f5ac     WINFRAME.SLB    db7f0    Environment
+  75    dbd84  ANDR      10c   34f5ac     WINFRAME.SLB    dbd00
+  76    dbea0  ANDR       74   37a9d0     MMXDAEMN.PRG    dbd84    Environment
+  77    dbf24  ANDR       24   39a7e4     MAGXDESK.APP    dbea0
+  78    dbf58  ANDR     4010    20a68p        NVDI.PRG    dbf24
+  79    dff78  ANDR     4010    20a68p        NVDI.PRG    dbf58
+  80    e3f98  ANDR     4010    20a68p        NVDI.PRG    dff78
+  81    e7fb8  ANDR     4010    20a68p        NVDI.PRG    e3f98
+  82    ebfd8  ANDR     4010    20a68p        NVDI.PRG    e7fb8
+  83    efff8  ANDR     4010    20a68p        NVDI.PRG    ebfd8
+  84    f4018  ANDR     4010    20a68p        NVDI.PRG    efff8
+  85    f8038  ANDR     4010    20a68p        NVDI.PRG    f4018
+  86    fc058  ANDR     4010    20a68p        NVDI.PRG    f8038
+  87   100078  ANDR     4010    20a68p        NVDI.PRG    fc058
+  88   104098  ANDR     4010    20a68p        NVDI.PRG   100078
+  89   1080b8  ANDR     4010    20a68p        NVDI.PRG   104098
+  90   10c0d8  ANDR     4010    20a68p        NVDI.PRG   1080b8
+  91   1100f8  ANDR     4010    20a68p        NVDI.PRG   10c0d8
+  92   114118  ANDR     4010    20a68p        NVDI.PRG   1100f8
+  93   118138  ANDR     4010    20a68p        NVDI.PRG   114118
+  94   11c158  ANDR     4010    20a68p        NVDI.PRG   118138
+  95   120178  ANDR     4010    20a68p        NVDI.PRG   11c158
+  96   124198  ANDR     4010    20a68p        NVDI.PRG   120178
+  97   1281b8  ANDR     4010    20a68p        NVDI.PRG   124198
+  98   12c1d8  ANDR     4010    20a68p        NVDI.PRG   1281b8
+  99   1301f8  ANDR     4010    20a68p        NVDI.PRG   12c1d8
+ 100   134218  ANDR     4010    20a68p        NVDI.PRG   1301f8
+ 101   138238  ANDR     4010    20a68p        NVDI.PRG   134218
+ 102   13c258  ANDR     4010    20a68p        NVDI.PRG   138238
+ 103   140278  ANDR     4010    20a68p        NVDI.PRG   13c258
+ 104   144298  ANDR     4010    20a68p        NVDI.PRG   140278
+ 105   1482b8  ANDR     4010    20a68p        NVDI.PRG   144298
+ 106   14c2d8  ANDR     4010    20a68p        NVDI.PRG   1482b8
+ 107   1502f8  ANDR     4010    20a68p        NVDI.PRG   14c2d8
+ 108   154318  ANDR     4010    20a68p        NVDI.PRG   1502f8
+ 109   158338  ANDR     4010    20a68p        NVDI.PRG   154318
+ 110   15c358  ANDR     4010    20a68p        NVDI.PRG   158338
+ 111   160378  ANDR     4010    20a68p        NVDI.PRG   15c358
+ 112   164398  ANDR     4010    20a68p        NVDI.PRG   160378
+ 113   1683b8  ANDR     4010    20a68p        NVDI.PRG   164398
+ 114   16c3d8  ANDR     4010    20a68p        NVDI.PRG   1683b8
+ 115   1703f8  ANDR     4010    20a68p        NVDI.PRG   16c3d8
+ 116   174418  ANDR     4010    20a68p        NVDI.PRG   1703f8
+ 117   178438  ANDR     4010    20a68p        NVDI.PRG   174418
+ 118   17c458  ANDR     4010    20a68p        NVDI.PRG   178438
+ 119   180478  ANDR     4010    20a68p        NVDI.PRG   17c458
+ 120   184498  ANDR     4010    20a68p        NVDI.PRG   180478
 
   Der gehört nicht zu NVDI:
 
@@ -144,9 +227,10 @@ In 16M Farben, ohne NVDI, 1280x960 Pixel:
 0x2062  V_FNT_WD    0x100           Breite des Fontimage in Bytes (hier: 256 * 8)
 0x2064  V_REZ_HZ    0x0500          horizontale Auflösung in Pixeln (1280)
 0x2066  V_OFF_AD    0x007d8e56      Zeiger auf die Offset-Tabelle
-0x206a  RESERVED    0x0100          Status des Textcursors
+0x206a  RESERVED    0x0100          Status des Textcursors, Bit 0 des ersten Bytes ist "sichtbar"
 0x206c  V_REZ_VT    0x03c0          vertikale Auflösung (hier: 960)
 0x206e  BYTES_LIN   0x1400          Bytes pro Bildzeile (4 * 1280)
+LINE_A_BASE:
 0x2070  PLANES      32              Anzahl der Bildebenen
 0x2072  WIDTH       0x1400          Bytes pro Bildzeile
 
@@ -252,12 +336,109 @@ Sollten wir über vdi_conout gehen?
 
 ;Bconout(CON)
 vdi_conout:
-bconout:				lea		6(sp),a0			;Achtung: hier mu lea 6(sp) stehen, da MagiC diese Stelle evtl. berspringt
+bconout:				lea		6(sp),a0			;Achtung: hier muß lea 6(sp) stehen, da MagiC diese Stelle evtl. überspringt
 						move.w	(a0),d1
 						and.w 	#$ff,d1
 						movea.l	con_state.w,a0
 						jmp		(a0)
 Oder über con_state?
+
+VT52 - Cursor mit NVDI
+======================
+
+Der Zeiger in 0x194c hat den Wert 0x18a94. Das ist der gleiche Wert wie ohne NVDI?!?
+Wird der überhaupt angesprungen? Ändere ich 0x194c auf 0x18aac, blinkt es munter weiter.
+
+0x206a  RESERVED    0x0100          Status des Textcursors
+Ist mit NVDI 0x4100, nicht 0x0100.
+
+Die Byte-Schreibzugriffe aufs VRAM kommen von PC=0x00065d30..0x000655a6
+und dann aus dem Kernel: OS rel 0x00b9ba, das ist wieder input(), siehe oben.
+D.h. NVDI fängt Cursconf() ab? Ja, NVDI hängt in Trap #14.
+
+NVDI basepage ist bei 0x20a58 + 0x10 = 20b68
+NVDI TEXT bei 0x20b58
+Cursconf-Handler ist dann bei 0x44eb4 + 0x20b58 + 0x10 = 0x65A1C
+
+Die Schleife im NVDI, lbl451C8, sollte mit addq.l #1,a3 enden nicht #2.
+Programmadresse 0x45206, im Speicher ist das Adresse 0x65d6e. Code 0x548b -> 0x528b
+
+klappt nicht:
+
+Cursconf()-Handler deaktivieren: 0x44EB4 von 0x3018 ändern auf 0x4e73.
+Dateiposition ist 0x44eb4 + 0x1c = 0x44ed0
+-> Das schaltet den Cursor ganz ab, da blinkt nix mehr.
+Falsch, wir müssen die alte Routine aufrufen, d.h.
+
+ cmp.w    #$10,d0             *044EAE=b07c0010		21-5 = 16
+ bne.s    lbl44F04            *044EB2=6650
+
+ersetzen durch
+
+ nop
+ nop
+ bra.s    lbl44F04            *044EB2=6650
+
+-> geht auch nicht?!?
+
+Wo liegt der Treiber NFM16M? Der wird wohl gar nicht geladen.
+Mal analysieren, wo das ganze Bconout-VT52-Zeugs eigentlich ausgeführt wird,
+ob im MFM16M oder MVDI oder NVDI.
+
+con_state ($4a8) ist $18d0c, also zeigt nach MFM16M
+
+_vbl_list ($4ce) hat nur einen Eintrag, ins OS.
+
+Aber der VBL-Interrupt, bei $70, zeigt nach $65C38, ins NVDI
+
+Die OS-Routine wäre int_vbl() und macht jsr vdi_cursor. Wird das überhaupt noch aufgerufen?
+
+Die dev_vecs bei $51e zeigen fast alle ins OS, außer Index 26, das zeigt ins NVDI ($65b58) und Index 29 ($65b26), das sind vdi_conout und vdi_rawout von ori_dev_vecs in HOSTBIOS.S.
+
+
+Die VBL-Interrupt-Routine von NVDI macht Sonderbares.
+
+Sie prüft auf vbl_sem. Wenn Null, dann nichts tun, Sprung nach $7cae90, vermutlich OS-Routine int_vbl.
+
+Ansonsten bit 6 von $206a setzen:
+
+0x206a  RESERVED    0x0100          Status des Textcursors
+
+Und (!) 0x2a nach $1f16 schreiben:
+
+0x1f16  V_HID_CNT   0               Flag für Sichtbarkeit des Textcursors
+
+
+Hiermit repariert man das Cursorproblem für 16M und 32k Farben:
+
+NDVI.PRG Byte 0x44ed6 ändern von 0x62 auf 0x60.
+
+VBL-Vektor an Adresse 0x70 zurückbiegen auf 0x7cae90.
+
+echo ESC-e
+
+Frage: Wo findet die eigentliche Textausgabe statt? Der Vektor geht ja ins NVDI, während con_state ins MFM16M geht.
+
+18d12 ist die Zeichenausgabe beim MFM16M
+
+Es sieht so aus, als ob dort in MCMD jedes einzelne Zeichen ausgegeben wird. Also nicht in NVDI.PRG.
+
+Diesen Code stillegen:
+
+ move.l   $70,lbl4510C        *039BB8=23f800700004510c
+ move.l   #lbl45110,$70       *039BC0=21fc000451100070
+
+Der ändert den VBL-Interrupt, ohne Setexc() aufzurufen
+
+Das ist Datei-Offset 0x39bb8+0x1c + 8= 0x39bdc:
+
+Ersetze 21fc 0004 5110 0070 durch 4e71 4e71 4e71 4e71
+
+Führt leider zum Absturz ,vermutlich weil das in der relocation table ist. Deshalb
+
+Ersetze 21fc 0004 5110 0070 durch 2039 0004 5110 4e71
+
+müßte sein move.l lbl45110,d0; nop
 
 
 ROMDRVR

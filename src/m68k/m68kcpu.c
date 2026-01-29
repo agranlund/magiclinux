@@ -1264,6 +1264,18 @@ void m68k_execute(void)
 		REG_PPC = REG_PC;
 
 
+        // 68k passpoints from host, for debugging 68k code
+        #if defined(M68K_PASSPOINTS)
+        for (unsigned i = 0; i < M68K_PASSPOINTS; i++)
+        {
+            if ((REG_PC >= m68k_passpoints[i][0]) && (REG_PC <= m68k_passpoints[i][0] + m68k_passpoints[i][1]))
+            {
+                printf("68k passpoint 0x%08x\n", REG_PC);
+            }
+        }
+        #endif  // M68K_PASSPOINTS
+
+
         // 68k breakpoints from host, for debugging 68k code
         #if defined(M68K_BREAKPOINTS)
         static uint32_t pc_ringbuf[32];
@@ -1292,8 +1304,8 @@ void m68k_execute(void)
                 #else
                 //int68k_enable(0);
                 printf("68k breakpoint reached\n");   // <<<<<<<===== Set host debugger breakpoint here
-                const uint8_t *p = (const uint8_t *) (mem68k + 0x4a8);
-                printf("con_stat = 0x%02x%02x%02x%02x\n", p[0], p[1], p[2], p[3]);
+                //const uint8_t *p = (const uint8_t *) (mem68k + 0x4a8);
+                //printf("con_stat = 0x%02x%02x%02x%02x\n", p[0], p[1], p[2], p[3]);
                 print_cpu(1);
                 for (int i = 0; i < 32; i++)
                 {

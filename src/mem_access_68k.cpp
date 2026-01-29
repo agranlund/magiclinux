@@ -543,6 +543,19 @@ void m68k_write_memory_8(m68k_addr_type address, m68k_data_type value)
 
     if (address < addr68kVideoEnd)
     {
+            #if 0
+            // VT52 wrong colour search. Normally there should be no 8-bit write
+            //if (((value & 0x00ffffff) != 0) && ((value & 0x00ffffff) != 0xffffff))
+            {
+                DebugInfo("write 0x%02x to VRAM addr 0x%08x, pc = 0x%08x", value, address - addr68kVideo, m68k_get_pc());
+                static int first = 1;
+                if (first)
+                {
+                    m68k_trace_print();
+                    first = 0;
+                }
+            }
+            #endif
         address -= addr68kVideo;
         *((uint8_t *) (hostVideoAddr + address)) = (uint8_t) value;
         atomic_store(&gbAtariVideoBufChanged, true);
@@ -619,6 +632,13 @@ void m68k_write_memory_16(m68k_addr_type address, m68k_data_type value)
         address -= addr68kVideo;
         if (gbAtariVideoRamHostEndian)
         {
+            #if 0
+            // VT52 wrong colour search. Normally there should be no 16-bit write
+            //if (((value & 0x00ffffff) != 0) && ((value & 0x00ffffff) != 0xffffff))
+            {
+                DebugInfo("write 0x%04x to VRAM", value);
+            }
+            #endif
             // fast 16M mode with host endianess
             *((uint16_t *) (hostVideoAddr + address)) = (uint16_t) value;
         }
@@ -689,6 +709,13 @@ void m68k_write_memory_32(m68k_addr_type address, m68k_data_type value)
         address -= addr68kVideo;
         if (gbAtariVideoRamHostEndian)
         {
+            #if 0
+            // VT52 wrong colour search. Normally this is black/white
+            if (((value & 0x00ffffff) != 0) && ((value & 0x00ffffff) != 0xffffff))
+            {
+                DebugInfo("write 0x%08x to VRAM", value);
+            }
+            #endif
             // fast 16M mode with host endianess
             *((uint32_t *) (hostVideoAddr + address)) = value;
         }

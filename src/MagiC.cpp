@@ -61,6 +61,10 @@ static CMagiC *pTheMagiC = nullptr;
 uint32_t m68k_breakpoints[M68K_BREAKPOINTS][2];      //  68k address and range, usually 0
 #endif
 
+#if defined(M68K_PASSPOINTS)
+uint32_t m68k_passpoints[M68K_PASSPOINTS][2];      //  68k address and range
+#endif
+
 #if defined(M68K_WRITE_WATCHES)
 uint32_t m68k_write_watches[M68K_WRITE_WATCHES];
 #endif
@@ -1029,7 +1033,7 @@ int CMagiC::init(CXCmd *pXCmd)
     // start and end of write-protected 68k address range (system ROM)
     addrOsRomStart = be32toh((uint32_t) m_BasePage->p_tbase);
     addrOsRomEnd = be32toh((uint32_t) m_BasePage->p_tbase) + be32toh(m_BasePage->p_tlen) + be32toh(m_BasePage->p_dlen);
-    DebugInfo2("() - OS ROM range from 0x%08x..0x%08x (68k)", addrOsRomStart, addrOsRomEnd);
+    DebugWarning2("() - OS ROM range from 0x%08x..0x%08x (68k)", addrOsRomStart, addrOsRomEnd);
     do
     {
         chksum += htobe32(*fromptr++);
@@ -2081,6 +2085,12 @@ uint32_t CMagiC::AtariBIOSInit(uint32_t params, uint8_t *addrOffset68k)
 #if defined(M68K_BREAKPOINTS)
     m68k_breakpoints[0][0] = addrOsRomStart + 0x126a;       // ccnf_cur
     //m68k_breakpoints[0][1] = m68k_breakpoints[0][0] + 4;   // range
+#endif
+#if defined(M68K_PASSPOINTS)
+    m68k_passpoints[0][0] = 0x18d12;       // MFM16M.SYS: char output
+    m68k_passpoints[0][1] = 1;   // range
+//  m68k_passpoints[0][0] = 0x1818c + 0x10;       // MFM16M.SYS
+//  m68k_passpoints[0][1] = 0x1b14 - 0x10;   // range
 #endif
     (void) params;
     (void) addrOffset68k;
