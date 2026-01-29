@@ -343,8 +343,8 @@ bconout:				lea		6(sp),a0			;Achtung: hier muß lea 6(sp) stehen, da MagiC diese
 						jmp		(a0)
 Oder über con_state?
 
-VT52 - Cursor mit NVDI
-======================
+VT52 - Cursor mit NVDI (MFM16M)
+===============================
 
 Der Zeiger in 0x194c hat den Wert 0x18a94. Das ist der gleiche Wert wie ohne NVDI?!?
 Wird der überhaupt angesprungen? Ändere ich 0x194c auf 0x18aac, blinkt es munter weiter.
@@ -393,7 +393,8 @@ Aber der VBL-Interrupt, bei $70, zeigt nach $65C38, ins NVDI
 
 Die OS-Routine wäre int_vbl() und macht jsr vdi_cursor. Wird das überhaupt noch aufgerufen?
 
-Die dev_vecs bei $51e zeigen fast alle ins OS, außer Index 26, das zeigt ins NVDI ($65b58) und Index 29 ($65b26), das sind vdi_conout und vdi_rawout von ori_dev_vecs in HOSTBIOS.S.
+Die dev_vecs bei $51e zeigen fast alle ins OS, außer Index 26, das zeigt ins NVDI ($65b58) und Index 29 ($65b26),
+das sind vdi_conout und vdi_rawout von ori_dev_vecs in HOSTBIOS.S.
 
 
 Die VBL-Interrupt-Routine von NVDI macht Sonderbares.
@@ -439,6 +440,39 @@ Führt leider zum Absturz ,vermutlich weil das in der relocation table ist. Desh
 Ersetze 21fc 0004 5110 0070 durch 2039 0004 5110 4e71
 
 müßte sein move.l lbl45110,d0; nop
+
+
+VT52 - Cursor mit "patched" NVDI (MFM2)
+=======================================
+
+Der Patch entfernt die Behandlung von Cursconf() und das Einhängen in den VBL-Interrupt.
+Leider führt das dazu, daß nun in den Modi 2/4ip/16ip der Cursor schwarze Rechtecke hinterläßt.
+Nun hat MFM2 einen eigenen VT52, während 4ip und 16ip den vom MVDI-Kernel verwenden,
+das ist also keine Besonderheit.
+
+Mal schauen, wie sich die beiden Treiber unterscheiden, außer durch die Farbdarstellung.
+Die VBL-Cursor-Routine scheint gleich zu sein.
+
+Speicher-Layout:
+
+...
+  38    18144  ANDR     1c70     2d72p            boot    150b4      === MFM2.SYS ===
+...
+  43    1b640  ANDR    58180    1b650      NVDI_PT.PRG    1b604    Basepage
+
+con_state ($4a8) geht in MFM2.SYS.
+VBL-Interrupt ($70) geht ins OS.
+
+Ich habe etwas mit DB herumgespielt, und plötzlich kriege ich nicht mehr die schwarzen
+Rechtecke als Cursor-Reste. Fehler weg.
+Nach System-Neustart ist der Fehler wieder da. Zum Beispiel wenn in MCMD mit den Cursortasten
+über die Eingabezeile fährt oder einen Befehl mit RETURN absetzt. Dann bleiben schwarze Rechtecke.
+Wieder DB starten und herumspielen: Der Effekt, daß der Fehler weg ist, läßt sich nicht reproduzieren.
+
+Das Problem verschwindet, wenn ich EINMAL "echo ESC-e" (show cursor) in mcmd absetze.
+
+Das Problem ist aber nicht trivial, denn DB zeigt Null für V_HID_CNT ($1f16) an, vor und nach dem Absetzen des
+echo-Befehls.
 
 
 ROMDRVR
