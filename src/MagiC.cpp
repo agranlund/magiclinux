@@ -2948,6 +2948,14 @@ uint32_t CMagiC::RawDrvr(uint32_t param, uint8_t *addrOffset68k)
     uint16_t type = (device >> 16);
     uint16_t drv = (device & 0xffff) - 1;
 
+    // generally prevent ejecting C: or U:
+
+    if ((drv == 'U' - 'A') || (drv == 'C' - 'A'))
+    {
+        DebugError2("() -- cannot eject drive C: or U:");
+        return EACCDN;
+    }
+    else
     if (drv < NDRIVES)
     {
         if (type == 1)
