@@ -119,3 +119,7 @@ Repaired Cursconf(). It used to jump directly to MVDI, surpassing video driver,
 causing artifact in various video modes.
 
 Corrected default MAGX.INF: Added drives H: and M:.
+
+2026-01-31
+
+NVDI patch provided and NVDI installation instructions updated accordingly.
