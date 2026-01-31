@@ -124,3 +124,4 @@ Corrected default MAGX.INF: Added drives H: and M:.
 
 NVDI patch provided and NVDI installation instructions updated accordingly.
 Emulator window title beautfied.
+Installation script merged from Thorsten Otto's, handles various operating systems.
