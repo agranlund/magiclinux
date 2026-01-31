@@ -123,3 +123,4 @@ Corrected default MAGX.INF: Added drives H: and M:.
 2026-01-31
 
 NVDI patch provided and NVDI installation instructions updated accordingly.
+Emulator window title beautfied.

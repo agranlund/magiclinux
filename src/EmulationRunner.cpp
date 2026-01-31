@@ -270,7 +270,7 @@ void EmulationRunner::_StartEmulatorThread(void)
  ************************************************************************************************/
 void EmulationRunner::_OpenWindow(void)
 {
-    sprintf(m_window_title, PROGRAM_NAME " (%ux%ux%s)",
+    sprintf(m_window_title, PROGRAM_NAME " v" VERSION_STRING " (%ux%u%s)",
                             Preferences::AtariScreenWidth, Preferences::AtariScreenHeight,
                             Preferences::videoModeToShortString(Preferences::atariScreenColourMode));
     m_visible = false;
