@@ -1949,7 +1949,7 @@ Cursconf:
 
 _Cursconf:
  DC.W	$a000
- lea 	-6(a0),a4 	; Adresse linea-Vektoren
+ lea 	-6(a0),a4 	; Adresse linea-Vektoren minus 6, also 0x206a
  move.w	4(sp),d0
  cmp.w	#7,d0
  bhi.b	ccnf_err
