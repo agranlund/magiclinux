@@ -1114,7 +1114,8 @@ INT32 CHostXFS::xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchang
  * @brief Make an Atari drive invalid ("close")
  *
  * @param[in]  drv      Atari drive number 0..25
- * @param[in]  mode     0: normal operation / 1: always return E_OK
+ * @param[in]  mode     0: close if possible, otherwise return error
+ *                      1: forced close, always return E_OK
  *
  * @return 0 for OK or negative error code
  *
@@ -1123,9 +1124,14 @@ INT32 CHostXFS::xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchang
  ************************************************************************************************/
 INT32 CHostXFS::xfs_drv_close(uint16_t drv, uint16_t mode)
 {
-    (void) mode;
     DebugInfo2("(drv = %u, mode = %u)", drv, mode);
     CHK_DRIVE(drv)
+
+    if ((mode == 0) && (drv == 'C' - 'A'))
+    {
+        DebugError2("() - rejected attempt to close C:");
+        return EACCDN;
+    }
 
     drv_host_path[drv] = nullptr;
     return E_OK;

@@ -130,3 +130,6 @@ Installation script merged from Thorsten Otto's, handles various operating syste
 
 MAGXDESK: applied Thorsten Otto's patch to prevent wrong detection of multiple double-clicks on some hosts.
 
+2026-02-03
+
+Dysfunctional do-not-eject-c-drive patch replaced with a working solution.
