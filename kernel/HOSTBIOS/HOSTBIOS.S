@@ -174,8 +174,6 @@ COMMAND		EQU	$37			; "Apple"-Taste fÅr Calamus-UnterstÅtzung
 	XREF 	vdi_cursor		; VDI: Cursorblinken
 	XREF 	int_linea 		; VDI: LineA- Interrupt
 	XREF 	Blitmode			; VDI
-	XREF 	vt_seq_e			; VDI: Cursor ein
-	XREF 	vt_seq_f			; VDI: Cursor aus
 	XREF 	vdi_init			; VDI: initialisieren (fÅr MXVDI)
 	XREF 	vdi_blinit		; VDI: Blitterstatus initialisieren (d0)
 	XREF 	vt52_init 		; VDI: VT52 initialisieren
@@ -418,72 +416,72 @@ ENDIF
 
 MSysX:
  DC.L	'MagC'			; $00
- DC.L	MacSysX_sizeof		; $04 MacSys_len
+ DC.L	MacSysX_sizeof		; $04 MacSysX_len
  DC.L	syshdr			; $08 Adresse des Atari-Syshdr
  DC.L	tab_unshift		; $0c 5*128 Bytes fÅr Tastaturtabellen
  DC.L	mem_root			; $10
  DC.L	act_pd			; $14
  DC.L	act_appl			; $18
- DC.L	3				; $1c MacSys_verAtari
+ DC.L	3				; $1c MacSysX_verAtari
 
- DC.L	0				; $20 MacSys_verMac
+ DC.L	0				; $20 MacSysX_verMac
  DC.W	0				; $24 CPU (30=68030, 40=68040)
  DC.W	0				; $26 FPU-Typ
- DC.L	0				; $28 MacSys_Init
+ DC.L	0				; $28 MacSysX_Init
  DC.L	0				; $2c MacSysX_dev_in
  DC.L	0				; $30 MacSysX_dev_out
  DC.L	0				; $34 (reserviert)
- DC.L	0				; $38 MacSys_BiosInit
+ DC.L	0				; $38 MacSysX_BiosInit
  DC.L	0				; $3c MacSysX_dev_istat
  DC.L	0				; $40 MacSysX_dev_ostat
  DC.L	0				; $44 MacSysX_Dosound
- DCB.L	PTRLEN,0			; $48 MacSys_VdiInit
- DC.L	0				; MacSys_pixmap
+ DCB.L	PTRLEN,0			; $48 MacSysX_VdiInit
+ DC.L	0				; $58 MacSysX_pixmap
  DC.L	0				; MacSysX_pMMXCookie
  DCB.L	PTRLEN,0			; MacSysX_Xcmd
- DC.L	0				; MacSys_PPCAddr, unused in MagicOnLinux
- DC.L	0				; MacSys_VideoAddr, unused in MagicOnLinux
- DCB.L	PTRLEN,0			; MacSys_Exec68k
- DC.L	0				; MacSys_gettime
- DC.L	0				; MacSys_settime
+ DC.L	0				; MacSysX_PPCAddr, unused in MagicOnLinux
+ DC.L	0				; MacSysX_VideoAddr, unused in MagicOnLinux
+ DCB.L	PTRLEN,0			; MacSysX_Exec68k
+ DC.L	0				; MacSysX_gettime
+ DC.L	0				; MacSysX_settime
  DC.L	0				; MacSysX_Setpalette
  DC.L	0				; MacSysX_Setcolor
  DC.L	0				; MacSysX_VsetRGB
  DC.L	0				; MacSysX_VgetRGB
- DC.L	0				; MacSys_syshalt
- DC.L	0				; MacSys_syserr
- DC.L	0				; MacSys_coldboot
- DC.L	0				; MacSys_exit
- DC.L	0				; MacSys_debugout
- DC.L	0				; MacSys_error
+ DC.L	0				; MacSysX_syshalt
+ DC.L	0				; MacSysX_syserr
+ DC.L	0				; MacSysX_coldboot
+ DC.L	0				; MacSysX_exit
+ DC.L	0				; MacSysX_debugout
+ DC.L	0				; MacSysX_error
  DC.L	0				; MacSysX_prtos
  DC.L	0				; MacSysX_prtin
  DC.L	0				; MacSysX_prtout
- DC.L	0				; MacSys_prn_wrts
+ DC.L	0				; MacSysX_prn_wrts
  DC.L	0				; MacSysX_serconf
- DC.L	0				; MacSys_seris
- DC.L	0				; MacSys_seros
- DC.L	0				; MacSys_serin
- DC.L	0				; MacSys_serout
+ DC.L	0				; MacSysX_seris
+ DC.L	0				; MacSysX_seros
+ DC.L	0				; MacSysX_serin
+ DC.L	0				; MacSysX_serout
  DC.L	0				; MacSysX_SerOpen
  DC.L	0				; MacSysX_SerClose
  DC.L	0				; MacSysX_SerRead
  DC.L	0				; MacSysX_SerWrite
  DC.L	0				; MacSysX_SerStat
  DC.L	0				; MacSysX_SerIoctl
- DCB.L	PTRLEN,0			; MacSys_GetKbOrMous
- DC.L	0				; MacSys_dos_macfn
- DC.L	0				; MacSys_xfs_version
- DC.L	0				; MacSys_xfs_flags
- DCB.L	PTRLEN,0			; MacSys_xfs
- DCB.L	PTRLEN,0			; MacSys_xfs_dev
- DCB.L	PTRLEN,0			; MacSys_drv2devcode
- DCB.L	PTRLEN,0			; MacSys_rawdrvr
- DC.L	0				; MacSys_Daemon
- DC.L     0                   ; MacSys_BlockDev
+ DCB.L	PTRLEN,0			; MacSysX_GetKbOrMous
+ DC.L	0				; MacSysX_dos_macfn
+ DC.L	0				; MacSysX_xfs_version
+ DC.L	0				; MacSysX_xfs_flags
+ DCB.L	PTRLEN,0			; MacSysX_xfs
+ DCB.L	PTRLEN,0			; MacSysX_xfs_dev
+ DCB.L	PTRLEN,0			; MacSysX_drv2devcode
+ DCB.L	PTRLEN,0			; MacSysX_rawdrvr
+ DC.L	0				; MacSysX_Daemon
+ DC.L     0                   ; MacSysX_BlockDev
  DC.L     0                   ; reserved for future use
  DC.L     0                   ; reserved for future use
- DC.L	0				; MacSys_Yield
+ DC.L	0				; MacSysX_Yield
 
 **********************************************************************
 *
