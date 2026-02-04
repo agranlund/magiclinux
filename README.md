@@ -32,6 +32,13 @@ Then:
 This should build the emulator program, install it and also register the respective file types and icons.
 Finally the Atari root filesystem (C:) is created, populated and configured for your default language.
 
+To replace your keyboard layout, e.g. German Atari with ISO, run these commands (or similar):
+
+- cp -p ~/Documents/MAGIC_C/EXTRAS/KEYTABS/DE_ISO/KEYTABLS.SYS ~/Documents/MAGIC_C/LANG/DE/GEMSYS/MAGIC/XTENSION/
+- cp -p ~/Documents/MAGIC_C/EXTRAS/KEYTABS/DE_ISO/KEYTABLS.SYS ~/Documents/MAGIC_C/GEMSYS/MAGIC/XTENSION/
+
+There are also keyboard layouts for US, SZ and SWG in the EXTRAS directory.
+
 In case of problems you may run the commands, included in the shell script, one-by-one.
 
 Alternative root filesystems can be found here: https://tho-otto.de/snapshots/magicmac/.
