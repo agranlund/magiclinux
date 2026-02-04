@@ -133,3 +133,7 @@ MAGXDESK: applied Thorsten Otto's patch to prevent wrong detection of multiple d
 2026-02-03
 
 Dysfunctional do-not-eject-c-drive patch replaced with a working solution.
+
+2026-02-04
+
+APPLICAT v1.01: Provides language-neutral .INF file

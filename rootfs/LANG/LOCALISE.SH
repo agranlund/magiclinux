@@ -42,9 +42,6 @@ if [ "$#" -eq 1 ]; then
         cp $VERBOSE -pf $CODE/GEMSYS/GEMDESK/*.TXT ../GEMSYS/GEMDESK/
         cp $VERBOSE -pf $CODE/GEMSYS/MAGIC/XTENSION/*.SLB ../GEMSYS/MAGIC/XTENSION/
         cp $VERBOSE -pf $CODE/GEMSYS/MAGIC/XTENSION/*.SYS ../GEMSYS/MAGIC/XTENSION/
-        # do not overwrite application database, if exists
-        cp $VERBOSE -p $OPT_UPDATE_NONE $CODE/GEMSYS/GEMDESK/APPLICAT.DAT ../GEMSYS/GEMDESK/ 2>/dev/null
-        cp $VERBOSE -p $OPT_UPDATE_NONE $CODE/GEMSYS/GEMDESK/APPLICAT.INF ../GEMSYS/GEMDESK/
     fi
 else
     echo "usage: LOCALISE.SH DE|EN|FR"
