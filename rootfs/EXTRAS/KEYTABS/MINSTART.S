@@ -1,6 +1,6 @@
 *
 *
-* Startmodul fÅr KAOSDESK/MAGIXDESK
+* minimal Atari program start code
 *
 *
 
@@ -14,15 +14,15 @@
 
  move.l   4(sp),a3                 ; Basepage
  move.l   a3,_BasPag
- movea.l  $c(a3),a0                ; LÑnge TEXT
- adda.l   $14(a3),a0               ; LÑnge DATA
- adda.l   $1c(a3),a0               ; LÑnge BSS
- adda.w   #$100,a0                 ; LÑnge PD
+ movea.l  $c(a3),a0                ; length of TEXT
+ adda.l   $14(a3),a0               ; length of DATA
+ adda.l   $1c(a3),a0               ; length of BSS
+ adda.w   #$100,a0                 ; length of PD alias basepage
  move.l   a3,d0
  add.l    a0,d0
  and.b    #$fc,d0
  move.l   d0,d1
- movea.l  d1,sp                    ; sp aufs Ende des BSS
+ movea.l  d1,sp                    ; stack pointer to end BSS
  sub.l    #_StkSize-$100,d0
  move.l   d0,_StkLim
  move.l   a0,-(sp)
@@ -50,4 +50,3 @@ _StkLim:
  DS.L     1
 
         END
-
