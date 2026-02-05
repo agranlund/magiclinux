@@ -111,7 +111,7 @@ struct fs_usage
     UINT64_BE inodes;           // number of inodes or FS_UNLIMITED (big-endian)
     UINT64_BE free_inodes;      // number of free inodes or FS_UNLIMITED (big-endian)
 # define FS_UNLIMITED	-1
-};
+} __attribute__((packed));
 
 
 /* supported Fcntl modes */
