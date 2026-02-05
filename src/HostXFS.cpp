@@ -2914,6 +2914,25 @@ INT32 CHostXFS::xfs_dcntl
             statbuf2xattr((XATTR *) pArg, &statbuf);
             return E_OK;
 
+        // modern, 64-bit replacement for Dfree()
+        case DCNTL_FS_USAGE:
+        {
+            struct statvfs buf;
+            if (statvfs(drv_host_path[drv], &buf) != 0)
+            {
+                return CConversion::host2AtariError(errno);
+            }
+
+            struct fs_usage *pfsu = (struct fs_usage *) pArg;
+            pfsu->blocksize = htobe32((uint32_t) buf.f_frsize);
+            pfsu->blocks = htobe64(buf.f_blocks);
+            pfsu->free_blocks = htobe64(buf.f_bavail);
+            pfsu->inodes = htobe64(buf.f_files);
+            pfsu->free_inodes = htobe64(buf.f_ffree);
+
+            return E_OK;
+        }
+
         case DCNTL_VFAT_CNFFLN:
             return EINVFN;      // only relevant for (V)FAT
 

@@ -100,6 +100,20 @@ typedef uint32_t PTR32x4_HOST[4];   // might be used as 64 bit function pointer 
 #define DCNTL_MX_KER_DRVSTAT    0x6d04
 #define DCNTL_MX_KER_XFSNAME    0x6d05
 
+/* additional Dcntl modes */
+# define DCNTL_FS_USAGE         0xf101       // from MiNT
+
+struct fs_usage
+{
+    UINT32_BE blocksize;        // block size in bytes (big-endian)
+    UINT64_BE blocks;           // total number of blocks (big-endian)
+    UINT64_BE free_blocks;      // number of free blocks (big-endian)
+    UINT64_BE inodes;           // number of inodes or FS_UNLIMITED (big-endian)
+    UINT64_BE free_inodes;      // number of free inodes or FS_UNLIMITED (big-endian)
+# define FS_UNLIMITED	-1
+};
+
+
 /* supported Fcntl modes */
 #define FSTAT           0x4600              // 0x46 is 'F'
 #define FIONREAD        0x4601

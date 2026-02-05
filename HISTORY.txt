@@ -137,3 +137,7 @@ Dysfunctional do-not-eject-c-drive patch replaced with a working solution.
 2026-02-04
 
 APPLICAT v1.01: Provides language-neutral .INF file
+
+2026-02-05
+
+DCNTL_FS_USAGE added to HostXFS.
