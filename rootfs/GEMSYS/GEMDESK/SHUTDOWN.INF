@@ -1,12 +1,12 @@
-# Default-Konfigurationsdatei fÅr SHUTDOWN von MagiC 3
+# Default Configuration for SHUTDOWN (MagiC 3 and newer)
 # (c) Andreas Kromke 1995
 #
-# SchlÅsselworte:
+# keywords:
 #
-#  timeout <zeit>   : max. Reaktionszeit fÅr "moderne" Programme
-#                     0 bedeutet "beliebig lang warten"
-#  ignore <prg>     : unkritische "alte" Programme
-#  terminate <prg>  : Sonderfall fÅr XCONTROL
+#  timeout <time>   : maximum reaction time for "modern" programs
+#                     0: wait indefinitely
+#  ignore <prg>     : non-critical "old" pograms
+#  terminate <prg>  : special case for XCONTROL
 #
 
 timeout 10000
