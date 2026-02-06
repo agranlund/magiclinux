@@ -141,3 +141,9 @@ APPLICAT v1.01: Provides language-neutral .INF file
 2026-02-05
 
 DCNTL_FS_USAGE added to HostXFS.
+
+2026-02-06
+
+Dfree() no longer limits to 2 G.
+Magxdesk free volume space info repaired for up to 4 exabytes.
+Magxdesk rsc field overflow solved (was in number of blocks in disk info)

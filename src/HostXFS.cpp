@@ -2651,19 +2651,6 @@ INT32 CHostXFS::xfs_dfree(uint16_t drv, INT32 dirID, UINT32 data[4])
         block_size = 512;
     }
 
-    //
-    // saturate 32-bit signed overflow for resulting number of bytes
-    //
-
-    if ((uint64_t) num_free_blocks * (uint64_t) block_size > 0x7fffffff)
-    {
-        num_free_blocks = 0x7fffffff / block_size;
-    }
-    if ((uint64_t) num_total_blocks * (uint64_t) num_total_blocks > 0x7fffffff)
-    {
-        num_total_blocks = 0x7fffffff / block_size;
-    }
-
     if (buf.f_bavail > num_free_blocks)
     {
         DebugWarning2("() -- number of free blocks saturated from %llu to %u", buf.f_bavail, num_free_blocks);
