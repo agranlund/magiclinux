@@ -195,7 +195,7 @@ bool CVolumeImages::findImagePath(const char *path, int *imgno)
  * @param[in]  maxparts     length of that table
  *
  * @return number of found partitions, less or equal to maxparts, or -1 for "no MBR"
- * @retval -1  no MBR
+ * @retval -1  no MBR or no partition table
  * @retval -2  corrupt MBR
  * @retval 0   no usable partitions found
  *
@@ -244,6 +244,7 @@ int CVolumeImages::getMbr(const uint8_t *sector, partition *partitions, unsigned
     //
 
     unsigned numparts = 0;
+    bool all_empty = true;
     uint64_t secsiz = 512;      // force 64-bit multiplication
 
     for (unsigned i = 0; i < MBR_NO_PRIMARY_PARTITIONS; i++)
@@ -252,52 +253,57 @@ int CVolumeImages::getMbr(const uint8_t *sector, partition *partitions, unsigned
 
         int type = 0;
         const char *description;
-        switch(part->part_type)
+        if (part->part_type == 0)
         {
-            case 0:
-                description = "empty (ignored)";
-                break;
+            description = "empty (ignored)";
+        }
+        else
+        {
+            all_empty = false;
 
-            case 1:
-                description = "FAT12";
-                type = 12;
-                break;
+            switch(part->part_type)
+            {
+                case 1:
+                    description = "FAT12";
+                    type = 12;
+                    break;
 
-            case 4:
-                description = "FAT16 < 65,536 sectors";
-                type = 16;
-                break;
+                case 4:
+                    description = "FAT16 < 65,536 sectors";
+                    type = 16;
+                    break;
 
-            case 5:
-                description = "Extended partition CHS (ignored)";
-                break;
+                case 5:
+                    description = "Extended partition CHS (ignored)";
+                    break;
 
-            case 6:
-                description = "FAT16B >= 65,536 sectors";
-                type = 16;
-                break;
+                case 6:
+                    description = "FAT16B >= 65,536 sectors";
+                    type = 16;
+                    break;
 
-            case 0x0b:
-                description = "FAT32 CHS (ignored)";
-                break;
+                case 0x0b:
+                    description = "FAT32 CHS (ignored)";
+                    break;
 
-            case 0x0c:
-                description = "FAT32 LBA";
-                type = 32;
-                break;
+                case 0x0c:
+                    description = "FAT32 LBA";
+                    type = 32;
+                    break;
 
-            case 0x0e:
-                description = "FAT16B LBA";
-                type = 16;
-                break;
+                case 0x0e:
+                    description = "FAT16B LBA";
+                    type = 16;
+                    break;
 
-            case 0x0f:
-                description = "Extended partition LBA (ignored)";
-                break;
+                case 0x0f:
+                    description = "Extended partition LBA (ignored)";
+                    break;
 
-            default:
-                description = "unhandled (ignored)";
-                break;
+                default:
+                    description = "unhandled (ignored)";
+                    break;
+            }
         }
 
         DebugInfo2("() -- Partition #%u type %u (%s) LBA %u .. %u, size %u sectors",
@@ -314,7 +320,7 @@ int CVolumeImages::getMbr(const uint8_t *sector, partition *partitions, unsigned
         }
     }
 
-    return numparts;
+    return (all_empty) ? -1 : numparts;
 }
 
 

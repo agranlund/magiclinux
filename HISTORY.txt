@@ -149,3 +149,7 @@ Magxdesk free volume space info repaired for up to 4 exabytes.
 Magxdesk rsc field overflow solved (was in number of blocks in disk info).
 Shutdown.prg no longer looks for FPU and now is tri-lingual, no more language separate.
 SHUTDOWN.INF comments translated to EN.
+
+2026-02-08
+
+Volume images with empty partition table are treated as un-partitioned.
