@@ -155,3 +155,6 @@ SHUTDOWN.INF comments translated to EN.
 Volume images with empty partition table are treated as un-partitioned.
 Overhauled MCMD: shows large numbers for free volume space, now localised for DE and EN.
 
+2026-02-09
+
+French MCMD added.
