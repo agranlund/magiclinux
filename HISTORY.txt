@@ -158,3 +158,9 @@ Overhauled MCMD: shows large numbers for free volume space, now localised for DE
 2026-02-09
 
 French MCMD added.
+
+2026-02.12
+
+DUMP.TTP added
+CMD help system added, preliminarily in German only.
+Do no longer add NUL to Atari SCRAP.TXT.
