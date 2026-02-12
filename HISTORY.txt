@@ -164,3 +164,4 @@ French MCMD added.
 DUMP.TTP added
 CMD help system added, preliminarily in German only.
 Do no longer add NUL to Atari SCRAP.TXT.
+Add pointer checks to XFS parameters, MAS assembler crashed emulator with name pointer 1.
