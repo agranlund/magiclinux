@@ -4307,10 +4307,17 @@ INT32 CHostXFS::XFSDevFunctions(UINT32 param, uint8_t *addrOffset68k)
                 UINT32 buf;        // char *
             } __attribute__((packed));
             devreadparm *pdevreadparm = (devreadparm *) params;
+            uint32_t buf = be32toh(pdevreadparm->buf);
+            if (buf >= mem68kSize)
+            {
+                DebugError2("() - dev_read parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
             doserr = dev_read(
                     f,
                     be32toh(pdevreadparm->count),
-                    (char *) (addrOffset68k + be32toh(pdevreadparm->buf))
+                    (char *) (addrOffset68k + buf)
                     );
             break;
         }
@@ -4324,10 +4331,17 @@ INT32 CHostXFS::XFSDevFunctions(UINT32 param, uint8_t *addrOffset68k)
                 UINT32 buf;        // char *
             } __attribute__((packed));
             devwriteparm *pdevwriteparm = (devwriteparm *) params;
+            uint32_t buf = be32toh(pdevwriteparm->buf);
+            if (buf >= mem68kSize)
+            {
+                DebugError2("() - dev_write parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
             doserr = dev_write(
                     f,
                     be32toh(pdevwriteparm->count),
-                    (char *) (addrOffset68k + be32toh(pdevwriteparm->buf))
+                    (char *) (addrOffset68k + buf)
                     );
             break;
         }
@@ -4377,9 +4391,16 @@ INT32 CHostXFS::XFSDevFunctions(UINT32 param, uint8_t *addrOffset68k)
                 UINT16 rwflag;
             } __attribute__((packed));
             devdatimeparm *pdevdatimeparm = (devdatimeparm *) params;
+            uint32_t d = be32toh(pdevdatimeparm->d);
+            if (d >= mem68kSize)
+            {
+                DebugError2("() - dev_datime parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
             doserr = dev_datime(
                     f,
-                    (UINT16 *) (addrOffset68k + be32toh(pdevdatimeparm->d)),
+                    (UINT16 *) (addrOffset68k + d),
                     be16toh(pdevdatimeparm->rwflag)
                     );
             break;
@@ -4394,10 +4415,17 @@ INT32 CHostXFS::XFSDevFunctions(UINT32 param, uint8_t *addrOffset68k)
                 UINT32 buf;        // void *
             } __attribute__((packed));
             devioctlparm *pdevioctlparm = (devioctlparm *) params;
+            uint32_t buf = be32toh(pdevioctlparm->buf);
+            if (buf >= mem68kSize)
+            {
+                DebugError2("() - dev_ioctl parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
             doserr = dev_ioctl(
                     f,
                     be16toh(pdevioctlparm->cmd),
-                    (void *) (addrOffset68k + be32toh(pdevioctlparm->buf))
+                    (void *) (addrOffset68k + buf)
                     );
             break;
         }
@@ -4427,9 +4455,16 @@ INT32 CHostXFS::XFSDevFunctions(UINT32 param, uint8_t *addrOffset68k)
                 UINT16 mode;
             } __attribute__((packed));
             devgetlineparm *pdevgetlineparm = (devgetlineparm *) params;
+            uint32_t buf = be32toh(pdevgetlineparm->buf);
+            if (buf >= mem68kSize)
+            {
+                DebugError2("() - dev_getline parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
             doserr = dev_getline(
                     f,
-                    (char *) (addrOffset68k + be32toh(pdevgetlineparm->buf)),
+                    (char *) (addrOffset68k + buf),
                     be32toh(pdevgetlineparm->size),
                     be16toh(pdevgetlineparm->mode)
                     );
