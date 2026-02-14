@@ -159,9 +159,13 @@ Overhauled MCMD: shows large numbers for free volume space, now localised for DE
 
 French MCMD added.
 
-2026-02.12
+2026-02-12
 
 DUMP.TTP added
 CMD help system added, preliminarily in German only.
 Do no longer add NUL to Atari SCRAP.TXT.
 Add pointer checks to XFS parameters, MAS assembler crashed emulator.
+
+2026-02-14
+
+MCMD no longer evaluates "...." and '...." as single arguments.
