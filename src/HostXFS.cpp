@@ -2019,6 +2019,7 @@ INT32 CHostXFS::xfs_attrib(uint16_t drv, MXFSDD *dd, const unsigned char *name, 
     {
         old_attr |= F_RDONLY;
     }
+    DebugInfo2("() : current attribute is 0x%02x", old_attr);
 
     if (rwflag)
     {
@@ -2030,7 +2031,6 @@ INT32 CHostXFS::xfs_attrib(uint16_t drv, MXFSDD *dd, const unsigned char *name, 
             new_perm &= ~S_IWUSR;
         }
         else
-        if (attr & F_RDONLY)
         {
             // write-allow, i.e. add "write by owner" permission
             new_perm |= S_IWUSR;

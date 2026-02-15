@@ -173,3 +173,4 @@ MCMD no longer evaluates "...." and '...." as single arguments.
 2026-02-15
 
 Fsfirst/next() tell ReadOnly flag for files.
+Fattrib() can remove the ReadOnly flag of files.
