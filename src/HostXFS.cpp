@@ -1322,7 +1322,7 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
     }
     else
     {
-        DebugWarning2("() -- unhandled file type %d", entry->d_type);
+        DebugError2("() -- yet unhandled file type %d", entry->d_type);
         return -2;   // unhandled file type
     }
 
@@ -1345,7 +1345,6 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
         DebugWarning2("() : fstat(\"%s\") -> %s", entry->d_name, strerror(errno));
         return -4;
     }
-    // DebugInfo2("() - file size = %lu\n", statbuf.st_size);
 
     //
     // fill DTA
@@ -1367,6 +1366,11 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
     }
 
     dta->dta_attribute = (char) dosname[11];
+    if (!(statbuf.st_mode & __S_IWRITE))
+    {
+        dta->dta_attribute |= F_RDONLY;
+    }
+
     hostFnameToAtariFname8p3(entry->d_name, (unsigned char *) dta->dta_name, convUpper);
     const struct timespec *mtime = &statbuf.st_mtim;
     uint16_t time, date;

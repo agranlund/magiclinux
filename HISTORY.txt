@@ -169,3 +169,7 @@ Add pointer checks to XFS parameters, MAS assembler crashed emulator.
 2026-02-14
 
 MCMD no longer evaluates "...." and '...." as single arguments.
+
+2026-02-15
+
+Fsfirst/next() tell ReadOnly flag for files.
