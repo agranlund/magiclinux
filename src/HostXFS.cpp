@@ -1310,26 +1310,12 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
         return -1;   // filename too long
     }
 
-    // TODO: handle symbolic links here
-    if (entry->d_type == DT_REG)
-    {
-        dosname[11] = 0;    // regular file
-    }
-    else
-    if (entry->d_type == DT_DIR)
-    {
-        dosname[11] = F_SUBDIR;
-    }
-    else
-    {
-        DebugError2("() -- yet unhandled file type %d", entry->d_type);
-        return -2;   // unhandled file type
-    }
-
-    if (!filename8p3_match(dta->sname, (char *) dosname, convUpper))
-    {
-        return 1;
-    }
+    /*
+    * The matching function needs both, filename and type (directory or regular file),
+    * of the directory enty.
+    * The entry can be a symbolic link, which must be followed first.
+    * This is done by openat()
+    */
 
     int fd = openat(dir_fd, entry->d_name, O_RDONLY);
     if (fd < 0)
@@ -1344,6 +1330,17 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
     {
         DebugWarning2("() : fstat(\"%s\") -> %s", entry->d_name, strerror(errno));
         return -4;
+    }
+
+    /*
+    * Now as we have the statbuf, we can ignore entry->d_type, which can be a symbolic link,
+    * and derive the Atari attrib from statbuf.
+    * The finally run the matching test.
+    */
+    dosname[11] = statbuf2attrib(&statbuf, nullptr);
+    if (!filename8p3_match(dta->sname, (char *) dosname, convUpper))
+    {
+        return 1;   // mismatch in name pattern or attribute
     }
 
     //
@@ -1823,13 +1820,15 @@ INT32 CHostXFS::xfs_link
 
 /** **********************************************************************************************
  *
- * @brief Helper for xfs_xattr() and dev_ioctl(FSTAT)
+ * @brief Helper for xfs_xattr(), dev_ioctl(FSTAT) and Fsfirst/next
  *
  * @param[in]  pstat        host stat data
- * @param[out] pxattr       structure to be filled
+ * @param[out] p_ast_mode   xattr mode or nullptr
+ *
+ * @return Atari attrib flag
  *
  ************************************************************************************************/
-void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
+uint16_t CHostXFS::statbuf2attrib(const struct stat *pstat, uint16_t *p_ast_mode)
 {
     uint16_t ast_mode = pstat->st_mode & 0777;    // copy rwx bits
     uint16_t attr = 0;
@@ -1849,6 +1848,28 @@ void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
     {
         attr |= F_RDONLY;
     }
+
+    if (p_ast_mode != nullptr)
+    {
+        *p_ast_mode = ast_mode;
+    }
+
+    return attr;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Helper for xfs_xattr() and dev_ioctl(FSTAT)
+ *
+ * @param[in]  pstat        host stat data
+ * @param[out] pxattr       structure to be filled
+ *
+ ************************************************************************************************/
+void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
+{
+    uint16_t ast_mode;
+    uint16_t attr = statbuf2attrib(pstat, &ast_mode);
     uint16_t uid = pstat->st_uid;
     uint16_t gid = pstat->st_gid;
     if ((uid != pstat->st_uid) || (gid != pstat->st_gid))

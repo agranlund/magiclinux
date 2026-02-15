@@ -244,6 +244,7 @@ class CHostXFS
     static bool hostFnameToAtariFname8p3(const char *host_fname, unsigned char *dosname, bool upperCase);
     static bool filename8p3_match(const char *pattern, const char *fname, bool upperCase);
     static bool pathElemToDTA8p3(const unsigned char *path, unsigned char *name, bool upperCase);
+    static uint16_t statbuf2attrib(const struct stat *pstat, uint16_t *p_ast_mode);
     static void statbuf2xattr(XATTR *xattr, const struct stat *statbuf);
 
     // XFS calls
