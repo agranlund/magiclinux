@@ -990,6 +990,12 @@ int Preferences::evaluatePreferencesLine(const char *line)
                     }
                     else
                     {
+                        // remove trailing '/', if not root directory
+                        size_t len = strlen(pathbuf);
+                        if ((len > 1) && (pathbuf[len - 1] == '/'))
+                        {
+                            pathbuf[len - 1] = '\0';        // remove last character
+                        }
                         setDrvPath(drv, pathbuf);
                         drvFlags[drv] = flags;
                     }

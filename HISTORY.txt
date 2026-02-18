@@ -175,3 +175,7 @@ MCMD no longer evaluates "...." and '...." as single arguments.
 Fsfirst/next() tell ReadOnly flag for files.
 Fattrib() can remove the ReadOnly flag of files.
 Fsfirst/next() handle symbolic links to files or directories.
+
+2026-02-15
+
+Handle trailing blanks when reading drive paths from config.

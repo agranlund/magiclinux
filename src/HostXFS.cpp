@@ -1009,6 +1009,7 @@ INT32 CHostXFS::hostpath2HostFD
             return aret;
         }
         const char *host_root = drv_host_path[drv];
+        // Note that this check fails, if the host_root has an unnecessary trailing '/'.
         unsigned len = strlen(host_root);
         if (strncmp(pathbuf, host_root, len))
         {
