@@ -577,7 +577,7 @@ bool CHostXFS::hostFnameToAtariFname8p3(const char *host_fname, unsigned char *d
 
 /** **********************************************************************************************
  *
- * @brief Convert host path to Atari path
+ * @brief Convert host path to Atari path, for Freadlink()
  *
  * @param[in]   src          host path
  * @param[in]   default_drv  Atari drive, if src does not start with an Atari root
@@ -589,40 +589,46 @@ bool CHostXFS::hostFnameToAtariFname8p3(const char *host_fname, unsigned char *d
  ************************************************************************************************/
 int CHostXFS::hostPath2AtariPath(const char *src, unsigned default_drv, char unsigned *dst, unsigned bufsiz)
 {
-    if (bufsiz < 4)
+    if (src[0] == '/')
     {
-        return -1;
-    }
-
-    unsigned drv;
-    for (drv = 0; drv < NDRIVES; drv++)
-    {
-        const char *host_root = drv_host_path[drv];
-        if (host_root != nullptr)
+        /*
+        * absolute host path -> absolute Atari path
+        */
+        if (bufsiz < 4)
         {
-            unsigned len = strlen(host_root);
-            if (!strncmp(src, host_root, len))
+            return -1;
+        }
+
+        unsigned drv;
+        for (drv = 0; drv < NDRIVES; drv++)
+        {
+            const char *host_root = drv_host_path[drv];
+            if (host_root != nullptr)
             {
-                *dst++ = drv + 'A';
-                *dst++ = ':';
-                *dst++ = '\\';
-                bufsiz -= 3;
-                src += len;
-                if (src[0] == '/')
+                unsigned len = strlen(host_root);
+                if (!strncmp(src, host_root, len))
                 {
-                    src++;  // avoid double separator
+                    *dst++ = drv + 'A';
+                    *dst++ = ':';
+                    *dst++ = '\\';
+                    bufsiz -= 3;
+                    src += len;
+                    if (src[0] == '/')
+                    {
+                        src++;  // avoid double separator
+                    }
+                    break;
                 }
-                break;
             }
         }
-    }
 
-    if (drv >= NDRIVES)
-    {
-        *dst++ = default_drv + 'A';
-        *dst++ = ':';
-        *dst++ = '\\';
-        bufsiz -= 3;
+        if (drv >= NDRIVES)
+        {
+            *dst++ = default_drv + 'A';
+            *dst++ = ':';
+            *dst++ = '\\';
+            bufsiz -= 3;
+        }
     }
 
     return hostFnameToAtariFname(src, dst, bufsiz);
@@ -1014,6 +1020,16 @@ INT32 CHostXFS::hostpath2HostFD
         if (strncmp(pathbuf, host_root, len))
         {
             DebugError2("() -- host path is located outside Atari drive %c: \"%s\"", 'A' + drv, pathbuf);
+            unsigned char atariPath[256];
+            int ret = hostPath2AtariPath(pathbuf, drv, atariPath, sizeof(atariPath));
+            DebugError2("() -- Atari path is \"%s\" (error code %d)", atariPath, ret);
+
+            /*
+            Wir müssen den Atari-Pfad als Symlink zurückgeben, und zwar als absoluten Symlink,
+            mit Laufwerk-Angabe. path2DD muß trotzdem einen DD zurückgeben, in dem der symlink
+            liegt, weil in magidos.s bei pthdd_link der DD per unlock_dd freigeben wird, ohne
+            auf NULL zu testen. Vielleicht sollten wir das noch einbauen.
+            */
             close(dir_fd);
             return EPTHNF;
         }
@@ -2847,6 +2863,7 @@ INT32 CHostXFS::xfs_readlink
     }
 
     // convert host path to Atari path
+    DebugWarning2("() -- host target: %s", host_target);
     if (hostPath2AtariPath(host_target, drv, (unsigned char *) buf, bufsiz) < 0)
     {
         DebugError2("() : cannot convert host path \"%s\" to Atari path", host_target);
@@ -2856,6 +2873,7 @@ INT32 CHostXFS::xfs_readlink
         }
         strcpy((char *) buf, host_target);   // just copy host path
     }
+    DebugWarning2("() -- Atari target: %s", buf);
 
     return E_OK;
 }

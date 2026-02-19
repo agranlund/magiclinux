@@ -176,6 +176,9 @@ Fsfirst/next() tell ReadOnly flag for files.
 Fattrib() can remove the ReadOnly flag of files.
 Fsfirst/next() handle symbolic links to files or directories.
 
-2026-02-15
+2026-02-19
 
 Handle trailing blanks when reading drive paths from config.
+(Cross-drive symbolic links are not handled, yet. They must be reported to the kernel.)
+Correctly handle relative symbolic links.
+Added some utilities to BIN directory.
