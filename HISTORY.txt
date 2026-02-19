@@ -182,3 +182,4 @@ Handle trailing blanks when reading drive paths from config.
 (Cross-drive symbolic links are not handled, yet. They must be reported to the kernel.)
 Correctly handle relative symbolic links.
 Added some utilities to BIN directory.
+Magxdesk 5.05: Auto-reload can be disabled in settings, info window titles localised, info windows do not show garbage on failures.
