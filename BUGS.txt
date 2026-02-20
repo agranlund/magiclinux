@@ -1,3 +1,72 @@
+Warum geht das eine, das andere nicht?
+
+
+cd MAGXDESK.5 (geht)
+
+(14:44:54) DBG-INF XFSFunctions(param = 3869220)
+(14:44:54) DBG-INF xfs_drv_open(drv = 2 (C:), flg = 0x00dd7f56)
+(14:44:54) DBG-INF xfs_drv_open() -> 0
+(14:44:54) DBG-INF XFSFunctions(param = 3869186)
+(14:44:54) DBG-INF xfs_path2DD(drv = 2 (C:), mode = 1, dirID = 0, vRefNum = 2, name = "magxdesk.5")
+(14:44:54) DBG-INF xfs_path2DD() - host path is "MAGXDESK.5"
+(14:44:54) DBG-INF hostpath2HostFD() : rel host fd = 30, path = "MAGXDESK.5"
+(14:44:54) DBG-INF hostpath2HostFD() : dev=66305, ino=115747334)
+(14:44:54) DBG-INF hostpath2HostFD() : already opened host fd = 37
+(14:44:54) DBG-INF xfs_path2DD() -> dirID 5, ret = 0, dest_drv = D
+(14:44:54) DBG-INF XFSFunctions(param = 3869272)
+(14:44:54) DBG-INF xfs_drv_open(drv = 3 (D:), flg = 0x00dd7f56)
+(14:44:54) DBG-INF xfs_drv_open() -> 0
+(14:44:54) DBG-INF XFSFunctions(param = 3869292)
+(14:44:54) DBG-INF xfs_DD2name(drv = 3, dd->dirID = 5)
+(14:44:54) DBG-INF xfs_DD2hostPath()
+(14:44:54) DBG-INF xfs_DD2hostPath() -> "/home/and/Documents/Atari-D/DEV_ROOT/APPS/MAGXDESK.5"
+(14:44:54) DBG-INF xfs_DD2name() -> "\DEV_ROOT\APPS\MAGXDESK.5"
+
+
+cd AMM_ABS.LNK (geht nicht)
+
+(14:45:44) DBG-INF XFSFunctions(param = 3869220)
+(14:45:44) DBG-INF xfs_drv_open(drv = 2 (C:), flg = 0x00dd7f56)
+(14:45:44) DBG-INF xfs_drv_open() -> 0
+(14:45:44) DBG-INF XFSFunctions(param = 3869186)
+(14:45:44) DBG-INF xfs_path2DD(drv = 2 (C:), mode = 1, dirID = 0, vRefNum = 2, name = "amm_abs.lnk")
+(14:45:44) DBG-INF xfs_path2DD() - host path is "AMM_ABS.LNK"
+(14:45:44) DBG-INF hostpath2HostFD() : rel host fd = 30, path = "AMM_ABS.LNK"
+(14:45:44) DBG-INF hostpath2HostFD() : dev=66305, ino=115474761)
+(14:45:44) DBG-WRN hostpath2HostFD() -- Host path is outside of HostXFS drive C: "/home/and/Documents/repos/Atari-Mac-MagiC-Sources"
+(14:45:44) DBG-WRN hostpath2HostFD() -- Atari path is "H:\Documents\repos\Atari-Mac-MagiC-Sources", on HostXFS drive H:
+(14:45:44) DBG-INF hostpath2HostFD() : host fd = 38
+(14:45:44) DBG-INF xfs_path2DD() -> dirID 6, ret = 0, dest_drv = H
+(14:45:44) DBG-WRN m68k_write_memory_16() -- 68k vec 0x00000004 := 0x000000db (other) by process C:\GEMSYS\GEMDESK\MCMD.TOS
+
+
+cd MAGXDESK.5 (geht auch)
+
+(14:50:47) DBG-INF XFSFunctions(param = 3865240)
+(14:50:47) DBG-INF xfs_drv_open(drv = 2 (C:), flg = 0x00dd7f56)
+(14:50:47) DBG-INF xfs_drv_open() -> 0
+(14:50:47) DBG-INF XFSFunctions(param = 3865206)
+(14:50:47) DBG-INF xfs_path2DD(drv = 2 (C:), mode = 1, dirID = 0, vRefNum = 2, name = "magxdesk.5")
+(14:50:47) DBG-INF xfs_path2DD() - host path is "MAGXDESK.5"
+(14:50:47) DBG-INF hostpath2HostFD() : rel host fd = 30, path = "MAGXDESK.5"
+(14:50:47) DBG-INF hostpath2HostFD() : dev=66305, ino=115747334)
+(14:50:47) DBG-WRN hostpath2HostFD() -- Host path is outside of HostXFS drive C: "/home/and/Documents/Atari-D/DEV_ROOT/APPS/MAGXDESK.5"
+(14:50:47) DBG-WRN hostpath2HostFD() -- Atari path is "D:\DEV_ROOT\APPS\MAGXDESK.5", on HostXFS drive D:
+(14:50:47) DBG-INF hostpath2HostFD() : host fd = 38
+(14:50:47) DBG-INF xfs_path2DD() -> dirID 6, ret = 0, dest_drv = D
+(14:50:47) DBG-INF XFSFunctions(param = 3865292)
+(14:50:47) DBG-INF xfs_drv_open(drv = 3 (D:), flg = 0x00dd7f56)
+(14:50:47) DBG-INF xfs_drv_open() -> 0
+(14:50:47) DBG-INF XFSFunctions(param = 3865312)
+(14:50:47) DBG-INF xfs_DD2name(drv = 3, dd->dirID = 6)
+(14:50:47) DBG-INF xfs_DD2hostPath()
+(14:50:47) DBG-INF xfs_DD2hostPath() -> "/home/and/Documents/Atari-D/DEV_ROOT/APPS/MAGXDESK.5"
+(14:50:47) DBG-INF xfs_DD2name() -> "\DEV_ROOT\APPS\MAGXDESK.5"
+
+
+
+
+
 VT52 - Cursor ohne NVDI
 =======================
 

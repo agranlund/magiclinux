@@ -40,8 +40,8 @@ struct HostFD
     host_ino_t ino;  // File serial number (inode), retrieved from struct stat
     int fd;          // open file handle
     uint32_t mode;   // OM_RPERM, OM_WPERM, OM_RDENY, OM_WDWENY, OM_NOCHECK
+    int drv;         // drive number
     // Maybe better store the host path here?
-    // Maybe also store Atari drive here?
 };
 
 

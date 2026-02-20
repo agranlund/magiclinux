@@ -189,6 +189,4 @@ Magxdesk 5.05: Auto-reload can be disabled in settings, info window titles local
 Fsymlink() with non-HostXFS target, e.g. "U:\PROC", creates an Atari-only link, just pointing to "U:\PROC".
 Note that this kind of link is not supported yet, but should be in future.
 
-Cross-drive inter-HostXFS absolute symbolic links should now work. You can create a symbolic link on a HostXFS
-drive, pointing to a different HostXFS drive. Relative cross-drive inter-HostXFS links currently lead to
-unexpected behaviour, in particular Magxdesk crashes sometimes. This is yet to be solved.
+Cross-drive inter-HostXFS symbolic links partially work, i.e. only if the destination drive had been opened before. Oherwise the system crashes.

@@ -999,10 +999,7 @@ INT32 CHostXFS::hostpath2HostFD
     uint16_t *pdir_drv
 )
 {
-    if (pdir_drv != nullptr)
-    {
-        *pdir_drv = drv;
-    }
+    uint16_t dest_drv = drv;
     HostFD *hostFD = HostHandles::getFreeHostFD();   // note that this is not allocated, yet
     if (hostFD == nullptr)
     {
@@ -1018,6 +1015,7 @@ INT32 CHostXFS::hostpath2HostFD
         // the relative directory itself is addressed with an empty path
         reldir->ref_cnt++;  // TODO: correct?
         *hhdl = rel_hhdl;
+        dest_drv = reldir->drv;
         DebugInfo2("() : host fd = %d (reused)", rel_fd);
     }
     else
@@ -1037,6 +1035,11 @@ INT32 CHostXFS::hostpath2HostFD
         {
              DebugInfo2("() : already opened host fd = %d", hostFD_exist->fd);
             *hhdl = nhhdl;
+            dest_drv = hostFD_exist->drv;
+            if (pdir_drv != nullptr)
+            {
+                *pdir_drv = dest_drv;
+            }
             return E_OK;
         }
 
@@ -1056,9 +1059,11 @@ INT32 CHostXFS::hostpath2HostFD
         INT32 aret = hostFd2Path(dir_fd, pathbuf, sizeof(pathbuf));
         if (aret != E_OK)
         {
+            // error
             close(dir_fd);
             return aret;
         }
+
         const char *host_root = drv_host_path[drv];
         // Note that this check fails, if the host_root has an unnecessary trailing '/'.
         unsigned len = strlen(host_root);
@@ -1074,11 +1079,8 @@ INT32 CHostXFS::hostpath2HostFD
                 if ((dir_drv >= 0) && (atariPath[1] == ':') && (drv_host_path[dir_drv] != nullptr))
                 {
                     DebugWarning2("() -- Atari path is \"%s\", on HostXFS drive %c:", atariPath, dir_drv + 'A');
-                    if (pdir_drv != nullptr)
-                    {
-                        *pdir_drv = dir_drv;
-                    }
-                    else
+                    dest_drv = dir_drv;
+                    if (pdir_drv == nullptr)
                     {
                         // should not happen
                         DebugError2("() -- No cross-drive links possible");
@@ -1115,6 +1117,7 @@ INT32 CHostXFS::hostpath2HostFD
         //
 
         hostFD->fd = dir_fd;
+        hostFD->drv = dest_drv;
         int ret = fstat(hostFD->fd, &statbuf);
         if (ret < 0)
         {
@@ -1135,6 +1138,11 @@ INT32 CHostXFS::hostpath2HostFD
             return EACCDN;
         }
         DebugInfo2("() : host fd = %d", hostFD->fd);
+    }
+
+    if (pdir_drv != nullptr)
+    {
+        *pdir_drv = dest_drv;
     }
 
     return E_OK;
@@ -1371,7 +1379,7 @@ INT32 CHostXFS::xfs_path2DD
     //       Maybe we should reuse the same handle for the
     //       same directory?
 
-    DebugInfo2("() -> dirID %u, ret = %d", hhdl, atari_ret);
+    DebugInfo2("() -> dirID %u, ret = %d, dest_drv = %c", hhdl, atari_ret, 'A' + dest_drv);
     return atari_ret;
 }
 
@@ -1760,6 +1768,7 @@ INT32 CHostXFS::xfs_fopen
         return CConversion::host2AtariError(errno);
     }
     DebugInfo2("() - host fd %d", file_hostFD->fd);
+    file_hostFD->drv = drv;     // TODO: This might be incorrect, because name can contain links, but shall not harm.
 
     struct stat statbuf;
     int ret = fstat(file_hostFD->fd, &statbuf);
@@ -2388,7 +2397,7 @@ INT32 CHostXFS::xfs_DD2name(uint16_t drv, MXFSDD *dd, char *buf, uint16_t bufsiz
     // root must be prefix of our path
     if ((pathlen < rootlen) || strncmp(atari_root, pathbuf, rootlen))
     {
-        DebugError2("() : cannot convert host path %s to Atari", pathbuf);
+        DebugError2("() : cannot convert host path %s to Atari drive %c:", pathbuf, drv + 'A');
         return EINTRN;
     }
     const char *atari_path = pathbuf + rootlen;
