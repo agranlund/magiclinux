@@ -471,14 +471,14 @@ bool CHostXFS::isAtariPath(const char *path)
 
 /** **********************************************************************************************
  *
- * @brief Convert Atari path to host path
+ * @brief Convert Atari path to host path, if possible
  *
  * @param[in]   src          Atari path
  * @param[in]   default_drv  Atari drive, if src does not start with "A:" or similar
  * @param[out]  dst          buffer for host path
  * @param[in]   bufsiz       buffer size, including end-of-string.
  *
- * @return -1 on overflow, otherwise zero
+ * @return -1 on overflow, -2 on conversion failure, otherwise zero
  *
  ************************************************************************************************/
 int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv, char *dst, unsigned bufsiz)
@@ -497,7 +497,12 @@ int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv,
     {
         // absolute Atari path
         const char *host_root = drv_host_path[drv];
-        if (host_root != nullptr)
+        if (host_root == nullptr)
+        {
+            DebugWarning2("() - Atari path has no host path equivalent: %s", src);
+            return -2;
+        }
+        else
         {
             unsigned len = strlen(host_root);
             if (len >= bufsiz)
@@ -1023,6 +1028,7 @@ INT32 CHostXFS::hostpath2HostFD
             unsigned char atariPath[256];
             int ret = hostPath2AtariPath(pathbuf, drv, atariPath, sizeof(atariPath));
             DebugError2("() -- Atari path is \"%s\" (error code %d)", atariPath, ret);
+            (void) ret;
 
             /*
             Wir müssen den Atari-Pfad als Symlink zurückgeben, und zwar als absoluten Symlink,
@@ -2808,7 +2814,9 @@ INT32 CHostXFS::xfs_symlink(uint16_t drv, MXFSDD *dd, const unsigned char *name,
     }
     else
     {
-        DebugError2("() : cannot convert Atari path \"%s\" to host path", target);
+        DebugError2("() : cannot convert Atari path \"%s\" to host path, leaving unchanged", target);
+        // we only convert the characters from Atari to utf-8:
+        CConversion::strAtari2Host(target, host_target, sizeof(host_target), false);
     }
 
     if (symlinkat(host_target, dir_fd, host_name))

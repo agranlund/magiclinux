@@ -183,3 +183,8 @@ Handle trailing blanks when reading drive paths from config.
 Correctly handle relative symbolic links.
 Added some utilities to BIN directory.
 Magxdesk 5.05: Auto-reload can be disabled in settings, info window titles localised, info windows do not show garbage on failures.
+
+2026-02-20
+
+Fsymlink() with non-HostXFS target, e.g. "U:\PROC", creates an Atari-only link, just pointing to "U:\PROC".
+Note that this kind of link is not supported yet, but should be in future.
