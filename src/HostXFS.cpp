@@ -487,10 +487,11 @@ bool CHostXFS::isAtariPath(const char *path)
 int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv, char *dst, unsigned bufsiz)
 {
     int retval = 0;
-    int drv = getDrvNo(src[0]);
-    if ((drv >= 0) && (src[1] == ':'))
+    const unsigned char *cp_src = src;
+    int drv = getDrvNo(cp_src[0]);
+    if ((drv >= 0) && (cp_src[1] == ':'))
     {
-        src += 2;
+        cp_src += 2;
     }
     else
     {
@@ -498,13 +499,14 @@ int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv,
     }
     bool upperCase = drv_caseInsens[drv];   // 8+3 drives usually also are case-insensitive
 
-    if (src[0] == '\\')
+    if (cp_src[0] == '\\')
     {
         // absolute Atari path
         const char *host_root = drv_host_path[drv];
         if (host_root == nullptr)
         {
-            DebugWarning2("() - Atari path has no host path equivalent: %s", src);
+            cp_src = src;
+            DebugWarning2("() - Atari path has no host path equivalent: %s", cp_src);
             upperCase = false;
             retval = 1;     // left Atari path unchanged
         }
@@ -522,7 +524,7 @@ int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv,
         }
     }
 
-    if (atariFnameToHostFname(src, upperCase, dst, bufsiz))
+    if (atariFnameToHostFname(cp_src, upperCase, dst, bufsiz))
     {
         retval = -1;    // overflow
     }
@@ -982,6 +984,8 @@ void CHostXFS::xfs_freeDD(XFS_DD *dd, uint8_t *addrOffset68k)
  *
  * @return Atari error code
  *
+ * Called by xfs_drv_open() and xfs_path2DD().
+ *
  ************************************************************************************************/
 INT32 CHostXFS::hostpath2HostFD
 (
@@ -1054,11 +1058,28 @@ INT32 CHostXFS::hostpath2HostFD
         unsigned len = strlen(host_root);
         if (strncmp(pathbuf, host_root, len))
         {
-            DebugError2("() -- host path is located outside Atari drive %c: \"%s\"", 'A' + drv, pathbuf);
+            DebugWarning2("() -- Host path is outside of HostXFS drive %c: \"%s\"", 'A' + drv, pathbuf);
             unsigned char atariPath[256];
             int ret = hostPath2AtariPath(pathbuf, drv, atariPath, sizeof(atariPath));
-            DebugError2("() -- Atari path is \"%s\" (error code %d)", atariPath, ret);
-            (void) ret;
+            if (ret == 0)
+            {
+                // The path apparently is on a different hostXFS drive.
+                int dir_drv = getDrvNo(atariPath[0]);
+                if ((dir_drv >= 0) && (atariPath[1] == ':') && (drv_host_path[dir_drv] != nullptr))
+                {
+                    DebugWarning2("() -- Atari path is \"%s\", on HostXFS drive %c:", atariPath, dir_drv + 'A');
+                }
+                else
+                {
+                    DebugWarning2("() -- Atari path is \"%s\", not a HostXFS drive", atariPath);
+                }
+            }
+            else
+            if (ret == 1)
+            {
+                // The path apparently is an Atari path, on U: or some volume image.
+                DebugWarning("() -- Atari path is \"%s\", apparently not HostXFS", atariPath);
+            }
 
             /*
             Wir müssen den Atari-Pfad als Symlink zurückgeben, und zwar als absoluten Symlink,
