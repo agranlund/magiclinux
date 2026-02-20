@@ -251,8 +251,11 @@ static void GuiAtariCrash
     {
         sprintf(text + strlen(text), "    pc = 0x%08x\n", pc);
     }
-    sprintf(text + strlen(text), "         code = 0x%02x%02x [0x%02x%02x] 0x%02x%02x\n",
+    if (!pc_is_invalid)
+    {
+        sprintf(text + strlen(text), "         code = 0x%02x%02x [0x%02x%02x] 0x%02x%02x\n",
                                         mem68k[pc - 2], mem68k[pc - 1], mem68k[pc], mem68k[pc + 1], mem68k[pc + 2], mem68k[pc + 3]);
+    }
 
     sprintf(text + strlen(text), "    sr = 0x%04x (%s)\n", sr, srbits);
     sprintf(text + strlen(text), "    usp = 0x%08x\n", usp);
