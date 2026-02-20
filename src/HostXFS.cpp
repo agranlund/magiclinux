@@ -981,6 +981,7 @@ void CHostXFS::xfs_freeDD(XFS_DD *dd, uint8_t *addrOffset68k)
  * @param[in]  path         host path
  * @param[in]  flags        O_PATH for root, otherwise O_DIRECTORY | O_RDONLY
  * @param[out] hhdl         handle to be passed to Atari
+ * @param[out] dir_drv      HostXFS drive, may be different from drv in case of cross-drive symlinks
  *
  * @return Atari error code
  *
@@ -994,9 +995,14 @@ INT32 CHostXFS::hostpath2HostFD
     uint16_t rel_hhdl,
     const char *path,
     int flags,
-    HostHandle_t *hhdl
+    HostHandle_t *hhdl,
+    uint16_t *pdir_drv
 )
 {
+    if (pdir_drv != nullptr)
+    {
+        *pdir_drv = drv;
+    }
     HostFD *hostFD = HostHandles::getFreeHostFD();   // note that this is not allocated, yet
     if (hostFD == nullptr)
     {
@@ -1068,10 +1074,24 @@ INT32 CHostXFS::hostpath2HostFD
                 if ((dir_drv >= 0) && (atariPath[1] == ':') && (drv_host_path[dir_drv] != nullptr))
                 {
                     DebugWarning2("() -- Atari path is \"%s\", on HostXFS drive %c:", atariPath, dir_drv + 'A');
+                    if (pdir_drv != nullptr)
+                    {
+                        *pdir_drv = dir_drv;
+                    }
+                    else
+                    {
+                        // should not happen
+                        DebugError2("() -- No cross-drive links possible");
+                        close(dir_fd);
+                        return EINTRN;
+                    }
                 }
                 else
                 {
-                    DebugWarning2("() -- Atari path is \"%s\", not a HostXFS drive", atariPath);
+                    // we should not get here
+                    DebugError2("() -- Atari path is \"%s\", not a HostXFS drive", atariPath);
+                    close(dir_fd);
+                    return EINTRN;
                 }
             }
             else
@@ -1079,16 +1099,15 @@ INT32 CHostXFS::hostpath2HostFD
             {
                 // The path apparently is an Atari path, on U: or some volume image.
                 DebugWarning("() -- Atari path is \"%s\", apparently not HostXFS", atariPath);
+                /*
+                Wir müssen den Atari-Pfad als Symlink zurückgeben, und zwar als absoluten Symlink,
+                mit Laufwerk-Angabe. path2DD muß trotzdem einen DD zurückgeben, in dem der symlink
+                liegt, weil in magidos.s bei pthdd_link der DD per unlock_dd freigeben wird, ohne
+                auf NULL zu testen. Vielleicht sollten wir das noch einbauen.
+                */
+                close(dir_fd);
+                return EPTHNF;
             }
-
-            /*
-            Wir müssen den Atari-Pfad als Symlink zurückgeben, und zwar als absoluten Symlink,
-            mit Laufwerk-Angabe. path2DD muß trotzdem einen DD zurückgeben, in dem der symlink
-            liegt, weil in magidos.s bei pthdd_link der DD per unlock_dd freigeben wird, ohne
-            auf NULL zu testen. Vielleicht sollten wir das noch einbauen.
-            */
-            close(dir_fd);
-            return EPTHNF;
         }
 
         //
@@ -1173,7 +1192,7 @@ INT32 CHostXFS::xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchang
     DebugInfo2("() : open directory \"%s\"", pathname);
 
     HostHandle_t hhdl;
-    INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY, &hhdl);
+    INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY, &hhdl, nullptr);
 
     dd->dirID = hhdl;           // host endian format
     dd->vRefNum = drv;          // host endian
@@ -1308,7 +1327,8 @@ INT32 CHostXFS::xfs_path2DD
 
     // O_PATH or O_DIRECTORY | O_RDONLY?
     HostHandle_t hhdl;
-    INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY, &hhdl);
+    uint16_t dest_drv;      // cross-drive link?
+    INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY, &hhdl, &dest_drv);
 
     /*
     // Note that O_DIRECTORY is essential, otherwise fdopendir() will refuse
@@ -1332,7 +1352,7 @@ INT32 CHostXFS::xfs_path2DD
 
     int len = atari_p - pathname;  // length of consumed atari path
     *remain_path = pathname + len;
-    *dir_drive = htobe16(drv);  // big endian
+    *dir_drive = htobe16(dest_drv);  // big endian
 
     // dummy, no symlink handling
     *symlink = pathname + strlen(pathname);
@@ -1351,7 +1371,7 @@ INT32 CHostXFS::xfs_path2DD
     //       Maybe we should reuse the same handle for the
     //       same directory?
 
-    DebugInfo2("() -> dirID %u", hhdl);
+    DebugInfo2("() -> dirID %u, ret = %d", hhdl, atari_ret);
     return atari_ret;
 }
 

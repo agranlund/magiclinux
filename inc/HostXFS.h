@@ -306,7 +306,8 @@ class CHostXFS
 
     // auxiliar functions
 
-    INT32 hostpath2HostFD(uint16_t drv, HostFD *reldir, uint16_t rel_hhdl, const char *path, int flags, HostHandle_t *hhdl);
+    INT32 hostpath2HostFD(uint16_t drv, HostFD *reldir, uint16_t rel_hhdl,
+                         const char *path, int flags, HostHandle_t *hhdl, uint16_t *pdir_drv);
     int _snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DTA *dta);
 };
 
