@@ -235,7 +235,7 @@ bool CHostXFS::nameto_8_3
         }
         else
         {
-            // host_fname is alread in Atari character set
+            // host_fname is already in Atari character set
             c = *fname++;
         }
 
@@ -277,7 +277,7 @@ bool CHostXFS::nameto_8_3
         }
         else
         {
-            // host_fname is alread in Atari character set
+            // host_fname is already in Atari character set
             c = *fname++;
         }
 
@@ -478,11 +478,15 @@ bool CHostXFS::isAtariPath(const char *path)
  * @param[out]  dst          buffer for host path
  * @param[in]   bufsiz       buffer size, including end-of-string.
  *
- * @return -1 on overflow, -2 on conversion failure, otherwise zero
+ * @return status
+ * @retval 0    success
+ * @retval -1   overflow
+ * @retval 1    there is no host path equivalent, only characters converted
  *
  ************************************************************************************************/
 int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv, char *dst, unsigned bufsiz)
 {
+    int retval = 0;
     int drv = getDrvNo(src[0]);
     if ((drv >= 0) && (src[1] == ':'))
     {
@@ -492,6 +496,7 @@ int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv,
     {
         drv = default_drv;
     }
+    bool upperCase = drv_caseInsens[drv];   // 8+3 drives usually also are case-insensitive
 
     if (src[0] == '\\')
     {
@@ -500,7 +505,8 @@ int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv,
         if (host_root == nullptr)
         {
             DebugWarning2("() - Atari path has no host path equivalent: %s", src);
-            return -2;
+            upperCase = false;
+            retval = 1;     // left Atari path unchanged
         }
         else
         {
@@ -516,8 +522,12 @@ int CHostXFS::atariPath2HostPath(const unsigned char *src, unsigned default_drv,
         }
     }
 
-    bool upperCase = drv_caseInsens[drv];   // 8+3 drives usually also are case-insensitive
-    return atariFnameToHostFname(src, upperCase, dst, bufsiz);
+    if (atariFnameToHostFname(src, upperCase, dst, bufsiz))
+    {
+        retval = -1;    // overflow
+    }
+
+    return retval;
 }
 
 
@@ -589,11 +599,16 @@ bool CHostXFS::hostFnameToAtariFname8p3(const char *host_fname, unsigned char *d
  * @param[out]  dst          buffer for Atari path
  * @param[in]   bufsiz       buffer size, including end-of-string.
  *
- * @return -1 on overflow, otherwise zero
+ * @return status
+ * @retval 0    success
+ * @retval -1   overflow
+ * @retval 1    already an Atari path, only characters converted
  *
  ************************************************************************************************/
 int CHostXFS::hostPath2AtariPath(const char *src, unsigned default_drv, char unsigned *dst, unsigned bufsiz)
 {
+    int retval = 0;
+
     if (src[0] == '/')
     {
         /*
@@ -635,8 +650,23 @@ int CHostXFS::hostPath2AtariPath(const char *src, unsigned default_drv, char uns
             bufsiz -= 3;
         }
     }
+    else
+    {
+        // The path does not describe an absolute host path
+        int drv = getDrvNo(src[0]);
+        if ((drv >= 0) && (src[1] == ':'))
+        {
+            DebugWarning2("() - Host path already is an Atari path: %s", src);
+            retval = 1;
+        }
+    }
 
-    return hostFnameToAtariFname(src, dst, bufsiz);
+    if (hostFnameToAtariFname(src, dst, bufsiz))
+    {
+        retval = -1;
+    }
+
+    return retval;
 }
 
 
@@ -2808,15 +2838,15 @@ INT32 CHostXFS::xfs_symlink(uint16_t drv, MXFSDD *dd, const unsigned char *name,
 
     // convert Atari path to host path
     char host_target[1024];
-    if (atariPath2HostPath((const unsigned char *) target, drv, host_target, sizeof(host_target)) >= 0)
+    int ret = atariPath2HostPath((const unsigned char *) target, drv, host_target, sizeof(host_target));
+    if (ret < 0)
     {
-        target = (const unsigned char *) host_target;
+        // buffer overflow
+        return EINTRN;
     }
-    else
+    if (ret > 0)
     {
-        DebugError2("() : cannot convert Atari path \"%s\" to host path, leaving unchanged", target);
-        // we only convert the characters from Atari to utf-8:
-        CConversion::strAtari2Host(target, host_target, sizeof(host_target), false);
+        DebugWarning2("() : cannot convert Atari path \"%s\" to host path, leaving unchanged", target);
     }
 
     if (symlinkat(host_target, dir_fd, host_name))
