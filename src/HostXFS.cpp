@@ -878,14 +878,15 @@ bool CHostXFS::pathElemToDTA8p3(const unsigned char *path, unsigned char *name, 
 
 // check if drive is valid
 #define CHK_DRIVE(DRV) \
+    if ((DRV >= NDRIVES) || (drv_host_path[DRV] == nullptr)) \
+    { \
+        return EDRIVE; \
+    } \
     if (drv_changed[DRV]) \
     { \
         return E_CHNG; \
     } \
-    if (drv_host_path[DRV] == nullptr) \
-    { \
-        return EDRIVE; \
-    }
+
 
 // check if drive is valid and writeable
 #define CHK_DRIVE_WRITEABLE(DRV) \
@@ -893,6 +894,24 @@ bool CHostXFS::pathElemToDTA8p3(const unsigned char *path, unsigned char *name, 
     if (drv_readOnly[DRV]) \
     { \
         return EWRPRO; \
+    }
+
+
+// get valid non-zero 68k pointer
+#define GET_PTR_NZ_68K(h32val, be32val) \
+    uint32_t h32val = be32toh(be32val); \
+    if ((h32val >= mem68kSize) || (h32val == 0)) \
+    { \
+        DebugError2("() - invalid 68k pointer"); \
+        return TOS_EINVAL; \
+    }
+
+// get valid drive given in big-endian
+#define GET_DRV_68K(be16val) \
+    uint16_t drv = be16toh(be16val); \
+    if ((drv >= NDRIVES) || (drv_host_path[drv] == nullptr)) \
+    { \
+        return EDRIVE; \
     }
 
 
@@ -1151,18 +1170,14 @@ INT32 CHostXFS::hostpath2HostFD
 
 /** **********************************************************************************************
  *
- * @brief Open a drive, i.e. fill in a descriptor for it, if valid (newer variant, experimental)
+ * @brief Open a drive, i.e. fill in a descriptor (newer variant, experimental)
  *
- * @param[in]  drv                   Atari drive number 0..25 for A: .. Z:
- * @param[out] dd                    directory descriptor of the drive's root directory
- * @param[in]  flg_ask_diskchange    only ask if disk has been changed
+ * @param[in,out]  dmd              drive media descriptor
+ * @param[in]      addrOffset68k    Host address of 68k memory
  *
  * @return 0 for OK or negative error code
  *
  * @note Due to a bug in Calamus (Atari program), drive M: must never return an error code.
- * @note Due to a design flaw, dd points to a 6-byte memory block located on the 68k stack.
- *       MACXFS.S copies these six bytes later to a newly allocated DD block that would have space for
- *       94 bytes, ie. another 88 bytes.
  *
  * @note If this function returns error EDRIVE, the MagiC kernel will try to open the drive
  *       with the internal FAT file system driver.
@@ -1170,27 +1185,16 @@ INT32 CHostXFS::hostpath2HostFD
  ************************************************************************************************/
 INT32 CHostXFS::xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k)
 {
-    uint16_t drv = be16toh(dmd->d_drive);
-    DebugWarning2("(drv = %c:)", 'A' + drv);
-    if ((drv >= NDRIVES) || (drv_host_path[drv] == nullptr))
-    {
-        DebugWarning2("() -> EDRIVE");
-        return EDRIVE;
-    }
-
-    uint32_t root68k = be32toh(dmd->d_root);
-    if ((root68k >= mem68kSize) || (root68k == 0))
-    {
-        DebugError2("() - drv_open parameter pointer(s) outside memory range");
-        return TOS_EINVAL;
-    }
+    GET_DRV_68K(dmd->d_drive)
+    GET_PTR_NZ_68K(root68k, dmd->d_root)
     HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + root68k);
-    // DebugInfo2("(drv = %u (%c:), xfs = 0x%08x)", drv, 'A' + drv, be32toh(dmd->d_xfs));
+
+    DebugInfo2("(drv = %u (%c:), xfs = 0x%08x)", drv, 'A' + drv, be32toh(dmd->d_xfs));
 
     if (dmd->d_xfs != 0)
     {
         // DMD already initialised, just ask for disk change
-        DebugWarning2("() -> %d", (drv_changed[drv]) ? E_CHNG : E_OK);
+        DebugInfo2("() -> %d", (drv_changed[drv]) ? E_CHNG : E_OK);
         return (drv_changed[drv]) ? E_CHNG : E_OK;
     }
 
@@ -1207,14 +1211,14 @@ INT32 CHostXFS::xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k)
     // could only be used to retrieve a unique file handle to later
     // identify the file, otherwise the "fh" will be useless.
 
-    DebugWarning2("() : open directory \"%s\"", pathname);
+    DebugInfo2("() : open directory \"%s\"", pathname);
 
     HostHandle_t hhdl;
     INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY, &hhdl, nullptr);
 
     dd->dirID = hhdl;           // host endian format
     dd->vRefNum = drv;          // host endian
-    DebugWarning2("() -> %d", atari_ret);
+    DebugInfo2("() -> %d", atari_ret);
 
     return atari_ret;
 }
@@ -1278,6 +1282,35 @@ INT32 CHostXFS::xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchang
     DebugInfo2("() -> dirID %u", hhdl);
 
     return atari_ret;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Make an Atari drive invalid ("close")
+ *
+ * @param[in]  drv      Atari drive number 0..25
+ * @param[in]  mode     0: close if possible, otherwise return error
+ *                      1: forced close, always return E_OK
+ *
+ * @return 0 for OK or negative error code
+ *
+ * @note TODO: free all handles referring to that "drive"
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_drv_close_NG(XFS_DMD *dmd, uint16_t mode)
+{
+    GET_DRV_68K(dmd->d_drive)
+    DebugInfo2("(drv = %u, mode = %u)", drv, mode);
+
+    if ((mode == 0) && (drv == 'C' - 'A'))
+    {
+        DebugError2("() - rejected attempt to close C:");
+        return EACCDN;
+    }
+
+    drv_host_path[drv] = nullptr;
+    return E_OK;
 }
 
 
@@ -3726,12 +3759,12 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct drv_closeparm
             {
-                UINT16 drv;
+                PTR32_BE dmd;       // DMD *
                 UINT16 mode;
             } __attribute__((packed));
             drv_closeparm *pdrv_closeparm = (drv_closeparm *) params;
-            doserr = xfs_drv_close(be16toh(pdrv_closeparm->drv),
-                                        be16toh(pdrv_closeparm->mode));
+            XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + be32toh(pdrv_closeparm->dmd));
+            doserr = xfs_drv_close_NG(dmd, be16toh(pdrv_closeparm->mode));
             break;
         }
 

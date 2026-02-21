@@ -255,6 +255,7 @@ class CHostXFS
     INT32 xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchange);
     INT32 xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k);
     INT32 xfs_drv_close(uint16_t drv, uint16_t mode);
+    INT32 xfs_drv_close_NG(XFS_DMD *dmd, uint16_t mode);
     INT32 xfs_path2DD
     (
         uint16_t mode, uint16_t drv,

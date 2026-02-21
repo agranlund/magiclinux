@@ -381,7 +381,7 @@ drvop_err:
 
 **********************************************************************
 *
-* long mxfs_drv_close( a0 = DMD *dmd , d0 = int mode)
+* long mxfs_drv_close( a0 = DMD *dmd, d0 = int mode)
 *
 * mode == 0:	Frage, ob schliežen erlaubt, ggf. schliežen
 *		1:	Schliežen erzwingen, muž E_OK liefern
@@ -390,17 +390,17 @@ drvop_err:
 *
 
 mxfs_drv_close:
+ move.w	d0,-(sp)				; mode
  move.l	a0,-(sp)				; Zeiger auf DMD merken
- move.w	d0,-(sp)
- move.w	d_drive(a0),-(sp)
  move.w	#macxfs_drv_close,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- addq.l	#6,sp
- move.l	(sp)+,a1
+ addq.l	#2,sp
+ move.l	(sp)+,a1				; a1 = DMD
+ addq.l	#2,sp
  tst.l	d0					; Freigabe zugelassen?
  bne.b	drvcl_err				; nein
 ; root freigeben
