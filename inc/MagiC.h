@@ -77,6 +77,7 @@ class CMagiC
     bool m_bEmulatorIsRunning;
     bool m_bEmulatorHasEnded;
     bool m_bShutdown;
+    static int kernelApiVersion;
 
    private:
     struct Atari68kData

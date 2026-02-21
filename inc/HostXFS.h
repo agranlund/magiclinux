@@ -67,6 +67,7 @@ class CHostXFS
     ~CHostXFS();
 
     INT32 XFSFunctions(uint32_t params, uint8_t *addrOffset68k);
+    INT32 XFSFunctions_NG(uint32_t params, uint8_t *addrOffset68k);     // new version, experimental
     INT32 XFSDevFunctions(uint32_t params, uint8_t *addrOffset68k);
     void activateXfsDrives();
     void setActPdAddr(uint32_t * addr) {m_pAtariActPd = addr;}
@@ -252,6 +253,7 @@ class CHostXFS
     INT32 xfs_sync(uint16_t drv);
     void xfs_pterm(uint32_t pd, uint8_t *addrOffset68k);
     INT32 xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchange);
+    INT32 xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k);
     INT32 xfs_drv_close(uint16_t drv, uint16_t mode);
     INT32 xfs_path2DD
     (

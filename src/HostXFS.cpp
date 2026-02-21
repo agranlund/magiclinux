@@ -1151,6 +1151,77 @@ INT32 CHostXFS::hostpath2HostFD
 
 /** **********************************************************************************************
  *
+ * @brief Open a drive, i.e. fill in a descriptor for it, if valid (newer variant, experimental)
+ *
+ * @param[in]  drv                   Atari drive number 0..25 for A: .. Z:
+ * @param[out] dd                    directory descriptor of the drive's root directory
+ * @param[in]  flg_ask_diskchange    only ask if disk has been changed
+ *
+ * @return 0 for OK or negative error code
+ *
+ * @note Due to a bug in Calamus (Atari program), drive M: must never return an error code.
+ * @note Due to a design flaw, dd points to a 6-byte memory block located on the 68k stack.
+ *       MACXFS.S copies these six bytes later to a newly allocated DD block that would have space for
+ *       94 bytes, ie. another 88 bytes.
+ *
+ * @note If this function returns error EDRIVE, the MagiC kernel will try to open the drive
+ *       with the internal FAT file system driver.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k)
+{
+    uint16_t drv = be16toh(dmd->d_drive);
+    DebugWarning2("(drv = %c:)", 'A' + drv);
+    if ((drv >= NDRIVES) || (drv_host_path[drv] == nullptr))
+    {
+        DebugWarning2("() -> EDRIVE");
+        return EDRIVE;
+    }
+
+    uint32_t root68k = be32toh(dmd->d_root);
+    if ((root68k >= mem68kSize) || (root68k == 0))
+    {
+        DebugError2("() - drv_open parameter pointer(s) outside memory range");
+        return TOS_EINVAL;
+    }
+    HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + root68k);
+    // DebugInfo2("(drv = %u (%c:), xfs = 0x%08x)", drv, 'A' + drv, be32toh(dmd->d_xfs));
+
+    if (dmd->d_xfs != 0)
+    {
+        // DMD already initialised, just ask for disk change
+        DebugWarning2("() -> %d", (drv_changed[drv]) ? E_CHNG : E_OK);
+        return (drv_changed[drv]) ? E_CHNG : E_OK;
+    }
+
+    drv_changed[drv] = false;        // reset disk change
+    const char *pathname = drv_host_path[drv];
+
+    // Obtain handle for root directory
+    // Note that the combination
+    //  name_to_handle_at() .. open_by_handle_at()
+    // does not work at all for user applications and just leads to
+    // "operation not permitted".
+    // The call
+    //  name_to_handle_at(-1, path, &fd->fh,  &fd->mount_id, AT_HANDLE_FID)
+    // could only be used to retrieve a unique file handle to later
+    // identify the file, otherwise the "fh" will be useless.
+
+    DebugWarning2("() : open directory \"%s\"", pathname);
+
+    HostHandle_t hhdl;
+    INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY, &hhdl, nullptr);
+
+    dd->dirID = hhdl;           // host endian format
+    dd->vRefNum = drv;          // host endian
+    DebugWarning2("() -> %d", atari_ret);
+
+    return atari_ret;
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Open a drive, i.e. fill in a descriptor for it, if valid
  *
  * @param[in]  drv                   Atari drive number 0..25 for A: .. Z:
@@ -3588,6 +3659,788 @@ INT32 CHostXFS::dev_putc(MAC_FD *f, uint16_t mode, INT32 val)
 
     c = (char) val;
     return dev_write(f, 1L, (char *) & c);
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: Dispatcher for file system driver (experimental variant for newer kernel API)
+ *
+ * @param[in] param             68k address of parameter structure
+ * @param[in] addrOffset68k     Host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ * @note There is no endian conversion of the return value, because this is already
+ *       done inside the 68k emulator.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
+{
+    UINT16 fncode;
+    INT32 doserr;
+    unsigned char *params = addrOffset68k + param;
+
+    DebugInfo2("(param = %u)", param);
+
+    fncode = getAtariBE16(params);
+    params += 2;
+    switch(fncode)
+    {
+        case 0:
+        {
+            struct syncparm
+            {
+                UINT16 drv;
+            } __attribute__((packed));
+            syncparm *psyncparm = (syncparm *) params;
+            doserr = xfs_sync(be16toh(psyncparm->drv));
+            break;
+        }
+
+        case 1:
+        {
+            struct ptermparm
+            {
+                UINT32 pd;        // PD *
+            } __attribute__((packed));
+            ptermparm *pptermparm = (ptermparm *) params;
+            xfs_pterm(be32toh(pptermparm->pd), addrOffset68k);
+            doserr = E_OK;
+            break;
+        }
+
+        case 2:
+        {
+            struct drv_openparm
+            {
+                PTR32_BE dmd;       // DMD *
+            } __attribute__((packed));
+            drv_openparm *pdrv_openparm = (drv_openparm *) params;
+            XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + be32toh(pdrv_openparm->dmd));
+            doserr = xfs_drv_open_NG(dmd, addrOffset68k);
+            break;
+        }
+
+        case 3:
+        {
+            struct drv_closeparm
+            {
+                UINT16 drv;
+                UINT16 mode;
+            } __attribute__((packed));
+            drv_closeparm *pdrv_closeparm = (drv_closeparm *) params;
+            doserr = xfs_drv_close(be16toh(pdrv_closeparm->drv),
+                                        be16toh(pdrv_closeparm->mode));
+            break;
+        }
+
+        case 4:
+        {
+            struct path2DDparm
+            {
+                UINT16 mode;
+                UINT16 drv;
+                UINT32 rel_dd;    // MXFSDD *
+                UINT32 pathname;        // char *
+                UINT32 remain_path;        // char **
+                UINT32 symlink_dd;    // MXFSDD *
+                UINT32 symlink;        // char **
+                UINT32 dd;        // MXFSDD *
+                UINT32 dir_drive;
+            } __attribute__((packed));
+            const char *remain_path;
+            const char *symlink;
+
+            path2DDparm *ppath2DDparm = (path2DDparm *) params;
+            uint32_t pathname = be32toh(ppath2DDparm->pathname);
+            if (pathname >= mem68kSize)
+            {
+                DebugError2("() - Path2DD parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_path2DD(
+                    be16toh(ppath2DDparm->mode),
+                    be16toh(ppath2DDparm->drv),
+                    (MXFSDD *) (addrOffset68k + be32toh(ppath2DDparm->rel_dd)),
+                    (char *) (addrOffset68k + pathname),
+                    &remain_path,
+                    (MXFSDD *) (addrOffset68k + be32toh(ppath2DDparm->symlink_dd)),
+                    &symlink,
+                    (MXFSDD *) (addrOffset68k + be32toh(ppath2DDparm->dd)),
+                    (UINT16 *) (addrOffset68k + be32toh(ppath2DDparm->dir_drive))
+                    );
+
+            // calculate Atari address from host address
+            uint32_t emuAddr = remain_path - (char *) addrOffset68k;
+            // store to result
+            setAtariBE32(addrOffset68k + be32toh(ppath2DDparm->remain_path), emuAddr);
+            emuAddr = symlink - (char *) addrOffset68k;
+            setAtariBE32(addrOffset68k + be32toh(ppath2DDparm->symlink), emuAddr);
+#ifdef DEBUG_VERBOSE
+            __dump((const unsigned char *) ppath2DDparm, sizeof(*ppath2DDparm));
+            if (doserr >= 0)
+                DebugInfo(" restpath = „%s“", remain_path);
+#endif
+            break;
+        }
+
+        case 5:
+        {
+            struct sfirstparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT32 dta;        // MAC_DTA *
+                UINT16 attrib;
+            } __attribute__((packed));
+            sfirstparm *psfirstparm = (sfirstparm *) params;
+            uint32_t dd = be32toh(psfirstparm->dd);
+            uint32_t name = be32toh(psfirstparm->name);
+            uint32_t dta = be32toh(psfirstparm->dta);
+            if ((dd >= mem68kSize) || (name >= mem68kSize) || (dta >= mem68kSize))
+            {
+                DebugError2("() - Fsfirst parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_sfirst(
+                    be16toh(psfirstparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (char *) (addrOffset68k + name),
+                    (MX_DTA *) (addrOffset68k + dta),
+                    be16toh(psfirstparm->attrib)
+                    );
+            break;
+        }
+
+        case 6:
+        {
+            struct snextparm
+            {
+                UINT16 drv;
+                UINT32 dta;        // MAC_DTA *
+            } __attribute__((packed));
+            snextparm *psnextparm = (snextparm *) params;
+            uint32_t dta = be32toh(psnextparm->dta);
+            if (dta >= mem68kSize)
+            {
+                DebugError2("() - Fsnext dta pointer 0x%08x is invalid", dta);
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_snext(
+                    be16toh(psnextparm->drv),
+                    (MX_DTA *) (addrOffset68k + dta)
+                    );
+            break;
+        }
+
+        case 7:
+        {
+            struct fopenparm
+            {
+                UINT32 name;    // char *
+                UINT16 drv;
+                UINT32 dd;        //MXFSDD *
+                UINT16 omode;
+                UINT16 attrib;
+            } __attribute__((packed));
+            fopenparm *pfopenparm = (fopenparm *) params;
+            uint32_t name = be32toh(pfopenparm->name);
+            uint32_t dd = be32toh(pfopenparm->dd);
+            if (name >= mem68kSize)
+            {
+                DebugError2("() - Fopen name pointer 0x%08x is invalid", name);
+                return TOS_EINVAL;
+            }
+            if (dd >= mem68kSize)
+            {
+                DebugError2("() - Fopen dd pointer 0x%08x is invalid", dd);
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_fopen(
+                    (unsigned char *) (addrOffset68k + name),
+                    be16toh(pfopenparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    be16toh(pfopenparm->omode),
+                    be16toh(pfopenparm->attrib)
+                    );
+            break;
+        }
+
+        case 8:
+        {
+            struct fdeleteparm
+            {
+                UINT16 drv;
+                UINT32 dd;        //MXFSDD *
+                UINT32 name;    // char *
+            } __attribute__((packed));
+            fdeleteparm *pfdeleteparm = (fdeleteparm *) params;
+            uint32_t dd = be32toh(pfdeleteparm->dd);
+            uint32_t name = be32toh(pfdeleteparm->name);
+            if ((dd >= mem68kSize) || (name >= mem68kSize))
+            {
+                DebugError2("() - Fdelete parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_fdelete(
+                    be16toh(pfdeleteparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name)
+                    );
+            break;
+        }
+
+        case 9:
+        {
+            struct flinkparm
+            {
+                UINT16 drv;
+                UINT32 name1;    // char *
+                UINT32 name2;    // char *
+                UINT32 dd1;        // MXFSDD *
+                UINT32 dd2;        // MXFSDD *
+                UINT16 mode;
+                UINT16 dst_drv;
+            } __attribute__((packed));
+            flinkparm *pflinkparm = (flinkparm *) params;
+            uint32_t name1 = be32toh(pflinkparm->name1);
+            uint32_t name2 = be32toh(pflinkparm->name2);
+            uint32_t dd1 = be32toh(pflinkparm->dd1);
+            uint32_t dd2 = be32toh(pflinkparm->dd2);
+            if ((name1 >= mem68kSize) || (name2 >= mem68kSize) || (dd1 >= mem68kSize) || (dd2 >= mem68kSize))
+            {
+                DebugError2("() - Flink parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_link(
+                    be16toh(pflinkparm->drv),
+                    (unsigned char *) (addrOffset68k + name1),
+                    (unsigned char *) (addrOffset68k + name2),
+                    (MXFSDD *) (addrOffset68k + dd1),
+                    (MXFSDD *) (addrOffset68k + dd2),
+                    be16toh(pflinkparm->mode),
+                    be16toh(pflinkparm->dst_drv)
+                    );
+            break;
+        }
+
+        case 10:
+        {
+            struct xattrparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT32 xattr;    // XATTR *
+                UINT16 mode;
+            } __attribute__((packed));
+            xattrparm *pxattrparm = (xattrparm *) params;
+            uint32_t dd = be32toh(pxattrparm->dd);
+            uint32_t name = be32toh(pxattrparm->name);
+            uint32_t xattr = be32toh(pxattrparm->xattr);
+            if ((dd >= mem68kSize) || (name >= mem68kSize) || (xattr >= mem68kSize))
+            {
+                DebugError2("() - Fxattr parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_xattr(
+                    be16toh(pxattrparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name),
+                    (XATTR *) (addrOffset68k + xattr),
+                    be16toh(pxattrparm->mode)
+                    );
+            break;
+        }
+
+        case 11:
+        {
+            struct attribparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT16 rwflag;
+                UINT16 attr;
+            } __attribute__((packed));
+            attribparm *pattribparm = (attribparm *) params;
+            uint32_t dd = be32toh(pattribparm->dd);
+            uint32_t name = be32toh(pattribparm->name);
+            if ((dd >= mem68kSize) || (name >= mem68kSize))
+            {
+                DebugError2("() - Fattrib parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_attrib(
+                    be16toh(pattribparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name),
+                    be16toh(pattribparm->rwflag),
+                    be16toh(pattribparm->attr)
+                    );
+            break;
+        }
+
+        case 12:
+        {
+            struct chownparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT16 uid;
+                UINT16 gid;
+            } __attribute__((packed));
+            chownparm *pchownparm = (chownparm *) params;
+            uint32_t dd = be32toh(pchownparm->dd);
+            uint32_t name = be32toh(pchownparm->name);
+            if ((dd >= mem68kSize) || (name >= mem68kSize))
+            {
+                DebugError2("() - Fchown parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_fchown(
+                    be16toh(pchownparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name),
+                    be16toh(pchownparm->uid),
+                    be16toh(pchownparm->gid)
+                    );
+            break;
+        }
+
+        case 13:
+        {
+            struct chmodparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT16 fmode;
+            } __attribute__((packed));
+            chmodparm *pchmodparm = (chmodparm *) params;
+            uint32_t dd = be32toh(pchmodparm->dd);
+            uint32_t name = be32toh(pchmodparm->name);
+            if ((dd >= mem68kSize) || (name >= mem68kSize))
+            {
+                DebugError2("() - Fchmod parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_fchmod(
+                    be16toh(pchmodparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name),
+                    be16toh(pchmodparm->fmode)
+                    );
+            break;
+        }
+
+        case 14:
+        {
+            struct dcreateparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+            } __attribute__((packed));
+            dcreateparm *pdcreateparm = (dcreateparm *) params;
+            uint32_t dd = be32toh(pdcreateparm->dd);
+            uint32_t name = be32toh(pdcreateparm->name);
+            if ((dd >= mem68kSize) || (name >= mem68kSize))
+            {
+                DebugError2("() - Dcreate parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_dcreate(
+                    be16toh(pdcreateparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name)
+                    );
+            break;
+        }
+
+        case 15:
+        {
+            struct ddeleteparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+            } __attribute__((packed));
+            ddeleteparm *pddeleteparm = (ddeleteparm *) params;
+            uint32_t dd = be32toh(pddeleteparm->dd);
+            if (dd >= mem68kSize)
+            {
+                DebugError2("() - Ddelete parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_ddelete(
+                    be16toh(pddeleteparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd)
+                    );
+            break;
+        }
+
+        case 16:
+        {
+            struct dd2nameparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 buf;        // char *
+                UINT16 bufsiz;
+            } __attribute__((packed));
+            dd2nameparm *pdd2nameparm = (dd2nameparm *) params;
+            uint32_t dd = be32toh(pdd2nameparm->dd);
+            uint32_t buf = be32toh(pdd2nameparm->buf);
+            if ((dd >= mem68kSize) || (buf >= mem68kSize))
+            {
+                DebugError2("() - DD2Name parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_DD2name(
+                    be16toh(pdd2nameparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (char *) (addrOffset68k + buf),
+                    be16toh(pdd2nameparm->bufsiz)
+                    );
+            break;
+        }
+
+        case 17:
+        {
+            struct dopendirparm
+            {
+                UINT32 dirh;        // MAC_DIRHANDLE *
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT16 tosflag;
+            } __attribute__((packed));
+            dopendirparm *pdopendirparm = (dopendirparm *) params;
+            uint32_t dirh = be32toh(pdopendirparm->dirh);
+            uint32_t dd = be32toh(pdopendirparm->dd);
+            if ((dirh >= mem68kSize) || (dd >= mem68kSize))
+            {
+                DebugError2("() - Dopendir parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_dopendir(
+                    (HOST_DIRHANDLE *) (addrOffset68k + dirh),
+                    be16toh(pdopendirparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    be16toh(pdopendirparm->tosflag)
+                    );
+            break;
+        }
+
+        case 18:
+        {
+            struct dreaddirparm
+            {
+                UINT32 dirh;        // MAC_DIRHANDLE *
+                UINT16 drv;
+                UINT16 size;
+                UINT32 buf;        // char *
+                UINT32 xattr;    // XATTR * oder NULL
+                UINT32 xr;        // INT32 * oder NULL
+            } __attribute__((packed));
+            dreaddirparm *pdreaddirparm = (dreaddirparm *) params;
+            uint32_t dirh = be32toh(pdreaddirparm->dirh);
+            uint32_t buf = be32toh(pdreaddirparm->buf);
+            uint32_t xattr = be32toh(pdreaddirparm->xattr);
+            uint32_t xr = be32toh(pdreaddirparm->xr);
+            if ((dirh >= mem68kSize) || (buf >= mem68kSize) || (xattr >= mem68kSize) || (xr >= mem68kSize))
+            {
+                DebugError2("() - D(x)readdir parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_dreaddir(
+                    (HOST_DIRHANDLE *) (addrOffset68k + dirh),
+                    be16toh(pdreaddirparm->drv),
+                    be16toh(pdreaddirparm->size),
+                    (unsigned char *) (addrOffset68k + buf),
+                    (XATTR *) ((pdreaddirparm->xattr) ? (addrOffset68k + xattr) : NULL),
+                    (INT32 *) ((pdreaddirparm->xr) ? (addrOffset68k + xr) : NULL)
+                    );
+            break;
+        }
+
+        case 19:
+        {
+            struct drewinddirparm
+            {
+                UINT32 dirh;        // MAC_DIRHANDLE *
+                UINT16 drv;
+            } __attribute__((packed));
+            drewinddirparm *pdrewinddirparm = (drewinddirparm *) params;
+            uint32_t dirh = be32toh(pdrewinddirparm->dirh);
+            if (dirh >= mem68kSize)
+            {
+                DebugError2("() - Drewinddir parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_drewinddir(
+                    (HOST_DIRHANDLE *) (addrOffset68k + dirh),
+                    be16toh(pdrewinddirparm->drv)
+                    );
+            break;
+        }
+
+        case 20:
+        {
+            struct dclosedirparm
+            {
+                UINT32 dirh;        // MAC_DIRHANDLE *
+                UINT16 drv;
+            } __attribute__((packed));
+            dclosedirparm *pdclosedirparm = (dclosedirparm *) params;
+            uint32_t dirh = be32toh(pdclosedirparm->dirh);
+            if (dirh >= mem68kSize)
+            {
+                DebugError2("() - Drewinddir parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_dclosedir(
+                    (HOST_DIRHANDLE *) (addrOffset68k + dirh),
+                    be16toh(pdclosedirparm->drv)
+                    );
+            break;
+        }
+
+        case 21:
+        {
+            struct dpathconfparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT16 which;
+            } __attribute__((packed));
+            dpathconfparm *pdpathconfparm = (dpathconfparm *) params;
+            uint32_t dd = be32toh(pdpathconfparm->dd);
+            if (dd >= mem68kSize)
+            {
+                DebugError2("() - Dpathconf parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_dpathconf(
+                    be16toh(pdpathconfparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    be16toh(pdpathconfparm->which)
+                    );
+            break;
+        }
+
+        case 22:
+        {
+            struct dfreeparm
+            {
+                UINT16 drv;
+                INT32 dirID;
+                UINT32 data;    // UINT32 data[4]
+            } __attribute__((packed));
+            dfreeparm *pdfreeparm = (dfreeparm *) params;
+            uint32_t data = be32toh(pdfreeparm->data);
+            if (data >= mem68kSize)
+            {
+                DebugError2("() - Dfree parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_dfree(
+                    be16toh(pdfreeparm->drv),
+                    pdfreeparm->dirID,
+                    (UINT32 *) (addrOffset68k + data)
+                    );
+#ifdef DEBUG_VERBOSE
+            __dump((const unsigned char *) (AdrOffset68k + CFSwapInt32BigToHost(pdfreeparm->data)), 16);
+#endif
+            break;
+        }
+
+        case 23:
+        {
+            struct wlabelparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+            } __attribute__((packed));
+            wlabelparm *pwlabelparm = (wlabelparm *) params;
+            uint32_t dd = be32toh(pwlabelparm->dd);
+            uint32_t name = be32toh(pwlabelparm->name);
+            if ((dd >= mem68kSize) || (name >= mem68kSize))
+            {
+                DebugError2("() - Wlabel parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_wlabel(
+                    be16toh(pwlabelparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name)
+                    );
+            break;
+        }
+
+        case 24:
+        {
+            struct rlabelparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT16 bufsiz;
+            } __attribute__((packed));
+            rlabelparm *prlabelparm = (rlabelparm *) params;
+            uint32_t dd = be32toh(prlabelparm->dd);
+            uint32_t name = be32toh(prlabelparm->name);
+            if ((dd >= mem68kSize) || (name >= mem68kSize))
+            {
+                DebugError2("() - Rlabel parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_rlabel(
+                    be16toh(prlabelparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name),
+                    be16toh(prlabelparm->bufsiz)
+                    );
+            break;
+        }
+
+        case 25:
+        {
+            struct symlinkparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT32 to;        // char *
+            } __attribute__((packed));
+            symlinkparm *psymlinkparm = (symlinkparm *) params;
+            uint32_t dd = be32toh(psymlinkparm->dd);
+            uint32_t name = be32toh(psymlinkparm->name);
+            uint32_t to = be32toh(psymlinkparm->to);
+            if ((dd >= mem68kSize) || (name >= mem68kSize) || (to >= mem68kSize))
+            {
+                DebugError2("() - Fsymlink parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_symlink(
+                    be16toh(psymlinkparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name),
+                    (unsigned char *) (addrOffset68k + to)
+                    );
+            break;
+        }
+
+        case 26:
+        {
+            struct readlinkparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT32 buf;        // char *
+                UINT16 bufsiz;
+            } __attribute__((packed));
+            readlinkparm *preadlinkparm = (readlinkparm *) params;
+            uint32_t dd = be32toh(preadlinkparm->dd);
+            uint32_t name = be32toh(preadlinkparm->name);
+            uint32_t buf = be32toh(preadlinkparm->buf);
+            if ((dd >= mem68kSize) || (name >= mem68kSize) || (buf >= mem68kSize))
+            {
+                DebugError2("() - Freadlink parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_readlink(
+                    be16toh(preadlinkparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name),
+                    (unsigned char *) (addrOffset68k + buf),
+                    be16toh(preadlinkparm->bufsiz)
+                    );
+            break;
+        }
+
+        case 27:
+        {
+            struct dcntlparm
+            {
+                UINT16 drv;
+                UINT32 dd;    // MXFSDD *
+                UINT32 name;    // char *
+                UINT16 cmd;
+                INT32 arg;
+            } __attribute__((packed));
+            dcntlparm *pdcntlparm = (dcntlparm *) params;
+            uint32_t dd = be32toh(pdcntlparm->dd);
+            uint32_t name = be32toh(pdcntlparm->name);
+            uint32_t arg = be32toh(pdcntlparm->arg);
+            if ((dd >= mem68kSize) || (name >= mem68kSize) || (arg >= mem68kSize))
+            {
+                DebugError2("() - Dcntl parameter pointer(s) outside memory range");
+                return TOS_EINVAL;
+            }
+
+            doserr = xfs_dcntl(
+                    be16toh(pdcntlparm->drv),
+                    (MXFSDD *) (addrOffset68k + dd),
+                    (unsigned char *) (addrOffset68k + name),
+                    be16toh(pdcntlparm->cmd),
+                    addrOffset68k + arg,
+                    addrOffset68k
+                    );
+            break;
+        }
+
+        case 28:
+        {
+            struct freeddparm
+            {
+                UINT32 dd;    // XFS_DD *
+            } __attribute__((packed));
+            freeddparm *pfreeddparm = (freeddparm *) params;
+            xfs_freeDD(
+                    (XFS_DD *) (addrOffset68k + be32toh(pfreeddparm->dd)),
+                    addrOffset68k
+                    );
+            doserr = E_OK;
+            break;
+        }
+
+        default:
+            doserr = EINVFN;
+            break;
+    }
+
+#ifdef DEBUG_VERBOSE
+    DebugInfo("CHostXFS::XFSFunctions => %d (= 0x%08x)", (int) doserr, (int) doserr);
+#endif
+    return doserr;
 }
 
 

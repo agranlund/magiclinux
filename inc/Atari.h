@@ -1319,6 +1319,19 @@ struct XFS_DD
     uint8_t data[94 - 6];   // private part, i.e. MXFSDD (6 bytes)
 } __attribute__((packed));
 
+/// @brief  special XFS_DD for HostXFS
+struct HOSTXFS_DD
+{
+    // common part (6 bytes)
+    UINT32 dd_dmd;      // 68k pointer to XFS_DMD
+    UINT16 dd_refcnt;
+    // private part (6 bytes)
+    int32_t dirID;          // host endian format
+    uint16_t vRefNum;       // host endian format
+    // unused
+    uint8_t data[94 - 6 - 6];
+} __attribute__((packed));
+
 /// @brief  MagiC File Descriptor, stored in an IMB (internal memory block)
 struct XFS_FD
 {
