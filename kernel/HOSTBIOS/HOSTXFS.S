@@ -18,12 +18,12 @@
 	XREF int_malloc,int_mfree,diskchange
 	XREF drv2devcode,bios_rawdrvr
 	XREF MSysX
-	XREF	Mac_xfsx					; von MAGXBIOS
-	XREF	dmdx
+	XREF Mac_xfsx					; von MAGXBIOS
+	XREF dmdx
 	XREF pe_slice
-	XREF	appl_begcritic,appl_endcritic	; Ñndert d2/a2
+	XREF appl_begcritic,appl_endcritic	; Ñndert d2/a2
 	XREF Mappl_IOcomplete			; von AESEVT
-	XREF	memcpy					; von STD
+	XREF memcpy					; von STD
 
 
 
@@ -92,24 +92,24 @@ fsspec_sizeof:
 
 	OFFSET
 
-qLink:			DS.L	1
-qType:			DS.W	1
-ioTrap:			DS.W	1
-ioCmdAddr:		DS.L	1
-ioCompletion:		DS.L	1
-ioResult:			DS.W	1
-ioNamePtr:		DS.L	1
-ioVRefNum:		DS.W	1
-ioRefNum:			DS.W	1
-ioVersNum:		DS.B	1
-ioPermssn:		DS.B	1
-ioMisc:			DS.L	1
-ioBuffer:			DS.L	1
-ioReqCount:		DS.L	1
-ioActCount:		DS.L	1
-ioPosMode:		DS.W	1
-ioPosOffset:		DS.L	1
-ioMagiCUnsel:		DS.L	1
+qLink:			DS.L 1
+qType:			DS.W 1
+ioTrap:			DS.W 1
+ioCmdAddr:		DS.L 1
+ioCompletion:		DS.L 1
+ioResult:			DS.W 1
+ioNamePtr:		DS.L 1
+ioVRefNum:		DS.W 1
+ioRefNum:			DS.W 1
+ioVersNum:		DS.B 1
+ioPermssn:		DS.B 1
+ioMisc:			DS.L 1
+ioBuffer:			DS.L 1
+ioReqCount:		DS.L 1
+ioActCount:		DS.L 1
+ioPosMode:		DS.W 1
+ioPosOffset:		DS.L 1
+ioMagiCUnsel:		DS.L 1
 ioMagiCApp:		DS.L 1
 io_sizeof:
 
@@ -192,6 +192,8 @@ mdev:
 *
 * <> mxfs_diskchange( DMD *d )
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_diskchange:
  cmpi.l	#E_CHNG,d0
@@ -207,6 +209,8 @@ mxdc_ok:
 ***********************************************
 *
 * void mxfs_init( void )
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_init:
@@ -241,6 +245,8 @@ mxfs_init_err:
 *
 * void mxfs_sync( a0 = DMD *d )
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_sync:
  move.l	a0,-(sp)					; DMD merken
@@ -264,6 +270,8 @@ mxfs_sync:
 * Alle Ressourcen, von dem der Kernel weiû (d.h. geîffnete Dateien)
 * sind bereits vom Kernel freigegeben worden.
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_pterm:
  move.l	a1,-(sp)
@@ -284,6 +292,8 @@ mxfs_pterm:
 * Sucht nach einem unbenutzten FD
 * RÅckgabe TRUE, wenn mindestens einer gefunden wurde.
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_garbcoll:
  moveq	#0,d0
@@ -296,6 +306,8 @@ mxfs_garbcoll:
 *
 * Der Kernel hat den ReferenzzÑhler des DD auf 0 dekrementiert.
 * Die Struktur kann jetzt freigegeben werden.
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_freeDD:
@@ -317,6 +329,8 @@ mxfs_freeDD:
 * Initialisiert den DMD.
 * Diskwechsel auf der Mac-Seite sind z.Zt. noch nicht mîglich,
 * daher wird bereits hier ein E_OK geliefert.
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_drv_open:
@@ -371,6 +385,8 @@ drvop_err:
 *
 * mode == 0:	Frage, ob schlieûen erlaubt, ggf. schlieûen
 *		1:	Schlieûen erzwingen, muû E_OK liefern
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_drv_close:
@@ -443,6 +459,8 @@ drvcl_err:
 * Es wÑre sinnvoll, einen öberblick Åber alle angeforderten DDs zu haben, um
 * einer bereits referenzierten dirID keinen neuen Deskriptor anfordern
 * zu mÅssen, sondern einfach den ReferenzzÑhler zu erhîhen.
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_path2DD:
@@ -546,6 +564,8 @@ p2d_ende:
 *			d0 = ELINK
 *			a0 = char *link
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_sfirst:
  move.l	dd_dmd(a0),-(sp)
@@ -573,6 +593,8 @@ mxfs_sfirst:
 *		    oder
 *			d0 = ELINK
 *			a0 = char *link
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_snext:
@@ -603,6 +625,8 @@ mxfs_snext:
 * RÅckgabe:
 * d0 = ELINK: Datei ist symbolischer Link
 *		    a0 ist der Dateiname des symbolischen Links
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_fopen:
@@ -650,6 +674,8 @@ fop_err:
 *
 * Es dÅrfen keine SubDirs oder Labels gelîscht werden.
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_fdelete:
  move.l	dd_dmd(a0),-(sp)
@@ -674,6 +700,8 @@ mxfs_fdelete:
 *
 * d2 = 1: Flink
 * d2 = 0: Frename
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_frename:
@@ -705,6 +733,8 @@ mxfs_frename:
 * mode == 0:	Folge symbolischen Links  (d.h. gib ELINK zurÅck)
 *		1:	Folge nicht  (d.h. erstelle XATTR fÅr den Link)
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_xattr:
  move.l	dd_dmd(a0),-(sp)
@@ -735,6 +765,8 @@ mxfs_xattr:
 * mode == 0:	Lies Attribut
 *		1:	Schreibe Attribut
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_attrib:
  move.l	dd_dmd(a0),-(sp)
@@ -762,6 +794,8 @@ mxfs_attrib:
 * RÅckgabe:	== 0 	OK
 *			<  0 	Fehler
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_chown:
  move.l	dd_dmd(a0),-(sp)
@@ -787,6 +821,8 @@ mxfs_chown:
 *
 * RÅckgabe:	== 0 	OK
 *			<  0 	Fehler
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_chmod:
@@ -815,6 +851,8 @@ mxfs_chmod:
 *
 * Hier wird "mode" ignoriert!
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_dcreate:
  move.l	dd_dmd(a0),-(sp)
@@ -837,6 +875,8 @@ mxfs_dcreate:
 * long mxfs_ddelete( a0 = DD *d )
 *
 * Der DD darf nicht freigegeben werden (bleibt ge-lock-t!)
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_ddelete:
@@ -861,6 +901,8 @@ mxfs_ddelete:
 *
 * Wandelt DD in einen Pfadnamen um
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_DD2name:
  move.l	dd_dmd(a0),-(sp)
@@ -882,6 +924,8 @@ mxfs_DD2name:
 **********************************************************************
 *
 * FD *mxfs_dopendir( a0 = DD *d, d0 = int tosflag )
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_dopendir:
@@ -925,6 +969,8 @@ dop_ok:
 *
 * För Dreaddir (xattr = NULL) und Dxreaddir
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_dreaddir:
  move.l	dd_dmd(a0),-(sp)
@@ -949,6 +995,8 @@ mxfs_dreaddir:
 *
 * long mxfs_drewinddir( a0 = FD *d )
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_drewinddir:
  move.l	dd_dmd(a0),-(sp)
@@ -968,6 +1016,8 @@ mxfs_drewinddir:
 **********************************************************************
 *
 * long mxfs_dclosedir( a0 = FD *d )
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_dclosedir:
@@ -1020,6 +1070,8 @@ mxfs_dclosedir:
 *	  If  any  of these items are unlimited, then 0x7fffffffL is
 *	  returned.
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_dpathconf:
  move.l	dd_dmd(a0),-(sp)
@@ -1040,6 +1092,8 @@ mxfs_dpathconf:
 **********************************************************************
 *
 * long mxfs_dfree( a0 = DD_FD *dir, a1 = long buf[4] )
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_dfree:
@@ -1062,6 +1116,8 @@ mxfs_dfree:
 *
 * long mxfs_wlabel( a0 = DD *d, a1 = char *name )
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_wlabel:
  move.l	dd_dmd(a0),-(sp)
@@ -1083,6 +1139,8 @@ mxfs_wlabel:
 *
 * long mxfs_rlabel( a0 = DD *d, a1 = char *name,
 *				d0 = char *buf, d1 = int len )
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_rlabel:
@@ -1107,6 +1165,8 @@ mxfs_rlabel:
 * long mxfs_symlink( a0 = DD *d, a1 = char *name, d0 = char *to )
 *
 * erstelle symbolischen Link
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_symlink:
@@ -1133,6 +1193,8 @@ mxfs_symlink:
 *
 * Lies symbolischen Link
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mxfs_readlink:
  move.l	dd_dmd(a0),-(sp)
@@ -1158,6 +1220,8 @@ mxfs_readlink:
 *			    d1 = long arg )
 *
 * FÅhrt Spezialfunktionen aus
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_dcntl:
@@ -1189,6 +1253,8 @@ mxfs_dcntl:
 *
 * long mdev_read(a0 = FD *file, d0 = long count, a1 = char *buffer)
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mdev_read:
  move.l	a1,-(sp)				; buffer
@@ -1207,6 +1273,8 @@ mdev_read:
 **********************************************************************
 *
 * long mdev_write(a0 = FD *file, d0 = long count, a1 = char *buffer)
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mdev_write:
@@ -1233,6 +1301,8 @@ mdev_write:
 * RÅckgabe: ist i.a. ein Langwort bei CON, sonst ein Byte
 *		  0x0000FF1A bei EOF
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mdev_getc:
  move.w	d0,-(sp)				; mode
@@ -1256,6 +1326,8 @@ mdev_getc:
 * mode & 0x0002:	echo mode
 *
 * RÅckgabe: Anzahl gelesener Bytes oder Fehlercode
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mdev_getline:
@@ -1281,6 +1353,8 @@ mdev_getline:
 *
 * RÅckgabe: Anzahl geschriebener Bytes, 4 bei einem Terminal
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mdev_putc:
  move.l	d1,-(sp)				; val
@@ -1300,6 +1374,8 @@ mdev_putc:
 *
 * long mdev_stat(a0 = FD *f, a1 = long *unselect,
 *			    d0 = int rwflag, d1 = long apcode)
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mdev_stat:
@@ -1321,6 +1397,8 @@ mdev_stat:
 *
 * long mdev_seek(a0 = FD *f,	d0 = long where, d1 = int mode)
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mdev_seek:
  move.w	d1,-(sp)				; mode
@@ -1340,6 +1418,8 @@ mdev_seek:
 *
 * long mdev_ioctl(a0 = FD *f,  d0 = int cmd, a1 = void *buf)
 *
+* Darf a0-a2/d0-d2 Ñndern
+*
 
 mdev_ioctl:
  move.l	a1,-(sp)				; buf
@@ -1358,6 +1438,8 @@ mdev_ioctl:
 **********************************************************************
 *
 * long long mdev_datime(a0 = FD *file, a1 = int d[2], d0 = int set)
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mdev_datime:
@@ -1380,6 +1462,8 @@ mdev_datime:
 *
 * schreibt alles zurÅck, ruft den Dateitreiber auf und gibt ggf.
 * den FD frei.
+*
+* Darf a0-a2/d0-d2 Ñndern
 *
 
 mdev_close:
