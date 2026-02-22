@@ -340,8 +340,8 @@ mxfs_drv_open:
  move.l	d_xfs(a0),-(sp)		; Flag "schon initialisiert", Diskwechsel ?
  pea 	0+4(sp)				; &dd
  move.w	d_drive(a0),-(sp)
- move.w	#macxfs_drv_open,-(sp)
 
+ move.w	#macxfs_drv_open,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
@@ -392,13 +392,13 @@ drvop_err:
 mxfs_drv_close:
  move.w	d0,-(sp)				; mode
  move.l	a0,-(sp)				; Zeiger auf DMD merken
- move.w	#macxfs_drv_close,-(sp)
 
+ move.w	#macxfs_drv_close,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
-
  addq.l	#2,sp
+
  move.l	(sp)+,a1				; a1 = DMD
  addq.l	#2,sp
  tst.l	d0					; Freigabe zugelassen?
