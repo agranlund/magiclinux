@@ -480,89 +480,89 @@ mxfs_path2DD:
  move.l	(sp)+,a0				; a0: new DD
  move.l	(sp)+,a1				; a1: reldir
  move.l	dd_dmd(a1),dd_dmd(a0)	; copy DMD pointer to new DD
+p2d_exit:
  addq.w	#1,dd_refcnt(a0)		; really allocate new DD
  move	a0,d0				; return d0: new DD
  move.l	(sp)+,d1				; return d1: remaining path
  addq.l	#8,sp				; ignore other local variables
  rts
 
-* Es ist kein Fehler aufgetreten, aber wir haben einen cross-HostXFS link.
+* No error, but an intra-xfs symlink. The new DD is valid and describes a directory,
+* but on a different virtual drive than reldir.
 
 p2d_xlink:
- move.w	d1,d0
- lea		dmdx,a2				; Ziellaufwerk schon geîffnet?
+ move.w	d1,d0				; destination drive, 0..25
+ lea		dmdx,a2				; DMD table, four bytes per entry
  add.w	d0,d0
  add.w	d0,d0
  add.w	d0,a2
- move.l	(a2),d0
- beq.b	p2d_xlink_open			; neuer DMD ist noch nicht da
+ move.l	(a2),d0				; get corresponding DMD
+ beq.b	p2d_xlink_open			; none yet, destination drive not opened
 
-* Es ist kein Fehler aufgetreten, der cross-HostXFS link ist gÅltig.
+* No error, but an intra-xfs symlink. The new DD is valid and describes a directory,
+* but on a different virtual drive than reldir. This virtual drive has already
+* been opened, and d0 is its DMD.
 
- move.l	(sp)+,a0				; a0: neuer DD
- move.l	d0,dd_dmd(a0)			; DMD einsetzen
- addq.w	#1,dd_refcnt(a0)		; ReferenzzÑhler auf 1
- move	a0,d0				; RÅckgabe: neuer DD
- move.l	(sp)+,d1				; RÅckgabe: Restpfad
- addq.l	#8,sp
- rts
+p2d_xlink_end:
+ move.l	(sp)+,a0				; a0: new DD
+ addq.l	#4,sp				; ignore reldir
+ move.l	d0,dd_dmd(a0)			; store destination DMD
+ bra.b	p2d_exit
  
-* Es ist kein Fehler aufgetreten, aber das Ziellaufwerk muû geîffnet werden.
+* No error, but an intra-xfs symlink. The new DD is valid and describes a directory,
+* but on a different virtual drive than reldir. This virtual drive has not been
+* opened, yet. a2 points to the DMD table entry.
 
 p2d_xlink_open:
- jsr 	int_malloc			; DMD allozieren
+ move.l	a2,-(sp)				; store dmdx entry pointer
+ jsr 	int_malloc			; allocate new DMD
  move.l	d0,a0
- move.w	14(sp),d_drive(a0)		; d_drive schon eintragen, Rest ist alles leer
- move.l	a0,-(sp)				; neuen DMD merken
- bsr		mxfs_drv_open			; neues Laufwerk îffnen
- move.l	(sp)+,a1				; a0: neuer DMD
- tst.l	d0
- bne		p2d_drv_op_failed
+ move.w	14+4(sp),d_drive(a0)	; initialise with drive only
+ move.l	a0,-(sp)				; store new DMD
+ bsr		mxfs_drv_open			; open HostXFS drive
+ move.l	(sp)+,a1				; a1: new DMD
+ move.l	(sp)+,a2				; a2: dmdx entry pointer
+ tst.l	d0					; was the drive opened?
+ bne		p2d_drv_op_failed		; no
 
-* Es ist kein Fehler aufgetreten, und das Ziellaufwerk ist geîffnet worden.
+* No error, but an intra-xfs symlink. The new DD is valid and describes a directory,
+* but on a different virtual drive than reldir. This virtual drive has just been
+* opened, and a1 is the new DMD. a2 points to dmdx entry. Note that DMDs have no refcnt.
 
- move.w	d_drive(a0),d0
- lea		dmdx,a2				; DMD-Tabelle des DOS
- add.w	d0,d0
- add.w	d0,d0
- add.w	d0,a2
- move.l	a1,(a2)				; neuen DMD in der Tabelle dmdx[] eintragen
- move.l	(sp)+,a0				; a0: neuer DD
- move.l	a1,dd_dmd(a0)			; DMD einsetzen
- addq.w	#1,dd_refcnt(a0)		; ReferenzzÑhler auf 1
- move	a0,d0				; RÅckgabe: neuer DD
- move.l	(sp)+,d1				; RÅckgabe: Restpfad
- addq.l	#8,sp
- rts
+ move.l	a1,(a2)				; insert new DMD to table dmdx[]
+ move.l	a1,d0				; d0 is the DMD, continue as before
+ bra.b	p2d_xlink_end
 
-* Der DD ist gÅltig, aber das Ziellaufwerk konnte nicht geîffnet werden
-* Wir mÅssen den DMD wieder freigeben und den DD schlieûen.
+* The DD is valid, but the destination drive could not be opened.
+* We must de-allocate the failed DMD and close the DD (which has refcnt 0).
+* a1 is the new, failed, DMD.
 
 p2d_drv_op_failed:
- move.l	d0,-(sp)				; Fehlercode merken
+ move.l	d0,-(sp)				; store error code
  move.l	a1,a0
- jsr		int_mfree				; ungÅltigen DMD einfach freigeben
- move.l	(sp)+,a0				; a0: neuer DD
- bsr		mxfs_freeDD			; freigeben
- move.l	(sp)+,d0				; Fehlercode zurÅck
- move.l	(sp)+,d1				; RÅckgabe: Restpfad
- addq.l	#8,sp
+ jsr		int_mfree				; free failed DMD
+ move.l	4(sp),a0				; a0: new DD
+ bsr		mxfs_freeDD			; free it
+ move.l	(sp)+,d0				; return d0: error code
+ addq.l	#8,sp				; ignore dd and reldir
+ move.l	(sp)+,d1				; return d1: remaining path
+ addq.l	#8,sp				; ignore other local variables
  rts
 
-* Der DD konnte nicht geîffnet werden. Freigeben und Ende.
-* TODO: ELINK behandeln!
+* The DD could not opened and must be de-allocated.
+* TODO: ELINK handling!
 
 p2d_not0:
- move.l	(sp)+,a0				; a0: neuer DD
- move.l	d0,-(sp)				; Fehlercode merken
- jsr		int_mfree				; ungÅltigen DD einfach freigeben
+ move.l	(sp)+,a0				; a0: new DD
+ move.l	d0,-(sp)				; store error code
+ jsr		int_mfree				; de-allocate failed DD
 
- move.l	(sp)+,d0				; RÅckgabe: Fehlercode
- move.l	(sp)+,a0				; reldir zurÅck
- move.l	(sp)+,d1				; RÅckgabe: Restpfad
- addq.l	#8,sp
- move.l	dd_dmd(a0),-(sp)		; nur DMD noch auf dem Stack
- bra		mxfs_diskchange		; Wechsel behandeln
+ move.l	(sp)+,d0				; return d0: error code
+ move.l	(sp)+,a0				; a0: reldir
+ move.l	(sp)+,d1				; return d1: remaining path
+ addq.l	#8,sp				; ignore other local variables
+ move.l	dd_dmd(a0),-(sp)		; put DMD to stack, for disk change handling
+ bra		mxfs_diskchange
 
 
 **********************************************************************
