@@ -876,18 +876,6 @@ bool CHostXFS::pathElemToDTA8p3(const unsigned char *path, unsigned char *name, 
 }
 
 
-// check if drive is valid
-#define CHK_DRIVE(DRV) \
-    if ((DRV >= NDRIVES) || (drv_host_path[DRV] == nullptr)) \
-    { \
-        return EDRIVE; \
-    } \
-    if (drv_changed[DRV]) \
-    { \
-        return E_CHNG; \
-    } \
-
-
 // check if drive is valid and writeable
 #define CHK_DRIVE_WRITEABLE(DRV) \
     CHK_DRIVE(DRV) \
@@ -897,12 +885,21 @@ bool CHostXFS::pathElemToDTA8p3(const unsigned char *path, unsigned char *name, 
     }
 
 
+// get valid 68k pointer
+#define GET_PTR_68K(h32val, be32val) \
+    uint32_t h32val = be32toh(be32val); \
+    if (h32val >= mem68kSize) \
+    { \
+        DebugError2("() - invalid 68k pointer"); \
+        return TOS_EINVAL; \
+    }
+
 // get valid non-zero 68k pointer
 #define GET_PTR_NZ_68K(h32val, be32val) \
     uint32_t h32val = be32toh(be32val); \
     if ((h32val >= mem68kSize) || (h32val == 0)) \
     { \
-        DebugError2("() - invalid 68k pointer"); \
+        DebugError2("() - invalid non-zero 68k pointer"); \
         return TOS_EINVAL; \
     }
 
@@ -913,6 +910,17 @@ bool CHostXFS::pathElemToDTA8p3(const unsigned char *path, unsigned char *name, 
     { \
         return EDRIVE; \
     }
+
+// check if drive is valid
+#define CHK_DRIVE(DRV) \
+    if ((DRV >= NDRIVES) || (drv_host_path[DRV] == nullptr)) \
+    { \
+        return EDRIVE; \
+    } \
+    if (drv_changed[DRV]) \
+    { \
+        return E_CHNG; \
+    } \
 
 
 /** **********************************************************************************************
@@ -1341,6 +1349,140 @@ INT32 CHostXFS::xfs_drv_close(uint16_t drv, uint16_t mode)
     drv_host_path[drv] = nullptr;
     return E_OK;
 }
+
+
+/** **********************************************************************************************
+ *
+ * @brief Open Atari path or partial path, up to symbolic link or filename
+ *
+ * @param[out]     dd               if success, this structure describes the opened directory
+ *                                  or, if ELINK is returned, that of the symbolic link
+ * @param[in]      rel_dd           parent directory, search from here
+ * @param[in,out]  ppathname        Atari path, in: search this, out: remaining path
+ * @param[in]      mode             0: pathname is a file, 1: pathname is a directory
+ * @param[in,out]  dir_drive        destination drive, only set for intra-HostXFS-cross-drive links!
+ * @param[in]      addrOffset68k    Host address of 68k memory
+ * @param[out]     symlink          link destination string (currently unused, necessary for links to other XFSs)
+ *
+ * @note <symlink> is only evaluated in case the function returns ELINK.
+ *       <*pathname> then shall point to the remaining path after the symbolic link.
+ * @note Return NULL for symlink if the parent of the root directory was selected. This allows
+ *       the MagiC kernel to go from U:\A back to U:\.
+ *       TODO: test and implement, if missing
+ * @note The remaining path must be returned without leading path separator "\"
+ * @note <dir_drive> might be different from rel_dd->dd_dmd->d_drive in case the drive is changed during
+ *       path evaluation.
+ *
+ * @return 0 for OK, ELINK for symbolic link or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_path2DD_NG
+(
+    HOSTXFS_DD *dd, const HOSTXFS_DD *rel_dd, const char **ppathname,
+    uint16_t mode, uint16_t *dir_drive, char **symlink,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, rel_dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K(dmd->d_drive)
+    const char *pathname = *ppathname;
+    DebugInfo2("(drv = %u (%c:), mode = %d, dirID = %d, vRefNum = %d, name = \"%s\")",
+         drv, 'A' + drv, mode, rel_dd->dirID, rel_dd->vRefNum, pathname);
+    if (drv_changed[drv])
+    {
+        return E_CHNG;
+    }
+
+    // host path may contain multi-byte characters!
+    char host_pathbuf[1024];
+    char *host_p;
+    // Atari path has single-byte characters only
+    const char *atari_p;
+
+    bool upperCase = drv_caseInsens[drv];   // 8+3 drives usually also are case-insensitive
+    atariFnameToHostFname((const uint8_t *) pathname, upperCase, host_pathbuf, sizeof(host_pathbuf));
+    DebugInfo2("() - host path is \"%s\"", host_pathbuf);
+    if (mode == 0)
+    {
+        // The path refers to a file. Remove filename from path.
+        host_p = strrchr(host_pathbuf, '/');
+        if (host_p != nullptr)
+        {
+            *host_p++ = 0;
+            atari_p = strrchr(pathname, '\\');
+            atari_p++;
+        }
+        else
+        {
+            host_p = host_pathbuf;    // the file is directly located inside the given directory
+            *host_p = '\0';
+            atari_p = pathname;
+        }
+        DebugInfo2("() - remaining host path with filename removed is \"%s\"", host_pathbuf);
+    }
+    else
+    {
+        host_p = host_pathbuf + strlen(host_pathbuf);
+        atari_p = pathname + strlen(pathname);
+    }
+
+    HostHandle_t hhdl_rel = rel_dd->dirID;  // host endian
+    HostFD *rel_hostFD = HostHandles::getHostFD(hhdl_rel);
+    if (rel_hostFD == nullptr)
+    {
+        DebugWarning2("%s() -> EINTRN");
+        return EINTRN;
+    }
+
+    // O_PATH or O_DIRECTORY | O_RDONLY?
+    HostHandle_t hhdl;
+    uint16_t dest_drv;      // cross-drive link?
+    INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY, &hhdl, &dest_drv);
+
+    /*
+    // Note that O_DIRECTORY is essential, otherwise fdopendir() will refuse
+    int dir_fd = openat(rel_fd, pathbuf, O_DIRECTORY | O_RDONLY);
+    if (dir_fd < 0)
+    {
+        DebugWarning2("() : openat() -> %s", strerror(errno));
+        return CConversion::Host2AtariError(errno);
+    }
+    HostHandle_t hhdl = HostHandles::alloc(sizeof(dir_fd));
+    if (hhdl == HOST_HANDLE_INVALID)
+    {
+        DebugError("No host handles left");
+        return ENHNDL;
+    }
+    HostHandles::putInt(hhdl, dir_fd);
+    */
+
+    dd->dirID = hhdl;
+    dd->vRefNum = rel_dd->vRefNum;
+
+    int len = atari_p - pathname;  // length of consumed atari path
+    *ppathname = pathname + len;    // remaining path
+    if (drv != dest_drv)
+    {
+        *dir_drive = dest_drv;      // intra-XFS symlink points to different drive
+    }
+
+    // dummy, no symlink handling
+    *symlink = (char *) pathname + strlen(pathname);
+
+    /*
+    DebugWarning("Atari interrupts disabled for debugging. Remove this later!");
+    extern bool CMagiC__sNoAtariInterrupts;
+    CMagiC__sNoAtariInterrupts = true;      // TODO: remove!!
+    extern volatile unsigned char sExitImmediately;
+    sExitImmediately = 0;
+    */
+
+    DebugInfo2("() -> dirID %u, ret = %d, dest_drv = %c", hhdl, atari_ret, 'A' + dest_drv);
+    return atari_ret;
+}
+
+
 
 
 /** **********************************************************************************************
@@ -3772,50 +3914,42 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct path2DDparm
             {
+                UINT32 dd;          // HOSTXFS_DD *
+                UINT32 rel_dd;      // HOSTXFS_DD *
+                UINT32 pathname;    // [in, out] char *
                 UINT16 mode;
-                UINT16 drv;
-                UINT32 rel_dd;    // MXFSDD *
-                UINT32 pathname;        // char *
-                UINT32 remain_path;        // char **
-                UINT32 symlink_dd;    // MXFSDD *
-                UINT32 symlink;        // char **
-                UINT32 dd;        // MXFSDD *
-                UINT32 dir_drive;
+                UINT16 dir_drive;   // [out]
+                UINT32 symlink;     // [out] char **
             } __attribute__((packed));
-            const char *remain_path;
-            const char *symlink;
+
+            //
+            // input parameters
+            //
 
             path2DDparm *ppath2DDparm = (path2DDparm *) params;
-            uint32_t pathname = be32toh(ppath2DDparm->pathname);
-            if (pathname >= mem68kSize)
-            {
-                DebugError2("() - Path2DD parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, ppath2DDparm->dd)
+            GET_PTR_NZ_68K(rel_dd68k, ppath2DDparm->rel_dd)
+            GET_PTR_NZ_68K(pathname68k, ppath2DDparm->pathname)
+            GET_PTR_68K(symlink68k, ppath2DDparm->symlink)
 
-            doserr = xfs_path2DD(
-                    be16toh(ppath2DDparm->mode),
-                    be16toh(ppath2DDparm->drv),
-                    (MXFSDD *) (addrOffset68k + be32toh(ppath2DDparm->rel_dd)),
-                    (char *) (addrOffset68k + pathname),
-                    &remain_path,
-                    (MXFSDD *) (addrOffset68k + be32toh(ppath2DDparm->symlink_dd)),
-                    &symlink,
-                    (MXFSDD *) (addrOffset68k + be32toh(ppath2DDparm->dd)),
-                    (UINT16 *) (addrOffset68k + be32toh(ppath2DDparm->dir_drive))
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            HOSTXFS_DD *rel_dd = (HOSTXFS_DD *) (addrOffset68k + rel_dd68k);
+            const char *pathname = (const char *) (addrOffset68k + pathname68k);
+            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
+            uint16_t dir_drive = be16toh(ppath2DDparm->dir_drive);  // should be 0xffff
 
-            // calculate Atari address from host address
-            uint32_t emuAddr = remain_path - (char *) addrOffset68k;
-            // store to result
-            setAtariBE32(addrOffset68k + be32toh(ppath2DDparm->remain_path), emuAddr);
-            emuAddr = symlink - (char *) addrOffset68k;
-            setAtariBE32(addrOffset68k + be32toh(ppath2DDparm->symlink), emuAddr);
-#ifdef DEBUG_VERBOSE
-            __dump((const unsigned char *) ppath2DDparm, sizeof(*ppath2DDparm));
-            if (doserr >= 0)
-                DebugInfo(" restpath = „%s“", remain_path);
-#endif
+            doserr = xfs_path2DD_NG(
+                    dd, rel_dd, &pathname,
+                    be16toh(ppath2DDparm->mode),  &dir_drive,
+                    &symlink, addrOffset68k);
+
+            //
+            // output parameters
+            //
+
+            ppath2DDparm->pathname = htobe32((uint32_t) ((uint8_t *) pathname - addrOffset68k));
+            ppath2DDparm->dir_drive = htobe16(dir_drive);
+            ppath2DDparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
             break;
         }
 

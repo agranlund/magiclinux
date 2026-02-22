@@ -263,6 +263,12 @@ class CHostXFS
         const char **remain_path, MXFSDD *symlink_dd, const char **symlink,
         MXFSDD *dd,
         UINT16 *dir_drive);
+    INT32 xfs_path2DD_NG
+    (
+        HOSTXFS_DD *dd, const HOSTXFS_DD *rel_dd, const char **ppathname,
+        uint16_t mode, uint16_t *dir_drive, char **symlink,
+        uint8_t *addrOffset68k
+    );
     INT32 xfs_sfirst(uint16_t drv, const MXFSDD *dd, const char *name, MX_DTA *dta, uint16_t attrib);
     INT32 xfs_snext(uint16_t drv, MX_DTA *dta);
     INT32 xfs_fopen(const unsigned char *name, uint16_t drv, MXFSDD *dd,
