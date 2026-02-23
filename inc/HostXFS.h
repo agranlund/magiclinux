@@ -293,7 +293,9 @@ class CHostXFS
                     XATTR *xattr, uint16_t mode);
     INT32 xfs_attrib_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr, uint8_t *addrOffset68k);
     INT32 xfs_attrib(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr);
+    INT32 xfs_fchown_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t uid, uint16_t gid, uint8_t *addrOffset68k);
     INT32 xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t uid, uint16_t gid);
+    INT32 xfs_fchmod_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t fmode, uint8_t *addrOffset68k);
     INT32 xfs_fchmod(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t fmode);
     INT32 xfs_dcreate(uint16_t drv, MXFSDD *dd, const unsigned char *name);
     INT32 xfs_ddelete(uint16_t drv, MXFSDD *dd);

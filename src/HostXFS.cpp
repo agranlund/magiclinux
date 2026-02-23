@@ -3056,6 +3056,60 @@ INT32 CHostXFS::xfs_attrib(uint16_t drv, MXFSDD *dd, const unsigned char *name, 
  *
  * @brief For Fchown() - change owner id and group id for file or folder
  *
+ * @param[in]  dd           directory, search here
+ * @param[in]  name         filename or directory name, can be long or 8+3
+ * @param[in]  uid          new user id
+ * @param[in]  gid          new group id
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ * @note We could implement that, but an emulator should not do things like this.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_fchown_NG
+(
+    HOSTXFS_DD *dd,
+    const unsigned char *name,
+    uint16_t uid, uint16_t gid,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG_WRITABLE(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, name = %s)", drv, name);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+    CONV8p3(drv, name, host_name)
+
+    #if 0
+    if ((uid == 0) || (gid == 0))
+    {
+        DebugWarning2("() : invalid uid %u or gid %u", uid, gid);
+        return EACCDN;
+    }
+
+    // TODO: shall we follow symbolic links here? We might change the flags then.
+    if (fchownat(dir_fd, host_name, uid, gid, 0))
+    {
+        DebugWarning2("() : fchownat(%s) -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+    #else
+    (void) dir_fd;
+    (void) host_name;
+    (void) uid;
+    (void) gid;
+    #endif
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Fchown() - change owner id and group id for file or folder
+ *
  * @param[in]  drv          Atari drive number 0..25
  * @param[in]  dd           directory, search here
  * @param[in]  name         filename or directory name, can be long or 8+3
@@ -3094,6 +3148,47 @@ INT32 CHostXFS::xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name,
     (void) uid;
     (void) gid;
     #endif
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Fchmod() - change access mode for file or folder
+ *
+ * @param[in]  dd           directory, search here
+ * @param[in]  name         filename or directory name, can be long or 8+3
+ * @param[in]  fmode        new mode
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ * @note The bits are same for Atari and Unix/Linux. Here, we support all 12 bits, although
+ *       the Atari documentation only mentions the lower 9.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_fchmod_NG
+(
+    HOSTXFS_DD *dd,
+    const unsigned char *name,
+    uint16_t fmode,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG_WRITABLE(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, name = %s)", drv, name);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+    CONV8p3(drv, name, host_name)
+
+    fmode &= 07777;
+    if (fchmodat(dir_fd, host_name, fmode, 0))
+    {
+        DebugWarning2("() : fchmodat(%s) -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
 
     return E_OK;
 }
@@ -4743,28 +4838,21 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct chownparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT16 uid;
-                UINT16 gid;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
+                UINT16_BE uid;
+                UINT16_BE gid;
             } __attribute__((packed));
             chownparm *pchownparm = (chownparm *) params;
-            uint32_t dd = be32toh(pchownparm->dd);
-            uint32_t name = be32toh(pchownparm->name);
-            if ((dd >= mem68kSize) || (name >= mem68kSize))
-            {
-                DebugError2("() - Fchown parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pchownparm->dd)
+            GET_PTR_NZ_68K(name68k, pchownparm->name)
 
-            doserr = xfs_fchown(
-                    be16toh(pchownparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name),
-                    be16toh(pchownparm->uid),
-                    be16toh(pchownparm->gid)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            uint16_t uid = be16toh(pchownparm->uid);
+            uint16_t gid = be16toh(pchownparm->gid);
+
+            doserr = xfs_fchown_NG(dd, name, uid, gid, addrOffset68k);
             break;
         }
 
@@ -4772,26 +4860,19 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct chmodparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT16 fmode;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
+                UINT16_BE fmode;
             } __attribute__((packed));
             chmodparm *pchmodparm = (chmodparm *) params;
-            uint32_t dd = be32toh(pchmodparm->dd);
-            uint32_t name = be32toh(pchmodparm->name);
-            if ((dd >= mem68kSize) || (name >= mem68kSize))
-            {
-                DebugError2("() - Fchmod parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pchmodparm->dd)
+            GET_PTR_NZ_68K(name68k, pchmodparm->name)
 
-            doserr = xfs_fchmod(
-                    be16toh(pchmodparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name),
-                    be16toh(pchmodparm->fmode)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            uint16_t fmode = be16toh(pchmodparm->fmode);
+
+            doserr = xfs_fchmod_NG(dd, name, fmode, addrOffset68k);
             break;
         }
 

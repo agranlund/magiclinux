@@ -803,20 +803,18 @@ mxfs_attrib:
 *
 
 mxfs_chown:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d1,-(sp)				; gid
  move.w	d0,-(sp)				; uid
  move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_fchown,-(sp)
+ move.l	a0,-(sp)				; dd
 
+ move.w	#hostxfs_fchown,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	16(sp),sp
+ lea 	12+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -831,19 +829,17 @@ mxfs_chown:
 *
 
 mxfs_chmod:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d0,-(sp)				; mode
  move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_fchmod,-(sp)
+ move.l	a0,-(sp)				; dd
 
+ move.w	#hostxfs_fchmod,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	14(sp),sp
+ lea 	10+2(sp),sp
  bra 	mxfs_diskchange
 
 
