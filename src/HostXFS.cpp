@@ -911,6 +911,18 @@ bool CHostXFS::pathElemToDTA8p3(const unsigned char *path, unsigned char *name, 
         return EDRIVE; \
     }
 
+// get valid drive given in big-endian and check for change
+#define GET_DRV_68K_CHG(be16val) \
+    uint16_t drv = be16toh(be16val); \
+    if ((drv >= NDRIVES) || (drv_host_path[drv] == nullptr)) \
+    { \
+        return EDRIVE; \
+    } \
+    if (drv_changed[drv]) \
+    { \
+        return E_CHNG; \
+    } \
+
 // check if drive is valid
 #define CHK_DRIVE(DRV) \
     if ((DRV >= NDRIVES) || (drv_host_path[DRV] == nullptr)) \
@@ -921,6 +933,25 @@ bool CHostXFS::pathElemToDTA8p3(const unsigned char *path, unsigned char *name, 
     { \
         return E_CHNG; \
     } \
+
+
+/** **********************************************************************************************
+ *
+ * @brief Atari callback: Synchronise a drive, i.e. write back caches
+ *
+ * @param[in] DMD       Atari Drive Media Descriptor
+ *
+ * @return 0 = OK   < 0 = error  > 0 in progress
+ *
+ * @note This call has currently no functionality for the host file system.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_sync_NG(XFS_DMD *dmd)
+{
+    GET_DRV_68K(dmd->d_drive)
+    DebugInfo2("(drv = %u)", drv);
+    return E_OK;
+}
 
 
 /** **********************************************************************************************
@@ -975,16 +1006,15 @@ void CHostXFS::xfs_pterm(uint32_t pd, uint8_t *addrOffset68k)
  * @note New for MagicOnLinux
  *
  ************************************************************************************************/
-void CHostXFS::xfs_freeDD(XFS_DD *dd, uint8_t *addrOffset68k)
+INT32 CHostXFS::xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
 {
-    DebugInfo2("()");
-    XFS_DMD *hdmd = (XFS_DMD *) (addrOffset68k + be32toh(dd->dd_dmd));
-    DebugInfo2("() : drive = %u", be16toh(hdmd->d_drive));
-    (void) hdmd;
-    MXFSDD *hdd = (MXFSDD *) dd->data;
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K(dmd->d_drive);
+    DebugInfo2("() : drive = %u", drv);
     DebugInfo2("() : dirID = %u", hdd->dirID);
     DebugInfo2("() : vRefNum = %u", hdd->vRefNum);
-    HostHandle_t hhdl = hdd->dirID;  // host endian
+    HostHandle_t hhdl = dd->dirID;  // host endian
     HostFD *hostFD = HostHandles::getHostFD(hhdl);
     if (hostFD == nullptr)
     {
@@ -995,6 +1025,7 @@ void CHostXFS::xfs_freeDD(XFS_DD *dd, uint8_t *addrOffset68k)
         HostHandles::freeHostFD(hostFD);
     }
     (void) dd;
+    return E_OK;
 }
 
 
@@ -1297,7 +1328,7 @@ INT32 CHostXFS::xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchang
  *
  * @brief Make an Atari drive invalid ("close")
  *
- * @param[in]  drv      Atari drive number 0..25
+ * @param[in]  dmd      drive media descriptor
  * @param[in]  mode     0: close if possible, otherwise return error
  *                      1: forced close, always return E_OK
  *
@@ -1361,8 +1392,8 @@ INT32 CHostXFS::xfs_drv_close(uint16_t drv, uint16_t mode)
  * @param[in,out]  ppathname        Atari path, in: search this, out: remaining path
  * @param[in]      mode             0: pathname is a file, 1: pathname is a directory
  * @param[in,out]  dir_drive        destination drive, only set for intra-HostXFS-cross-drive links!
- * @param[in]      addrOffset68k    Host address of 68k memory
  * @param[out]     symlink          link destination string (currently unused, necessary for links to other XFSs)
+ * @param[in]      addrOffset68k    Host address of 68k memory
  *
  * @note <symlink> is only evaluated in case the function returns ELINK.
  *       <*pathname> then shall point to the remaining path after the symbolic link.
@@ -1385,14 +1416,10 @@ INT32 CHostXFS::xfs_path2DD_NG
 {
     GET_PTR_NZ_68K(dmd68k, rel_dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
-    GET_DRV_68K(dmd->d_drive)
+    GET_DRV_68K_CHG(dmd->d_drive)
     const char *pathname = *ppathname;
     DebugInfo2("(drv = %u (%c:), mode = %d, dirID = %d, vRefNum = %d, name = \"%s\")",
          drv, 'A' + drv, mode, rel_dd->dirID, rel_dd->vRefNum, pathname);
-    if (drv_changed[drv])
-    {
-        return E_CHNG;
-    }
 
     // host path may contain multi-byte characters!
     char host_pathbuf[1024];
@@ -1746,6 +1773,108 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
  *
  * @brief Scan a directory and remember search position for following Fsnext
  *
+ * @param[in]  dd               directory, search here
+ * @param[in]  name             search pattern in 8+3 name scheme
+ * @param[out] dta              file found and internal data for Fsnext
+ * @param[out] attrib           search attributes
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return 0 for OK, ELINK for symbolic link or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_sfirst_NG
+(
+    const HOSTXFS_DD *dd,
+    const char *name,
+    MX_DTA *dta,
+    uint16_t attrib,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(dmd->d_drive);
+    DebugInfo2("(drv = %u, name = \"%s\")", drv, name);
+
+    dta->dta_drive = (char) drv;
+    bool convUpper = !drv_longNames[drv] || drv_caseInsens[drv];
+    pathElemToDTA8p3((const unsigned char *) name, (unsigned char *) dta->sname, convUpper);    // search pattern -> DTA
+    dta->dta_name[0] = 0;                    // nothing found yet
+    dta->sattr = (char) attrib;            // search attribute
+
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+
+    // Got host fd for the directory.
+    // Note that an fdopendir(), followed by readdir(), advances the file
+    // read pointer while walking through the directory entries. Thus,
+    // we must rewind it here, because there might have been
+    // Fsfirst/Fsnext operations here before.
+
+    off_t lret = lseek(dir_fd, 0, SEEK_SET);
+    if (lret < 0)
+    {
+        DebugWarning2("() : lseek() -> %s", strerror(errno));
+    }
+
+    // Duplicate the dir fd before opening it, otherwise it would also be
+    // closed on Dclosedir().
+    DebugInfo2("() - open directory from host fd %d", dir_fd);
+    int dup_dir_fd = dup(dir_fd);
+    DIR *dir = fdopendir(dup_dir_fd);
+    if (dir == nullptr)
+    {
+        DebugWarning2("() : fdopendir() -> %s", strerror(errno));
+        close(dup_dir_fd);
+        return CConversion::host2AtariError(errno);
+    }
+
+    for (;;)
+    {
+        errno = 0;  // strange, but following advice in man page
+        struct dirent *entry = readdir(dir);
+        if (entry == nullptr)
+        {
+            if (errno != 0)
+            {
+                DebugWarning2("() : readdir() -> %s", strerror(errno));
+            }
+            break;  // end of directory
+        }
+
+        int match = _snext(drv, dir_fd, entry, dta);
+        if (match == 0)
+        {
+            // directory entry matches search pattern
+
+            //long pos = telldir(dir);
+            //DebugInfo2("() : directory read position %ld", pos);
+
+            uint32_t hash;
+            dta->vRefNum = (int16_t) HostHandles::allocOpendir(dir, dup_dir_fd, getActPd(), &hash);
+            dta->hash = hash;
+            dta->index = 0;  // unused
+
+            DebugInfo2("() -> E_OK");
+            return E_OK;
+        }
+    }
+
+    dta->sname[0] = EOS;     // invalidate DTA
+    dta->hash = -1;         // just to be sure ...
+    dta->vRefNum = -1;
+    dta->index = -1;
+
+    closedir(dir);  // also closes dup_dir_fd
+
+    DebugInfo2("() -> EFILNF");
+    return EFILNF;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Scan a directory and remember search position for following Fsnext
+ *
  * @param[in]  drv          Atari drive number 0..25
  * @param[in]  dd           directory, search here
  * @param[in]  name         Search pattern in 8+3 name scheme
@@ -1846,6 +1975,73 @@ INT32 CHostXFS::xfs_sfirst
  *
  * @brief For Fsnext() : scan a directory for the next matching entry
  *
+ * @param[in]  dmd          Atari drive media descriptor
+ * @param[out] dta          file found and internal data for Fsnext
+ *
+ * @return 0 for OK, ELINK for symbolic link or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta)
+{
+    GET_DRV_68K_CHG(dmd->d_drive);
+    DebugInfo2("(drv = %u)", drv);
+    (void) dta;
+
+    if (!dta->sname[0])
+    {
+        DebugWarning2("() -> ENMFIL");
+        return ENMFIL;
+    }
+
+    DIR *dir;
+    uint16_t snextHdl = (uint16_t) dta->vRefNum;
+    int dup_fd;
+    if (HostHandles::getOpendir(snextHdl, getActPd(), dta->hash, &dir, &dup_fd))
+    {
+        DebugWarning2("() -> EINTRN");
+        return EINTRN;
+    }
+
+    for (;;)
+    {
+        errno = 0;  // strange, but following advice in man page
+        struct dirent *entry = readdir(dir);
+        if (entry == nullptr)
+        {
+            if (errno != 0)
+            {
+                DebugWarning2("() : readdir() -> %s", strerror(errno));
+            }
+            break;  // end of directory
+        }
+
+        int match = _snext(drv, dup_fd, entry, dta);
+        if (match == 0)
+        {
+            //long pos = telldir(dir);
+            //DebugInfo2("() : directory read position %ld", pos);
+            DebugInfo2("() -> E_OK");
+            return E_OK;
+        }
+    }
+
+    HostHandles::closeOpendir(snextHdl, dta->hash);  // also does closedir()
+
+    dta->sname[0] = EOS;     // invalidate DTA
+    dta->hash = -1;         // just to be sure...
+    dta->vRefNum = -1;
+    dta->index = -1;
+
+    DebugInfo2("() -> ENMFIL");
+
+    return ENMFIL;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Fsnext() : scan a directory for the next matching entry
+ *
  * @param[in]  drv          Atari drive number 0..25
  * @param[out] dta          file found and internal data for Fsnext
  *
@@ -1906,6 +2102,143 @@ INT32 CHostXFS::xfs_snext(uint16_t drv, MX_DTA *dta)
     DebugInfo2("() -> ENMFIL");
 
     return ENMFIL;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Open a file and create it, if requested
+ *
+ * @param[out] fd               Atari File Descriptor
+ * @param[in]  name             filename, can be long or 8+3
+ * @param[in]  dd               directory, search here
+ * @param[in]  omode            bit mask, see OM_RPERM and _ATARI_O_... bits
+ * @param[out] attrib           attribute of new file in case O_CREAT bit is set
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ * @note For historical reasons the file handle must fit to 16-bits, because the structure
+ *       MAC_FD designed for MagiCMac only reserves space for a classic MacOS refNum.
+ * @note The Atari part of the file system driver sets fd.mod_tdate_dirty to FALSE.
+ * TODO: Symlink handling
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_fopen_NG
+(
+    HOSTXFS_FD *fd,
+    const unsigned char *name,
+    HOSTXFS_DD *dd,
+    uint16_t omode,
+    uint16_t attrib,
+    uint8_t *addrOffset68k
+)
+{
+    (void) attrib;
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(dmd->d_drive);
+
+    DebugInfo2("(name = \"%s\", drv = %u, omode = 0x%04x, attrib = %d)", name, drv, omode, attrib);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+    CONV8p3(drv, name, host_name)
+
+    int host_oflags = -1;
+
+    if (omode & OM_RPERM)
+    {
+        host_oflags = O_RDONLY;
+    }
+    if (omode & OM_WPERM)
+    {
+        host_oflags = (host_oflags == O_RDONLY) ? O_RDWR : O_WRONLY;
+        if (drv_readOnly[drv])
+        {
+            DebugInfo2("() -> EWRPRO");
+            return EWRPRO;
+        }
+    }
+    if (omode & _ATARI_O_APPEND)
+    {
+        if (drv_readOnly[drv])
+        {
+            DebugInfo2("() -> EWRPRO");
+            return EWRPRO;
+        }
+        host_oflags |= O_APPEND;
+    }
+    if (omode & _ATARI_O_CREAT)
+    {
+        if (drv_readOnly[drv])
+        {
+            DebugInfo2("() -> EWRPRO");
+            return EWRPRO;
+        }
+        host_oflags |= O_CREAT;
+    }
+    if (omode & _ATARI_O_TRUNC)
+    {
+        if (drv_readOnly[drv])
+        {
+            DebugInfo2("() -> EWRPRO");
+            return EWRPRO;
+        }
+        host_oflags |= O_TRUNC;
+    }
+    if (omode & _ATARI_O_EXCL)
+    {
+        host_oflags |= O_EXCL;
+    }
+
+    /*
+    so far ignore these
+    #define _ATARI_O_COMPAT    0
+    #define _ATARI_O_DENYRW    0x10
+    #define _ATARI_O_DENYW     0x20
+    #define _ATARI_O_DENYR     0x30
+    #define _ATARI_O_DENYNONE  0x40
+    #define _ATARI_O_EXCL      0x800
+   */
+
+    HostFD *file_hostFD = HostHandles::getFreeHostFD();
+    if (file_hostFD == nullptr)
+    {
+        return ENHNDL;
+    }
+
+    file_hostFD->fd = openat(dir_fd, host_name, host_oflags, new_file_perm);
+    if (file_hostFD->fd < 0)
+    {
+        DebugWarning2("() : openat(\"%s\") -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+    DebugInfo2("() - host fd %d", file_hostFD->fd);
+    file_hostFD->drv = drv;     // TODO: This might be incorrect, because name can contain links, but shall not harm.
+
+    struct stat statbuf;
+    int ret = fstat(file_hostFD->fd, &statbuf);
+    if (ret < 0)
+    {
+        close(file_hostFD->fd);
+        DebugWarning2("() : fstat(\"%s\") -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+    file_hostFD->dev = statbuf.st_dev;
+    file_hostFD->ino = statbuf.st_ino;
+
+    static const uint32_t omode_mask = OM_RPERM | OM_WPERM | OM_RDENY | OM_WDENY | OM_NOCHECK;
+
+    hhdl = HostHandles::allocHostFD(&file_hostFD, omode & omode_mask);
+    if (hhdl == 0xffff)
+    {
+        DebugError2("() -> EACCDN");
+        return EACCDN;
+    }
+
+    fd->refnum = htobe16(hhdl);       // TODO: should be 32-bit at least and should be host-endian
+
+    DebugInfo2("() -> %d", hhdl);
+    return E_OK;
 }
 
 
@@ -3866,10 +4199,12 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct syncparm
             {
-                UINT16 drv;
+                PTR32_BE dmd;
             } __attribute__((packed));
             syncparm *psyncparm = (syncparm *) params;
-            doserr = xfs_sync(be16toh(psyncparm->drv));
+            GET_PTR_NZ_68K(dmd68k, psyncparm->dmd)
+            XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+            doserr = xfs_sync_NG(dmd);
             break;
         }
 
@@ -3877,9 +4212,10 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct ptermparm
             {
-                UINT32 pd;        // PD *
+                PTR32_BE pd;        // PD *
             } __attribute__((packed));
             ptermparm *pptermparm = (ptermparm *) params;
+            GET_PTR_68K(pd68k, pptermparm->pd)
             xfs_pterm(be32toh(pptermparm->pd), addrOffset68k);
             doserr = E_OK;
             break;
@@ -3892,7 +4228,8 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE dmd;       // DMD *
             } __attribute__((packed));
             drv_openparm *pdrv_openparm = (drv_openparm *) params;
-            XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + be32toh(pdrv_openparm->dmd));
+            GET_PTR_NZ_68K(dmd68k, pdrv_openparm->dmd)
+            XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
             doserr = xfs_drv_open_NG(dmd, addrOffset68k);
             break;
         }
@@ -3905,7 +4242,8 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 UINT16 mode;
             } __attribute__((packed));
             drv_closeparm *pdrv_closeparm = (drv_closeparm *) params;
-            XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + be32toh(pdrv_closeparm->dmd));
+            GET_PTR_NZ_68K(dmd68k, pdrv_closeparm->dmd)
+            XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
             doserr = xfs_drv_close_NG(dmd, be16toh(pdrv_closeparm->mode));
             break;
         }
@@ -3914,12 +4252,12 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct path2DDparm
             {
-                UINT32 dd;          // HOSTXFS_DD *
-                UINT32 rel_dd;      // HOSTXFS_DD *
-                UINT32 pathname;    // [in, out] char *
+                PTR32_BE dd;          // HOSTXFS_DD *
+                PTR32_BE rel_dd;      // HOSTXFS_DD *
+                PTR32_BE pathname;    // [in, out] char *
                 UINT16 mode;
                 UINT16 dir_drive;   // [out]
-                UINT32 symlink;     // [out] char **
+                PTR32_BE symlink;     // [out] char **
             } __attribute__((packed));
 
             //
@@ -3957,29 +4295,22 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct sfirstparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT32 dta;        // MAC_DTA *
+                PTR32_BE dd;          // HOSTXFS_DD *
+                PTR32_BE name;    // char *
+                PTR32_BE dta;        // MAC_DTA *
                 UINT16 attrib;
             } __attribute__((packed));
             sfirstparm *psfirstparm = (sfirstparm *) params;
-            uint32_t dd = be32toh(psfirstparm->dd);
-            uint32_t name = be32toh(psfirstparm->name);
-            uint32_t dta = be32toh(psfirstparm->dta);
-            if ((dd >= mem68kSize) || (name >= mem68kSize) || (dta >= mem68kSize))
-            {
-                DebugError2("() - Fsfirst parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, psfirstparm->dd)
+            GET_PTR_NZ_68K(name68k, psfirstparm->name)
+            GET_PTR_NZ_68K(dta68k, psfirstparm->dta)
 
-            doserr = xfs_sfirst(
-                    be16toh(psfirstparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (char *) (addrOffset68k + name),
-                    (MX_DTA *) (addrOffset68k + dta),
-                    be16toh(psfirstparm->attrib)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const char *name = (const char *) (addrOffset68k + name68k);
+            MX_DTA *dta = (MX_DTA *) (addrOffset68k + dta68k);
+            uint16_t attrib = be16toh(psfirstparm->attrib);
+
+            doserr = xfs_sfirst_NG(dd, name, dta, attrib, addrOffset68k);
             break;
         }
 
@@ -3987,21 +4318,17 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct snextparm
             {
-                UINT16 drv;
-                UINT32 dta;        // MAC_DTA *
+                PTR32_BE dta;        // MAC_DTA *
+                PTR32_BE dmd;       // DMD *
             } __attribute__((packed));
             snextparm *psnextparm = (snextparm *) params;
-            uint32_t dta = be32toh(psnextparm->dta);
-            if (dta >= mem68kSize)
-            {
-                DebugError2("() - Fsnext dta pointer 0x%08x is invalid", dta);
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dmd68k, psnextparm->dmd)
+            GET_PTR_NZ_68K(dta68k, psnextparm->dta)
 
-            doserr = xfs_snext(
-                    be16toh(psnextparm->drv),
-                    (MX_DTA *) (addrOffset68k + dta)
-                    );
+            XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+            MX_DTA *dta = (MX_DTA *) (addrOffset68k + dta68k);
+
+            doserr = xfs_snext_NG(dmd, dta);
             break;
         }
 
@@ -4009,33 +4336,24 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct fopenparm
             {
-                UINT32 name;    // char *
-                UINT16 drv;
-                UINT32 dd;        //MXFSDD *
+                PTR32_BE fd;            //  HOSTXFS_FD *
+                PTR32_BE name;          // char *
+                PTR32_BE dd;            // HOSTXFS_DD *
                 UINT16 omode;
                 UINT16 attrib;
             } __attribute__((packed));
             fopenparm *pfopenparm = (fopenparm *) params;
-            uint32_t name = be32toh(pfopenparm->name);
-            uint32_t dd = be32toh(pfopenparm->dd);
-            if (name >= mem68kSize)
-            {
-                DebugError2("() - Fopen name pointer 0x%08x is invalid", name);
-                return TOS_EINVAL;
-            }
-            if (dd >= mem68kSize)
-            {
-                DebugError2("() - Fopen dd pointer 0x%08x is invalid", dd);
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(fd68k, pfopenparm->fd)
+            GET_PTR_NZ_68K(dd68k, pfopenparm->dd)
+            GET_PTR_NZ_68K(name68k, pfopenparm->name)
 
-            doserr = xfs_fopen(
-                    (unsigned char *) (addrOffset68k + name),
-                    be16toh(pfopenparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    be16toh(pfopenparm->omode),
-                    be16toh(pfopenparm->attrib)
-                    );
+            HOSTXFS_FD *fd = (HOSTXFS_FD *) (addrOffset68k + fd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            uint16_t omode = be16toh(pfopenparm->omode);
+            uint16_t attrib = be16toh(pfopenparm->attrib);
+
+            doserr = xfs_fopen_NG(fd, name, dd, omode, attrib, addrOffset68k);
             break;
         }
 
@@ -4588,14 +4906,13 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct freeddparm
             {
-                UINT32 dd;    // XFS_DD *
+                UINT32 dd;    // HOSTXFS_DD *
             } __attribute__((packed));
             freeddparm *pfreeddparm = (freeddparm *) params;
-            xfs_freeDD(
-                    (XFS_DD *) (addrOffset68k + be32toh(pfreeddparm->dd)),
-                    addrOffset68k
-                    );
-            doserr = E_OK;
+            GET_PTR_NZ_68K(dd68k, pfreeddparm->dd)
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + be32toh(pfreeddparm->dd));
+
+            doserr = xfs_freeDD(dd, addrOffset68k);
             break;
         }
 
@@ -5388,14 +5705,13 @@ INT32 CHostXFS::XFSFunctions(UINT32 param, uint8_t *addrOffset68k)
         {
             struct freeddparm
             {
-                UINT32 dd;    // XFS_DD *
+                UINT32 dd;    // HOSTXFS_DD *
             } __attribute__((packed));
             freeddparm *pfreeddparm = (freeddparm *) params;
-            xfs_freeDD(
-                    (XFS_DD *) (addrOffset68k + be32toh(pfreeddparm->dd)),
-                    addrOffset68k
-                    );
-            doserr = E_OK;
+            GET_PTR_NZ_68K(dd68k, pfreeddparm->dd)
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + be32toh(pfreeddparm->dd));
+
+            doserr = xfs_freeDD(dd, addrOffset68k);
             break;
         }
 

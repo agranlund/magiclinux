@@ -1342,6 +1342,22 @@ struct XFS_FD
     uint8_t data[94 - 12];
 } __attribute__((packed));
 
+/// @brief  special XFS_FD for HostXFS
+struct HOSTXFS_FD
+{
+    // common part (12 bytes)
+    UINT32 fd_dmd;      // 0x00: 68k pointer to XFS_DMD
+    UINT16 fd_refcnt;   // 0x04: reference counter for closing, or -1
+    UINT16 fd_mode;     // 0x06: open modus (0,1,2) and flags
+    UINT32 fd_dev;      // 0x08: 68k pointer to MAGX_DEVDRVR
+    // private part (8 bytes)
+    UINT16_BE refnum;          // host part: handle (big-endian)
+    uint16_t  mod_tdate_dirty; // host part: Fdatime() had been called (host native endian)
+    uint16_t  mod_time;        // host part: time code for Fdatime() (DOS-Codes) (host native endian)
+    uint16_t  mod_date;        // host part: date code for Fdatime() (DOS-Codes) (host native endian)
+    // unused
+    uint8_t data[94 - 12 - 8];
+} __attribute__((packed));
 
 /// DMDs, FDs and DDs are stored in MagiC in "internal memory blocks",
 /// each of size 100 bytes, including header. Thus we have 94 bytes of payload.

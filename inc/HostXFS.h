@@ -251,6 +251,7 @@ class CHostXFS
     // XFS calls
 
     INT32 xfs_sync(uint16_t drv);
+    INT32 xfs_sync_NG(XFS_DMD *dmd);
     void xfs_pterm(uint32_t pd, uint8_t *addrOffset68k);
     INT32 xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchange);
     INT32 xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k);
@@ -269,8 +270,14 @@ class CHostXFS
         uint16_t mode, uint16_t *dir_drive, char **symlink,
         uint8_t *addrOffset68k
     );
+    INT32 xfs_sfirst_NG(const HOSTXFS_DD *dd, const char *name, MX_DTA *dta, uint16_t attrib,
+        uint8_t *addrOffset68k);
     INT32 xfs_sfirst(uint16_t drv, const MXFSDD *dd, const char *name, MX_DTA *dta, uint16_t attrib);
+    INT32 xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta);
     INT32 xfs_snext(uint16_t drv, MX_DTA *dta);
+    INT32 xfs_fopen_NG(HOSTXFS_FD *fd, const unsigned char *name, HOSTXFS_DD *dd,
+                uint16_t omode, uint16_t attrib,
+                uint8_t *addrOffset68k);
     INT32 xfs_fopen(const unsigned char *name, uint16_t drv, MXFSDD *dd,
                 uint16_t omode, uint16_t attrib);
     INT32 xfs_fdelete(uint16_t drv, MXFSDD *dd, const unsigned char *name);
@@ -283,7 +290,7 @@ class CHostXFS
     INT32 xfs_fchmod(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t fmode);
     INT32 xfs_dcreate(uint16_t drv, MXFSDD *dd, const unsigned char *name);
     INT32 xfs_ddelete(uint16_t drv, MXFSDD *dd);
-    void xfs_freeDD(XFS_DD *dd, uint8_t *addrOffset68k);
+    INT32 xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k);
     INT32 xfs_DD2hostPath(MXFSDD *dd, char *buf, uint16_t bufsiz);
     INT32 xfs_DD2name(uint16_t drv, MXFSDD *dd, char *buf, uint16_t bufsiz);
     INT32 xfs_dopendir(HOST_DIRHANDLE *dirh, uint16_t drv, MXFSDD *dd, uint16_t tosflag);

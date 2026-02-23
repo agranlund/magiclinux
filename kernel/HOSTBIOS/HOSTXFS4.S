@@ -219,15 +219,14 @@ mxfs_init_err:
 *
 
 mxfs_sync:
- move.l	a0,-(sp)					; DMD merken
- move.w	d_drive(a0),-(sp)			; drive
+ move.l	a0,-(sp)					; DMD als Parameter
  move.w	#hostxfs_sync,-(sp)			; Funktionsnummer
 
  lea		(sp),a1					; a1 = Parameter
  lea		MSysX+MacSysX_xfs,a0		; a0 = &Funktionszeiger
  MACPPCE							; Mac aufrufen
+ addq.l	#2,sp
 
- addq.l	#4,sp
  bra 	mxfs_diskchange
 
 
@@ -583,16 +582,14 @@ mxfs_sfirst:
  move.w	d1,-(sp)				; attr
  move.l	d0,-(sp)				; DTA
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_sfirst,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_sfirst,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	18(sp),sp
+ lea 	16(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -609,16 +606,15 @@ mxfs_sfirst:
 *
 
 mxfs_snext:
- move.l	a1,-(sp)
+ move.l	a1,-(sp)				; DMD
  move.l	a0,-(sp)				; DTA
- move.w	d_drive(a1),-(sp)		; drv
- move.w	#hostxfs_snext,-(sp)
 
+ move.w	#hostxfs_snext,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- addq.l	#8,sp
+ addq.l	#6,sp
  bra 	mxfs_diskchange
 
 
@@ -634,6 +630,8 @@ mxfs_snext:
 * Eine Wiederholung im Fall E_CHNG wird vom Kernel bernommen.
 *
 * Rckgabe:
+* d0 >= 0: FD zurckgeben
+* D0 <0: Fehler
 * d0 = ELINK: Datei ist symbolischer Link
 *		    a0 ist der Dateiname des symbolischen Links
 *
@@ -641,35 +639,41 @@ mxfs_snext:
 *
 
 mxfs_fopen:
- move.l	dd_dmd(a0),-(sp)		; DMD retten
- move.w	d0,-(sp)				; omode retten
+ move.l	dd_dmd(a0),-(sp)		; 12: DMD retten
+ move.w	d1,-(sp)				; 10: attrib
+ move.w	d0,-(sp)				; 8: omode
+ move.l	a0,-(sp)				; 4: DD
+ move.l	a1,-(sp)				; 0: name
+* allocate and initialise File Descriptor
+ jsr 	int_malloc			; FD allozieren
+ move.l	d0,a0
+ addq.w	#1,fd_refcnt(a0)
+ move.l	#mdev,fd_dev(a0)
+ move.l	12(sp),fd_dmd(a0)
+ move.w	8(sp),fd_mode(a0)
+ move.l	a0,-(sp)				; FD
 
- move.w	d1,-(sp)				; attrib
- move.w	d0,-(sp)				; omode
- pea		dd_dirid(a0)			; dirID und vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.l	a1,-(sp)				; name
  move.w	#hostxfs_fopen,-(sp)
-
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
- lea 	16(sp),sp
+ addq.l	#2,sp
+
+ move.l	(sp)+,a0				; new FD
+ lea 	12(sp),sp				; remove name,DD,omode,attrib
 
  tst.l	d0					; Rckgabewert
  bmi.b	fop_err				; ist Fehlercode
- move.w	d0,-(sp)				; RefNum (d.h. Mac-Handle (16 Bit))
- jsr 	int_malloc			; FD allozieren
- move.l	d0,a0
- move.w	(sp)+,fd_refnum(a0) 	; RefNum eintragen
- addq.w	#1,fd_refcnt(a0)
- move.l	#mdev,fd_dev(a0)
- move.l	2(sp),fd_dmd(a0)
- move.w	(sp),fd_mode(a0)
-;move.l	a0,d0
+ move.l	a0,d0				; return new FD
+ addq.l	#4,sp				; ignore DMD
+ rts
+
+* An error has occurred, the FD is invalid and must be deallocated.
+
 fop_err:
- addq.l	#2,sp
+ move.l	d0,-(sp)				; store error code
+ jsr		int_mfree				; de-allocate failed FD
+ move.l	(sp)+,d0				; return d0: error code
  bra 	mxfs_diskchange
 
 
