@@ -912,16 +912,24 @@ bool CHostXFS::pathElemToDTA8p3(const unsigned char *path, unsigned char *name, 
     }
 
 // get valid drive given in big-endian and check for change
-#define GET_DRV_68K_CHG(be16val) \
-    uint16_t drv = be16toh(be16val); \
-    if ((drv >= NDRIVES) || (drv_host_path[drv] == nullptr)) \
+#define GET_DRV_68K_CHG(DRV, be16val) \
+    uint16_t DRV = be16toh(be16val); \
+    if ((DRV >= NDRIVES) || (drv_host_path[DRV] == nullptr)) \
     { \
         return EDRIVE; \
     } \
-    if (drv_changed[drv]) \
+    if (drv_changed[DRV]) \
     { \
         return E_CHNG; \
-    } \
+    }
+
+// get valid drive given in big-endian and check for change
+#define GET_DRV_68K_CHG_WRITABLE(DRV, be16val) \
+    GET_DRV_68K_CHG(DRV, be16val) \
+    if (drv_readOnly[DRV]) \
+    { \
+        return EWRPRO; \
+    }
 
 // check if drive is valid
 #define CHK_DRIVE(DRV) \
@@ -1416,7 +1424,7 @@ INT32 CHostXFS::xfs_path2DD_NG
 {
     GET_PTR_NZ_68K(dmd68k, rel_dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
-    GET_DRV_68K_CHG(dmd->d_drive)
+    GET_DRV_68K_CHG(drv, dmd->d_drive)
     const char *pathname = *ppathname;
     DebugInfo2("(drv = %u (%c:), mode = %d, dirID = %d, vRefNum = %d, name = \"%s\")",
          drv, 'A' + drv, mode, rel_dd->dirID, rel_dd->vRefNum, pathname);
@@ -1793,7 +1801,7 @@ INT32 CHostXFS::xfs_sfirst_NG
 {
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
-    GET_DRV_68K_CHG(dmd->d_drive);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
     DebugInfo2("(drv = %u, name = \"%s\")", drv, name);
 
     dta->dta_drive = (char) drv;
@@ -1983,7 +1991,7 @@ INT32 CHostXFS::xfs_sfirst
  ************************************************************************************************/
 INT32 CHostXFS::xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta)
 {
-    GET_DRV_68K_CHG(dmd->d_drive);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
     DebugInfo2("(drv = %u)", drv);
     (void) dta;
 
@@ -2137,7 +2145,7 @@ INT32 CHostXFS::xfs_fopen_NG
     (void) attrib;
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
-    GET_DRV_68K_CHG(dmd->d_drive);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
 
     DebugInfo2("(name = \"%s\", drv = %u, omode = 0x%04x, attrib = %d)", name, drv, omode, attrib);
     GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
@@ -2391,7 +2399,7 @@ INT32 CHostXFS::xfs_fdelete_NG(HOSTXFS_DD *dd, const unsigned char *name, uint8_
 {
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
-    GET_DRV_68K_CHG(dmd->d_drive);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
     DebugInfo2("(drv = %u)", drv);
     CHK_DRIVE_WRITEABLE(drv)
     GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
@@ -2433,6 +2441,106 @@ INT32 CHostXFS::xfs_fdelete(uint16_t drv, MXFSDD *dd, const unsigned char *name)
     {
         DebugError2("() : unlinkat(\"%s\") -> %s", host_name, strerror(errno));
         return CConversion::host2AtariError(errno);
+    }
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Frename() and Flink() - create a hardlink or rename or move a file or folder
+ *
+ * @param[in]  dd_from      directory where the file or folder is located
+ * @param[in]  dd_to        directory where the file or folder shall be located
+ * @param[in]  name_from    name of existing file or folder
+ * @param[in]  name_to      new name
+ * @param[in]  mode         1: hard link, 0: move or rename
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ * @note If the file is an alias, the alias should be moved, not the file or directory
+ * @note Even if the Atari drive of source and destination differ, the host volume
+ *       may be the same.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_link_NG
+(
+    HOSTXFS_DD *dd_from,
+    HOSTXFS_DD *dd_to,
+    const unsigned char *name_from,
+    const unsigned char *name_to,
+    uint16_t mode,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k_from, dd_from->dd_dmd)
+    XFS_DMD *dmd_from = (XFS_DMD *) (addrOffset68k + dmd68k_from);
+    GET_DRV_68K_CHG_WRITABLE(drv_from, dmd_from->d_drive);
+
+    GET_PTR_NZ_68K(dmd68k_to, dd_to->dd_dmd)
+    XFS_DMD *dmd_to = (XFS_DMD *) (addrOffset68k + dmd68k_to);
+    GET_DRV_68K_CHG_WRITABLE(drv_to, dmd_to->d_drive);
+
+
+    GET_hhdl_hostFD_dir_fd(dd_from, hhdl_from, hostFD_from, dir_fd_from)
+    GET_hhdl_hostFD_dir_fd(dd_to, hhdl_to, hostFD_to, dir_fd_to)
+
+    DebugInfo2("()");
+
+    CONV8p3(drv_from, name_from, host_name_from)
+    CONV8p3(drv_to, name_to, host_name_to)
+
+    /*
+    * Basically we can move files between two logical Atari drives residing on
+    * the same host device, but we shall not do this with non-empty directories,
+    * if the file name flags differ.
+    * Otherwise we may e.g. move directory abc to 8+3-format ABC, but its content will NOT
+    * also be converted to 8+3.
+    * Thus we must prevent this situation.
+    */
+
+    if ((drv_from != drv_to) &&
+        ((drv_longNames[drv_from] != drv_longNames[drv_to]) || (drv_caseInsens[drv_from] != drv_caseInsens[drv_to])))
+    {
+        // File name flags differ. Check if we move a directory
+        struct stat statbuf;
+        int res = fstatat(dir_fd_from, host_name_from, &statbuf, AT_EMPTY_PATH);
+        if (res < 0)
+        {
+            DebugWarning2("() : fstatat(%s) -> %s", host_name_from, strerror(errno));
+            return CConversion::host2AtariError(errno);
+        }
+        if ((statbuf.st_mode & S_IFMT) == S_IFDIR)
+        {
+            DebugWarning2("() : mv(\"%s\", \"%s\") prevented due to drives with different file name scheme", host_name_from, host_name_to);
+            return ENSAME;
+        }
+    }
+
+    if (mode != 0)
+    {
+        // hard link: new directory entry shall refer to same file (volume and inode)
+
+        if (linkat(dir_fd_from, host_name_from, dir_fd_to, host_name_to, 0))
+        {
+            DebugError2("() : linkat(\"%s\", \"%s\") -> %s", host_name_from, host_name_to, strerror(errno));
+            return CConversion::host2AtariError(errno);
+        }
+    }
+    else
+    {
+        // Move or rename: old directory entry is removed, and new one is created that refers to the same file.
+        // Note that this may fail with Atari error ENSAME, if e.g. source is a USB drive and destination
+        // is the home directory. In this case MGCOPY will fall back to a recursive copy/delete method.
+
+        // without RENAME_NOREPLACE, an existing file might be removed here, which we do not allow
+        if (renameat2(dir_fd_from, host_name_from, dir_fd_to, host_name_to, RENAME_NOREPLACE))
+        {
+            DebugError2("() : renameat2(\"%s\", \"%s\") -> %s", host_name_from, host_name_to, strerror(errno));
+            return CConversion::host2AtariError(errno);
+        }
     }
 
     return E_OK;
@@ -2658,6 +2766,65 @@ void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
  *
  * @brief For Fxattr() - get information about a file without opening it
  *
+ * @param[in]  dd           directory, search here
+ * @param[in]  name         filename, can be long or 8+3
+ * @param[out] xattr        structure to be filled
+ * @param[in]  mode         0: follow symlinks, otherwise do not follow
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_xattr_NG
+(
+   HOSTXFS_DD *dd,
+   const unsigned char *name,
+   XATTR *xattr,
+   uint16_t mode,
+   uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(name = \"%s\", drv = %u, mode = %d)", name, drv, mode);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+    CONV8p3(drv, name, host_name)
+
+    int flags = AT_EMPTY_PATH;
+    if (mode)
+    {
+        flags |= AT_SYMLINK_NOFOLLOW;
+    }
+
+#ifdef __APPLE__
+    // macOS cannot deal with empty path?!?
+    if ((mode == 0) && (host_name != nullptr) && (strlen(host_name) == 0))
+    {
+        host_name[0] = '.';
+        host_name[1] = '\0';
+    }
+#endif
+
+    struct stat statbuf;
+    int res = fstatat(dir_fd, host_name, &statbuf, flags);
+    if (res < 0)
+    {
+        DebugWarning2("() : fstatat(%s) -> %s", host_name, strerror(errno));
+        memset(xattr, 0, sizeof(*xattr));
+        return CConversion::host2AtariError(errno);
+    }
+    statbuf2xattr(xattr, &statbuf);
+
+    DebugInfo2("() -> E_OK");
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Fxattr() - get information about a file without opening it
+ *
  * @param[in]  drv          Atari drive number 0..25
  * @param[in]  dd           directory, search here
  * @param[in]  name         filename, can be long or 8+3
@@ -2708,6 +2875,98 @@ INT32 CHostXFS::xfs_xattr
 
     DebugInfo2("() -> E_OK");
     return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Fattrib() - get or set information about a file without opening it
+ *
+ * @param[in]  drv          Atari drive number 0..25
+ * @param[in]  dd           directory, search here
+ * @param[in]  name         filename, can be long or 8+3
+ * @param[in]  rwflag       0: read, otherwise: write
+ * @param[in]  attr         attribute to write if rwflag > 0
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ * @note We can set or reset the F_RDONLY atribute, but nothing else. Contrary to the Atari,
+ *       this should also work on folders.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_attrib_NG
+(
+    HOSTXFS_DD *dd,
+    const unsigned char *name,
+    uint16_t rwflag,
+    uint16_t attr,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, name = %s, rwflag = %u, attr = %u)", drv, name, rwflag, attr);
+    if (rwflag && drv_readOnly[drv])
+    {
+        return EWRPRO;
+    }
+
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+    CONV8p3(drv, name, host_name)
+
+    struct stat statbuf;
+    int res = fstatat(dir_fd, host_name, &statbuf, AT_EMPTY_PATH);
+    if (res < 0)
+    {
+        DebugWarning2("() : fstatat() -> %s", strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+
+    uint16_t old_attr = 0;
+    if  ((statbuf.st_mode & S_IFMT) == S_IFDIR)
+    {
+        old_attr |= F_SUBDIR;
+    }
+    if (!(statbuf.st_mode & __S_IWRITE))
+    {
+        old_attr |= F_RDONLY;
+    }
+    DebugInfo2("() : current attribute is 0x%02x", old_attr);
+
+    if (rwflag)
+    {
+        mode_t old_perm = statbuf.st_mode & 07777;  // extract permissions
+        mode_t new_perm = old_perm;
+        if (attr & F_RDONLY)
+        {
+            // write-protect, i.e. clear "write by owner" permission
+            new_perm &= ~S_IWUSR;
+        }
+        else
+        {
+            // write-allow, i.e. add "write by owner" permission
+            new_perm |= S_IWUSR;
+        }
+
+        if (old_perm != new_perm)
+        {
+            // write-protect file or folder or un-write-protect it
+            if (fchmodat(dir_fd, host_name, new_perm, 0))
+            {
+                DebugWarning2("() : fchmodat(%s) -> %s", host_name, strerror(errno));
+                return CConversion::host2AtariError(errno);
+            }
+        }
+        else
+        {
+            DebugWarning2("() attributes unchanged or not supported");
+        }
+    }
+
+    DebugInfo2("() -> %u", old_attr);
+    return old_attr;
 }
 
 
@@ -4273,7 +4532,7 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
             struct drv_closeparm
             {
                 PTR32_BE dmd;       // DMD *
-                UINT16 mode;
+                UINT16_BE mode;
             } __attribute__((packed));
             drv_closeparm *pdrv_closeparm = (drv_closeparm *) params;
             GET_PTR_NZ_68K(dmd68k, pdrv_closeparm->dmd)
@@ -4289,8 +4548,8 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE dd;          // HOSTXFS_DD *
                 PTR32_BE rel_dd;      // HOSTXFS_DD *
                 PTR32_BE pathname;    // [in, out] char *
-                UINT16 mode;
-                UINT16 dir_drive;   // [out]
+                UINT16_BE mode;
+                UINT16_BE dir_drive;   // [out]
                 PTR32_BE symlink;     // [out] char **
             } __attribute__((packed));
 
@@ -4332,7 +4591,7 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE dd;          // HOSTXFS_DD *
                 PTR32_BE name;    // char *
                 PTR32_BE dta;        // MAC_DTA *
-                UINT16 attrib;
+                UINT16_BE attrib;
             } __attribute__((packed));
             sfirstparm *psfirstparm = (sfirstparm *) params;
             GET_PTR_NZ_68K(dd68k, psfirstparm->dd)
@@ -4373,8 +4632,8 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE fd;            // HOSTXFS_FD *
                 PTR32_BE name;          // char *
                 PTR32_BE dd;            // HOSTXFS_DD *
-                UINT16 omode;
-                UINT16 attrib;
+                UINT16_BE omode;
+                UINT16_BE attrib;
             } __attribute__((packed));
             fopenparm *pfopenparm = (fopenparm *) params;
             GET_PTR_NZ_68K(fd68k, pfopenparm->fd)
@@ -4413,34 +4672,25 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct flinkparm
             {
-                UINT16 drv;
-                UINT32 name1;    // char *
-                UINT32 name2;    // char *
-                UINT32 dd1;        // MXFSDD *
-                UINT32 dd2;        // MXFSDD *
-                UINT16 mode;
-                UINT16 dst_drv;
+                PTR32_BE dd_from;       // HOSTXFS_DD *
+                PTR32_BE dd_to;         // HOSTXFS_DD *
+                PTR32_BE name_from;     // char *
+                PTR32_BE name_to;       // char *
+                UINT16_BE mode;
             } __attribute__((packed));
             flinkparm *pflinkparm = (flinkparm *) params;
-            uint32_t name1 = be32toh(pflinkparm->name1);
-            uint32_t name2 = be32toh(pflinkparm->name2);
-            uint32_t dd1 = be32toh(pflinkparm->dd1);
-            uint32_t dd2 = be32toh(pflinkparm->dd2);
-            if ((name1 >= mem68kSize) || (name2 >= mem68kSize) || (dd1 >= mem68kSize) || (dd2 >= mem68kSize))
-            {
-                DebugError2("() - Flink parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k_from, pflinkparm->dd_from)
+            GET_PTR_NZ_68K(dd68k_to, pflinkparm->dd_to)
+            GET_PTR_NZ_68K(name68k_from, pflinkparm->name_from)
+            GET_PTR_NZ_68K(name68k_to, pflinkparm->name_to)
 
-            doserr = xfs_link(
-                    be16toh(pflinkparm->drv),
-                    (unsigned char *) (addrOffset68k + name1),
-                    (unsigned char *) (addrOffset68k + name2),
-                    (MXFSDD *) (addrOffset68k + dd1),
-                    (MXFSDD *) (addrOffset68k + dd2),
-                    be16toh(pflinkparm->mode),
-                    be16toh(pflinkparm->dst_drv)
-                    );
+            HOSTXFS_DD *dd_from = (HOSTXFS_DD *) (addrOffset68k + dd68k_from);
+            HOSTXFS_DD *dd_to = (HOSTXFS_DD *) (addrOffset68k + dd68k_to);
+            const unsigned char *name_from = (const unsigned char *) (addrOffset68k + name68k_from);
+            const unsigned char *name_to = (const unsigned char *) (addrOffset68k + name68k_to);
+            uint16_t mode = be16toh(pflinkparm->mode);
+
+            doserr = xfs_link_NG(dd_from, dd_to, name_from, name_to, mode, addrOffset68k);
             break;
         }
 
@@ -4448,29 +4698,22 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct xattrparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT32 xattr;    // XATTR *
-                UINT16 mode;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
+                PTR32_BE xattr;     // XATTR *
+                UINT16_BE mode;
             } __attribute__((packed));
             xattrparm *pxattrparm = (xattrparm *) params;
-            uint32_t dd = be32toh(pxattrparm->dd);
-            uint32_t name = be32toh(pxattrparm->name);
-            uint32_t xattr = be32toh(pxattrparm->xattr);
-            if ((dd >= mem68kSize) || (name >= mem68kSize) || (xattr >= mem68kSize))
-            {
-                DebugError2("() - Fxattr parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pxattrparm->dd)
+            GET_PTR_NZ_68K(name68k, pxattrparm->name)
+            GET_PTR_NZ_68K(xattr68k, pxattrparm->xattr)
 
-            doserr = xfs_xattr(
-                    be16toh(pxattrparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name),
-                    (XATTR *) (addrOffset68k + xattr),
-                    be16toh(pxattrparm->mode)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            XATTR * xattr = (XATTR *) (addrOffset68k + xattr68k);
+            uint16_t mode = be16toh(pxattrparm->mode);
+
+            doserr = xfs_xattr_NG(dd, name, xattr, mode, addrOffset68k);
             break;
         }
 
@@ -4478,28 +4721,21 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct attribparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT16 rwflag;
-                UINT16 attr;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
+                UINT16_BE rwmode;
+                UINT16_BE attr;
             } __attribute__((packed));
             attribparm *pattribparm = (attribparm *) params;
-            uint32_t dd = be32toh(pattribparm->dd);
-            uint32_t name = be32toh(pattribparm->name);
-            if ((dd >= mem68kSize) || (name >= mem68kSize))
-            {
-                DebugError2("() - Fattrib parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pattribparm->dd)
+            GET_PTR_NZ_68K(name68k, pattribparm->name)
 
-            doserr = xfs_attrib(
-                    be16toh(pattribparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name),
-                    be16toh(pattribparm->rwflag),
-                    be16toh(pattribparm->attr)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            uint16_t rwmode = be16toh(pattribparm->rwmode);
+            uint16_t attr = be16toh(pattribparm->attr);
+
+            doserr = xfs_attrib_NG(dd, name, rwmode, attr, addrOffset68k);
             break;
         }
 

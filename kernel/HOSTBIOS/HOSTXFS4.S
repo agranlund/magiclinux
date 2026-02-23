@@ -718,23 +718,19 @@ mxfs_fdelete:
 *
 
 mxfs_frename:
- move.l	dd_dmd(a0),-(sp)
- move.l	dd_dmd(a1),a2
- move.w	d_drive(a2),-(sp)		; neu-drv
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d2,-(sp)				; mode
- pea		dd_dirid(a1)			; neudir & vRefNum
- pea		dd_dirid(a0)			; altdir & vRefNum
- move.l	d1,-(sp)				; neuer Name
- move.l	d0,-(sp)				; alter Name
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; altdrv
- move.w	#hostxfs_link,-(sp)
+ move.l	d1,-(sp)				; new name
+ move.l	d0,-(sp)				; old name
+ move.l	a1,-(sp)				; new directory
+ move.l	a0,-(sp)				; old directory
 
+ move.w	#hostxfs_link,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	24(sp),sp
+ lea 	18+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -750,20 +746,18 @@ mxfs_frename:
 *
 
 mxfs_xattr:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d1,-(sp)				; mode
  move.l	d0,-(sp)				; xattr
- move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; &dirID und vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_xattr,-(sp)
+ move.l	a1,-(sp)				; name
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_xattr,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	18(sp),sp
+ lea 	14+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -782,20 +776,18 @@ mxfs_xattr:
 *
 
 mxfs_attrib:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d1,-(sp)				; attrib
  move.w	d0,-(sp)				; mode
  move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; &(dirID und vRefNum)
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_attrib,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_attrib,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	16(sp),sp
+ lea 	12+2(sp),sp
  bra 	mxfs_diskchange
 
 
