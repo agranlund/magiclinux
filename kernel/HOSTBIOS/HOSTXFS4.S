@@ -695,16 +695,14 @@ fop_err:
 mxfs_fdelete:
  move.l	dd_dmd(a0),-(sp)
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_fdelete,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_fdelete,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	12(sp),sp
+ lea 	10(sp),sp
  bra 	mxfs_diskchange
 
 

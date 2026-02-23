@@ -2378,6 +2378,40 @@ INT32 CHostXFS::xfs_fopen
  *
  * @brief For Fdelete() - remove a file
  *
+ * @param[in]  dd               directory where the file is located
+ * @param[in]  name             name of file to delete
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ * @note If the file is an alias, the alias should be removed, not the directory
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_fdelete_NG(HOSTXFS_DD *dd, const unsigned char *name, uint8_t *addrOffset68k)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(dmd->d_drive);
+    DebugInfo2("(drv = %u)", drv);
+    CHK_DRIVE_WRITEABLE(drv)
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+    CONV8p3(drv, name, host_name)
+
+    // with flags AT_REMOVEDIR we could remove directories, what do not want here
+    if (unlinkat(dir_fd, host_name, 0))
+    {
+        DebugError2("() : unlinkat(\"%s\") -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Fdelete() - remove a file
+ *
  * @param[in]  drv          Atari drive number 0..25
  * @param[in]  dd           directory where the file is located
  * @param[in]  name         name of file to delete
@@ -4336,7 +4370,7 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct fopenparm
             {
-                PTR32_BE fd;            //  HOSTXFS_FD *
+                PTR32_BE fd;            // HOSTXFS_FD *
                 PTR32_BE name;          // char *
                 PTR32_BE dd;            // HOSTXFS_DD *
                 UINT16 omode;
@@ -4361,24 +4395,17 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct fdeleteparm
             {
-                UINT16 drv;
-                UINT32 dd;        //MXFSDD *
-                UINT32 name;    // char *
+                PTR32_BE dd;            // HOSTXFS_DD *
+                PTR32_BE name;          // char *
             } __attribute__((packed));
             fdeleteparm *pfdeleteparm = (fdeleteparm *) params;
-            uint32_t dd = be32toh(pfdeleteparm->dd);
-            uint32_t name = be32toh(pfdeleteparm->name);
-            if ((dd >= mem68kSize) || (name >= mem68kSize))
-            {
-                DebugError2("() - Fdelete parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pfdeleteparm->dd)
+            GET_PTR_NZ_68K(name68k, pfdeleteparm->name)
 
-            doserr = xfs_fdelete(
-                    be16toh(pfdeleteparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name)
-                    );
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+
+            doserr = xfs_fdelete_NG(dd, name, addrOffset68k);
             break;
         }
 

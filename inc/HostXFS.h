@@ -281,6 +281,8 @@ class CHostXFS
     INT32 xfs_fopen(const unsigned char *name, uint16_t drv, MXFSDD *dd,
                 uint16_t omode, uint16_t attrib);
     INT32 xfs_fdelete(uint16_t drv, MXFSDD *dd, const unsigned char *name);
+    INT32 xfs_fdelete_NG(HOSTXFS_DD *dd, const unsigned char *name,
+                uint8_t *addrOffset68k);
     INT32 xfs_link(uint16_t drv, const unsigned char *name_from, const unsigned char *name_to,
                    MXFSDD *dd_from, MXFSDD *dd_to, uint16_t mode, uint16_t dst_drv);
     INT32 xfs_xattr(uint16_t drv, MXFSDD *dd, const unsigned char *name,
