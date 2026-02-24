@@ -297,10 +297,14 @@ class CHostXFS
     INT32 xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t uid, uint16_t gid);
     INT32 xfs_fchmod_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t fmode, uint8_t *addrOffset68k);
     INT32 xfs_fchmod(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t fmode);
+    INT32 xfs_dcreate_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t mode, uint8_t *addrOffset68k);
     INT32 xfs_dcreate(uint16_t drv, MXFSDD *dd, const unsigned char *name);
+    INT32 xfs_ddelete_NG(HOSTXFS_DD *dd, uint8_t *addrOffset68k);
     INT32 xfs_ddelete(uint16_t drv, MXFSDD *dd);
     INT32 xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k);
+    INT32 xfs_DD2hostPath_NG(HOSTXFS_DD *dd, char *buf, uint16_t bufsiz);
     INT32 xfs_DD2hostPath(MXFSDD *dd, char *buf, uint16_t bufsiz);
+    INT32 xfs_DD2name_NG(HOSTXFS_DD *dd, char *buf, uint16_t bufsiz, uint8_t *addrOffset68k);
     INT32 xfs_DD2name(uint16_t drv, MXFSDD *dd, char *buf, uint16_t bufsiz);
     INT32 xfs_dopendir(HOST_DIRHANDLE *dirh, uint16_t drv, MXFSDD *dd, uint16_t tosflag);
     INT32 xfs_dreaddir(HOST_DIRHANDLE *dirh, uint16_t drv,

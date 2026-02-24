@@ -3231,6 +3231,46 @@ INT32 CHostXFS::xfs_fchmod(uint16_t drv, MXFSDD *dd, const unsigned char *name, 
  *
  * @brief For Dcreate() - create directory
  *
+ * @param[in]  dd               directory, create the new one here
+ * @param[in]  name             new directory name, can be long or 8+3
+ * @param[in]  mode             (ignored)
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_dcreate_NG
+(
+    HOSTXFS_DD *dd,
+    const unsigned char *name,
+    uint16_t mode,
+    uint8_t *addrOffset68k
+)
+{
+    (void) mode;
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG_WRITABLE(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, name = %s)", drv, name);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+    CONV8p3(drv, name, host_name)
+
+    // create directory with rwxrwxrwx access, which will then be ANDed with umask
+    if (mkdirat(dir_fd, host_name, 0777) < 0)
+    {
+        DebugError2("() : openat(\"%s\") -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+
+    DebugInfo2("() -> E_OK");
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Dcreate() - create directory
+ *
  * @param[in]  drv          Atari drive number 0..25
  * @param[in]  dd           directory, create the new one here
  * @param[in]  name         new directory name, can be long or 8+3
@@ -3249,6 +3289,50 @@ INT32 CHostXFS::xfs_dcreate(uint16_t drv, MXFSDD *dd, const unsigned char *name)
     if (mkdirat(dir_fd, host_name, 0777) < 0)
     {
         DebugError2("() : openat(\"%s\") -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+
+    DebugInfo2("() -> E_OK");
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Ddelete() - remove directory
+ *
+ * @param[in]  dd               directory to delete
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ * @note If the directory is an alias, the alias should be removed, not the directory
+ * @note The DD will be released by a following xfs_freeDD().
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_ddelete_NG(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG_WRITABLE(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u)", drv);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+
+    // We cannot remove the directory via its DD or fd, instead we need a path
+    char pathbuf[1024];
+    INT32 aret = xfs_DD2hostPath_NG(dd, pathbuf, sizeof(pathbuf) - 1);
+    if (aret != E_OK)
+    {
+        DebugError2("() -> %d", aret);
+        return aret;
+    }
+
+    // Note that we shall not try to free the hostFD here, instead we
+    // expect an xfs_freeDD() call from the MagiC DOS kernel.
+
+    if (rmdir(pathbuf))
+    {
+        DebugWarning2("() : rmdir(\"%s\") -> %s (%d)", pathbuf, strerror(errno), errno);
         return CConversion::host2AtariError(errno);
     }
 
@@ -3310,6 +3394,32 @@ INT32 CHostXFS::xfs_ddelete(uint16_t drv, MXFSDD *dd)
  * @return E_OK or negative error code
  *
  ************************************************************************************************/
+INT32 CHostXFS::xfs_DD2hostPath_NG(HOSTXFS_DD *dd, char *pathbuf, uint16_t bufsiz)
+{
+    DebugInfo2("()");
+
+    pathbuf[0] = '\0';      // in case of error...
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+
+    // get host path from directory file descriptor
+    INT32 aret = hostFd2Path(dir_fd, pathbuf, bufsiz);
+
+    DebugInfo2("() -> \"%s\"", pathbuf);
+    return aret;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Get host directory path, provides functionality for Dgetpath() and Ddelete()
+ *
+ * @param[in] dd        Atari directory descriptor
+ * @param[in] pathbuf   buffer for host path
+ * @param[in] bufsiz    buffer size
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
 INT32 CHostXFS::xfs_DD2hostPath(MXFSDD *dd, char *pathbuf, uint16_t bufsiz)
 {
     DebugInfo2("()");
@@ -3322,6 +3432,83 @@ INT32 CHostXFS::xfs_DD2hostPath(MXFSDD *dd, char *pathbuf, uint16_t bufsiz)
 
     DebugInfo2("() -> \"%s\"", pathbuf);
     return aret;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Get directory path, provides functionality for Dgetpath()
+ *
+ * @param[in] dd                Atari directory descriptor
+ * @param[in] buf               buffer for directory name
+ * @param[in] bufsiz            buffer size
+ * @param[in] addrOffset68k     Host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_DD2name_NG
+(
+    HOSTXFS_DD *dd,
+    char *buf,
+    uint16_t bufsiz,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, dd->dirID = %u)", drv, dd->dirID);
+    buf[0] = '\0';      // in case of error...
+
+    if (bufsiz < 64)
+    {
+        return EPTHOV;
+    }
+
+    // first get host path ...
+    char pathbuf[1024];
+    INT32 aret = xfs_DD2hostPath_NG(dd, pathbuf, sizeof(pathbuf) - 1);
+    if (aret < 0)
+    {
+        DebugError2("() -> %d", aret);
+        return aret;
+    }
+
+    // ... then convert host path to Atari path
+    const char *atari_root = drv_host_path[drv];
+    int rootlen = strlen(atari_root);
+    int pathlen = strlen(pathbuf);
+    // root must be prefix of our path
+    if ((pathlen < rootlen) || strncmp(atari_root, pathbuf, rootlen))
+    {
+        DebugError2("() : cannot convert host path %s to Atari drive %c:", pathbuf, drv + 'A');
+        return EINTRN;
+    }
+    const char *atari_path = pathbuf + rootlen;
+    if (atari_path[0] == '/')
+    {
+        atari_path++;
+    }
+    if (strlen(atari_path) + 1 > bufsiz)
+    {
+        DebugWarning2("() : buffer too small");
+        return EPTHOV;
+    }
+
+    char *p = buf;
+    /* it seems that we may not precede the drive here
+    *p++ = 'A' + drv;
+    *p++ = ':';
+    *p++ = '\\';
+    bufsiz -= 3;
+    */
+    *p++ = '\\';
+    bufsiz -= 1;
+    hostFnameToAtariFname(atari_path, (unsigned char *) p, bufsiz);
+    DebugInfo2("() -> \"%s\"", buf);
+
+    return E_OK;
 }
 
 
@@ -4880,24 +5067,19 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct dcreateparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
+                UINT16_BE mode;
             } __attribute__((packed));
             dcreateparm *pdcreateparm = (dcreateparm *) params;
-            uint32_t dd = be32toh(pdcreateparm->dd);
-            uint32_t name = be32toh(pdcreateparm->name);
-            if ((dd >= mem68kSize) || (name >= mem68kSize))
-            {
-                DebugError2("() - Dcreate parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pdcreateparm->dd)
+            GET_PTR_NZ_68K(name68k, pdcreateparm->name)
 
-            doserr = xfs_dcreate(
-                    be16toh(pdcreateparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            uint16_t mode = be16toh(pdcreateparm->mode);
+
+            doserr = xfs_dcreate_NG(dd, name, mode, addrOffset68k);
             break;
         }
 
@@ -4905,21 +5087,14 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct ddeleteparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
+                PTR32_BE dd;        // HOSTXFS_DD *
             } __attribute__((packed));
             ddeleteparm *pddeleteparm = (ddeleteparm *) params;
-            uint32_t dd = be32toh(pddeleteparm->dd);
-            if (dd >= mem68kSize)
-            {
-                DebugError2("() - Ddelete parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pddeleteparm->dd)
 
-            doserr = xfs_ddelete(
-                    be16toh(pddeleteparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+
+            doserr = xfs_ddelete_NG(dd, addrOffset68k);
             break;
         }
 
@@ -4927,26 +5102,19 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct dd2nameparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 buf;        // char *
-                UINT16 bufsiz;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE buf;        // char *
+                UINT16_BE bufsiz;
             } __attribute__((packed));
             dd2nameparm *pdd2nameparm = (dd2nameparm *) params;
-            uint32_t dd = be32toh(pdd2nameparm->dd);
-            uint32_t buf = be32toh(pdd2nameparm->buf);
-            if ((dd >= mem68kSize) || (buf >= mem68kSize))
-            {
-                DebugError2("() - DD2Name parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pdd2nameparm->dd)
+            GET_PTR_NZ_68K(buf68k, pdd2nameparm->buf)
 
-            doserr = xfs_DD2name(
-                    be16toh(pdd2nameparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (char *) (addrOffset68k + buf),
-                    be16toh(pdd2nameparm->bufsiz)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            char *buf = (char *) (addrOffset68k + buf68k);
+            uint16_t bufsiz = be16toh(pdd2nameparm->bufsiz);
+
+            doserr = xfs_DD2name_NG(dd, buf, bufsiz, addrOffset68k);
             break;
         }
 

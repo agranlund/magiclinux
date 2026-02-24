@@ -850,24 +850,21 @@ mxfs_chmod:
 * mode ist Åblicherweise "directory file" mit RWXRwXRwX
 *
 *
-* Hier wird "mode" ignoriert!
-*
 * Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_dcreate:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.w	d0,-(sp)				; mode
  move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; dir&vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_dcreate,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_dcreate,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	12(sp),sp
+ lea 	10+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -881,18 +878,15 @@ mxfs_dcreate:
 *
 
 mxfs_ddelete:
- move.l	dd_dmd(a0),-(sp)
- pea		dd_dirid(a0)			; dir&vRefNum
- move.l	dd_dmd(a0),a1
- move.w	d_drive(a1),-(sp)		; drv
-;move.l	a0,a0
- move.w	#hostxfs_ddelete,-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_ddelete,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- addq.l	#8,sp
+ addq.l	#4+2,sp
  bra 	mxfs_diskchange
 
 
@@ -909,16 +903,14 @@ mxfs_DD2name:
  move.l	dd_dmd(a0),-(sp)
  move.w	d0,-(sp)				; buflen
  move.l	a1,-(sp)				; buf
- pea		dd_dirid(a0)			; dir
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_DD2name,-(sp)
+ move.l	a0,-(sp)				; dd
 
+ move.w	#hostxfs_DD2name,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	14(sp),sp
+ lea 	10+2(sp),sp
  bra 	mxfs_diskchange
 
 
