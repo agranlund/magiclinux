@@ -1140,6 +1140,7 @@ mxfs_wlabel:
 * long mxfs_rlabel( a0 = DD *d, a1 = char *name,
 *				d0 = char *buf, d1 = int len )
 *
+* a1 ist unbenutzt
 * Darf a0-a2/d0-d2 „ndern
 *
 
