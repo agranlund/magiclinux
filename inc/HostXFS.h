@@ -306,6 +306,7 @@ class CHostXFS
     INT32 xfs_DD2hostPath(MXFSDD *dd, char *buf, uint16_t bufsiz);
     INT32 xfs_DD2name_NG(HOSTXFS_DD *dd, char *buf, uint16_t bufsiz, uint8_t *addrOffset68k);
     INT32 xfs_DD2name(uint16_t drv, MXFSDD *dd, char *buf, uint16_t bufsiz);
+    INT32 xfs_dopendir_NG(HOSTXFS_DHD *dirh, HOSTXFS_DD *dd, uint16_t tosflag, uint8_t *addrOffset68k);
     INT32 xfs_dopendir(HOST_DIRHANDLE *dirh, uint16_t drv, MXFSDD *dd, uint16_t tosflag);
     INT32 xfs_dreaddir(HOST_DIRHANDLE *dirh, uint16_t drv,
             uint16_t bufsiz, unsigned char *buf, XATTR *xattr, INT32 *xr);

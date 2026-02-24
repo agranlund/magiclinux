@@ -900,7 +900,7 @@ mxfs_ddelete:
 *
 
 mxfs_DD2name:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d0,-(sp)				; buflen
  move.l	a1,-(sp)				; buf
  move.l	a0,-(sp)				; dd
@@ -922,36 +922,34 @@ mxfs_DD2name:
 *
 
 mxfs_dopendir:
- move.l	dd_dmd(a0),-(sp)
- move.l	a0,-(sp)
- move.w	d0,-(sp)
- jsr 	int_malloc
- move.l	d0,a1				; a1 = DHD *dhd
- move.w	(sp)+,d0				; d0 = int tosflag
- move.l	(sp)+,a0				; a0 = DD *d
- move.l	(sp),dhd_dmd(a1)
-
- move.l	a1,-(sp)				; DHD
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d0,-(sp)				; tosflag
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
+ move.l	a0,-(sp)				; DD
+ jsr 	int_malloc			; allocate new directory handle DHD
+ move.l	d0,a1				; a1 = DHD *dhd
+ move.l	6(sp),dhd_dmd(a1)		; initialise DHD public part
  move.l	a1,-(sp)				; DHD
- move.w	#hostxfs_dopendir,-(sp)
 
+ move.w	#hostxfs_dopendir,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	14(sp),sp
- tst.l	d0
- bge.b	dop_ok
-; Fehler, DHD wieder freigeben
- move.l	(sp),a0				; DHD
- move.l	d0,(sp)
+ addq.l	#2,sp
+ move.l	(sp)+,a0				; a0 = DHD
+ addq.l	#6,sp				; remove DD and tosflag
+ tst.l	d0					; error?
+ bmi		dop_err
+ move.l	a0,d0				; d0: return DHD
+ addq.l	#4,sp				; remove DMD
+ rts
+
+* An error has occurred, de-allocated DHD
+
+dop_err:
+ move.l	d0,-(sp)				; store error code
  jsr 	int_mfree
-dop_ok:
- move.l	(sp)+,d0				; DHD * bzw. Fehlercode
+ move.l	(sp)+,d0				; error code
  bra 	mxfs_diskchange
 
 

@@ -1359,6 +1359,28 @@ struct HOSTXFS_FD
     uint8_t data[94 - 12 - 8];
 } __attribute__((packed));
 
+/// @brief  MagiC Directory Handle
+struct XFS_DHD
+{
+    // common part (4 bytes)
+    UINT32 dhd_dmd;     // 0x00: 68k pointer to XFS_DMD
+    // unused
+    uint8_t data[94 - 4];
+} __attribute__((packed));
+
+/// @brief  special XFS_DHD for HostXFS
+struct HOSTXFS_DHD
+{
+    // common part (4 bytes)
+    UINT32 dhd_dmd;     // 0x00: 68k pointer to XFS_DMD
+    // private part (8 bytes)
+    uint16_t hostDirHdl;        // host directory handle id (host native endian)
+    uint16_t tosflag;           // TOS mode, i.e. 8+3 and without inode (host native endian)
+    uint32_t hash;              // magic value to check ownership (host-endian)
+    // unused
+    uint8_t data[94 - 4 - 8];
+} __attribute__((packed));
+
 /// DMDs, FDs and DDs are stored in MagiC in "internal memory blocks",
 /// each of size 100 bytes, including header. Thus we have 94 bytes of payload.
 /// Unfortunately, we currently cannot make use of the full size of these

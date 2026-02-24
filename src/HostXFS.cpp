@@ -3589,6 +3589,61 @@ INT32 CHostXFS::xfs_DD2name(uint16_t drv, MXFSDD *dd, char *buf, uint16_t bufsiz
  * @param[in]  drv       Atari drive number 0..31
  * @param[in]  dd        Atari directory descriptor
  * @param[in]  tosflag   0: long names with 4 bytes inode, >0: filenames in 8+3 and without inode
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ * @note Symbolic links already have been resolved in path2DD (hopefully...)
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_dopendir_NG
+(
+    HOSTXFS_DHD *dirh,
+    HOSTXFS_DD *dd,
+    uint16_t tosflag,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, tosflag = %d)", drv, tosflag);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+
+    off_t lret = lseek(dir_fd, 0, SEEK_SET);    // necessary if directory has been scanned before?
+    if (lret < 0)
+    {
+        DebugWarning2("() : lseek() -> %s", strerror(errno));
+    }
+    DebugInfo2("() - open directory from host dir_fd %d", dir_fd);
+    int dup_dir_fd = dup(dir_fd);
+    DIR *dir = fdopendir(dup_dir_fd);
+    if (dir == nullptr)
+    {
+        DebugWarning2("() : fdopendir() -> %s", strerror(errno));
+        close(dup_dir_fd);
+        return CConversion::host2AtariError(errno);
+    }
+
+    uint32_t hash;
+    dirh->hostDirHdl = (uint16_t) HostHandles::allocOpendir(dir, dup_dir_fd, getActPd(), &hash);
+    dirh->tosflag = tosflag;
+    dirh->hash = hash;
+
+    DebugInfo2("() -> E_OK");
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Dopendir(), open a directory for reading, with long name support
+ *
+ * @param[out] dirh      directory handle, to be used by Dreaddir() etc.
+ * @param[in]  drv       Atari drive number 0..31
+ * @param[in]  dd        Atari directory descriptor
+ * @param[in]  tosflag   0: long names with 4 bytes inode, >0: filenames in 8+3 and without inode
  *
  * @return E_OK or negative error code
  *
@@ -5122,26 +5177,19 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct dopendirparm
             {
-                UINT32 dirh;        // MAC_DIRHANDLE *
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT16 tosflag;
+                PTR32_BE dirh;        // HOSTXFS_DHD *
+                PTR32_BE dd;        // HOSTXFS_DD *
+                UINT16_BE tosflag;
             } __attribute__((packed));
             dopendirparm *pdopendirparm = (dopendirparm *) params;
-            uint32_t dirh = be32toh(pdopendirparm->dirh);
-            uint32_t dd = be32toh(pdopendirparm->dd);
-            if ((dirh >= mem68kSize) || (dd >= mem68kSize))
-            {
-                DebugError2("() - Dopendir parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dirh68k, pdopendirparm->dirh)
+            GET_PTR_NZ_68K(dd68k, pdopendirparm->dd)
 
-            doserr = xfs_dopendir(
-                    (HOST_DIRHANDLE *) (addrOffset68k + dirh),
-                    be16toh(pdopendirparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    be16toh(pdopendirparm->tosflag)
-                    );
+            HOSTXFS_DHD *dirh = (HOSTXFS_DHD *) (addrOffset68k + dirh68k);
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            uint16_t tosflag = be16toh(pdopendirparm->tosflag);
+
+            doserr = xfs_dopendir_NG(dirh, dd, tosflag, addrOffset68k);
             break;
         }
 
