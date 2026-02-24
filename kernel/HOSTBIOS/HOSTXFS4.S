@@ -93,21 +93,10 @@ hostdev_putc		EQU	9
 *
 */
 
-	OFFSET
-
-dd___:			DS.B 6		; MagiX-DD
-dd_dirid: 		DS.L 1		; MacOS-DD: Verzeichnis-INode
-dd_vrefnum:		DS.W	1		; MacOS-DD: Volume-Nummer
-
-	OFFSET
-
-fd___:			DS.B 12		; MagiX-FD
-fd_refnum:		DS.W 1		; MacIntosh-FD
-
 	TEXT
 
 mxfs:
- DC.B	'MMCX_HFS'			; Name
+ DC.B	'M_HOSTFS'			; Name
  DC.L	0					; n„chstes XFS
  DC.L	0					; Flags
  DC.L	mxfs_init
