@@ -1100,18 +1100,16 @@ mxfs_dfree:
 *
 
 mxfs_wlabel:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		  ; drv
- move.w	#hostxfs_wlabel,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_wlabel,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- adda.w	#12,sp
+ adda.w	#8+2,sp
  bra 	mxfs_diskchange
 
 
@@ -1120,23 +1118,23 @@ mxfs_wlabel:
 * long mxfs_rlabel( a0 = DD *d, a1 = char *name,
 *				d0 = char *buf, d1 = int len )
 *
+* a1 is unused
+*
 * Darf a0-a2/d0-d2 „ndern
 *
 
 mxfs_rlabel:
- move.l	dd_dmd(a0),-(sp)
- move.w	d1,-(sp)				; len
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.w	d1,-(sp)				; bufsiz
  move.l	d0,-(sp)				; buf
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		  ; drv
- move.w	#hostxfs_rlabel,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_rlabel,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	14(sp),sp
+ lea 	10+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -1150,19 +1148,17 @@ mxfs_rlabel:
 *
 
 mxfs_symlink:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	d0,-(sp)				; to
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_symlink,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_symlink,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	16(sp),sp
+ lea 	12+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -1177,20 +1173,18 @@ mxfs_symlink:
 *
 
 mxfs_readlink:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d1,-(sp)				; buflen
  move.l	d0,-(sp)				; buf
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_readlink,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_readlink,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	18(sp),sp
+ lea 	14+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -1205,20 +1199,18 @@ mxfs_readlink:
 *
 
 mxfs_dcntl:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	d1,-(sp)				; arg
  move.w	d0,-(sp)				; cmd
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_dcntl,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_dcntl,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	18(sp),sp
+ lea 	14+2(sp),sp
  bra 	mxfs_diskchange
 
 

@@ -4341,6 +4341,35 @@ INT32 CHostXFS::xfs_dfree(uint16_t drv, INT32 dirID, UINT32 data[4])
  *
  * @brief For Dwritelabel() - write volume name
  *
+ * @param[in]  dd               directory on this drive, might be ignored
+ * @param[in]  name             new volume name
+ * @param[in]  addrOffset68k    host address of 68k memory
+ *
+ * @return E_OK or 32-bit negative error code
+ *
+ * @note This does not make much sense for the Host XFS, so we do not support it.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_wlabel_NG(HOSTXFS_DD *dd, const unsigned char *name, uint8_t *addrOffset68k)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG_WRITABLE(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, name = %s)", drv, name);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+
+    (void) dd;
+    (void) name;
+
+    DebugInfo2("() -> EACCDN");
+    return EACCDN;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Dwritelabel() - write volume name
+ *
  * @param[in]  drv          Atari drive number 0..25
  * @param[in]  dd           directory on this drive, might be ignored
  *
@@ -4360,6 +4389,50 @@ INT32 CHostXFS::xfs_wlabel(uint16_t drv, MXFSDD *dd, const unsigned char *name)
 
     DebugInfo2("() -> EACCDN");
     return EACCDN;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Dreadlabel(), get volume name
+ *
+ * @param[in]  dd        Atari directory descriptor, usually for "X:\"
+ * @param[out] buf       buffer for name
+ * @param[in]  bufsiz    size of name buffer, including zero byte
+ * @param[in]  addrOffset68k    host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_rlabel_NG(HOSTXFS_DD *dd, unsigned char *buf, uint16_t bufsiz, uint8_t *addrOffset68k)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, bufsize = %u)", drv, bufsiz);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+
+    const char *atari_name = drv_atari_name[drv];
+    if (atari_name != nullptr)
+    {
+        if (bufsiz < strlen(atari_name) + 1)
+        {
+            return ATARIERR_ERANGE;
+        }
+        strcpy((char *) buf, atari_name);
+    }
+    else
+    {
+        if (bufsiz < 12)
+        {
+            return ATARIERR_ERANGE;
+        }
+        sprintf((char *) buf, "HOSTXFS.%u", drv);
+    }
+
+    DebugInfo2("() -> \"%s\"", buf);
+
+    return E_OK;
 }
 
 
@@ -4409,6 +4482,57 @@ INT32 CHostXFS::xfs_rlabel(uint16_t drv, MXFSDD *dd, unsigned char *name, uint16
  *
  * @brief For Fsymlink(), create a symbolic link with name "to" that links to "name" in "dd"
  *
+ * @param[in]  dd               Atari directory descriptor where the new symlink shall be located
+ * @param[in]  name             name for a symlink file to be created
+ * @param[out] target           file or folder, hopefully existing, but does not have to
+ * @param[in]  addrOffset68k    host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_symlink_NG
+(
+    HOSTXFS_DD *dd,
+    const unsigned char *name,
+    const unsigned char *target,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG_WRITABLE(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u)", drv);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+
+    CONV8p3(drv, name, host_name)
+
+    // convert Atari path to host path
+    char host_target[1024];
+    int ret = atariPath2HostPath((const unsigned char *) target, drv, host_target, sizeof(host_target));
+    if (ret < 0)
+    {
+        // buffer overflow
+        return EINTRN;
+    }
+    if (ret > 0)
+    {
+        DebugWarning2("() : cannot convert Atari path \"%s\" to host path, leaving unchanged", target);
+    }
+
+    if (symlinkat(host_target, dir_fd, host_name))
+    {
+        DebugError2("() : symlinkat(\"%s\", \"%s\") -> %s", host_name, target, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Fsymlink(), create a symbolic link with name "to" that links to "name" in "dd"
+ *
  * @param[in]  drv       Atari drive number 0..31
  * @param[in]  dd        Atari directory descriptor where the new symlink shall be located
  * @param[in]  name      name for a symlink file to be created
@@ -4443,6 +4567,66 @@ INT32 CHostXFS::xfs_symlink(uint16_t drv, MXFSDD *dd, const unsigned char *name,
         DebugError2("() : symlinkat(\"%s\", \"%s\") -> %s", host_name, target, strerror(errno));
         return CConversion::host2AtariError(errno);
     }
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Freadlink(), get the destination a symbolic link is pointing to
+ *
+ * @param[in]  dd               Atari directory descriptor
+ * @param[in]  name             name of existing symbolic link
+ * @param[out] buf              read buffer
+ * @param[in]  bufsiz           size of read buffer
+ * @param[in]  addrOffset68k    host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_readlink_NG
+(
+    HOSTXFS_DD *dd,
+    const unsigned char *name,
+    unsigned char *buf,
+    uint16_t bufsiz,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, name = \"%s\")", drv, name);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+
+    CONV8p3(drv, name, host_name)
+
+    char host_target[1024];
+    int nbytes = readlinkat(dir_fd, host_name, host_target, sizeof(host_target) - 1);
+    if (nbytes < 0)
+    {
+        DebugError2("() : readlinkat(\"%s\") -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+    host_target[nbytes] = '\0';
+    if (nbytes == sizeof(host_target) - 1)
+    {
+        DebugWarning2("() : The symlink target probably was truncated: \"%s\"", host_target);
+    }
+
+    // convert host path to Atari path
+    DebugWarning2("() -- host target: %s", host_target);
+    if (hostPath2AtariPath(host_target, drv, (unsigned char *) buf, bufsiz) < 0)
+    {
+        DebugError2("() : cannot convert host path \"%s\" to Atari path", host_target);
+        if (bufsiz < strlen(host_target) + 1)
+        {
+            return ATARIERR_ERANGE;  // buffer too small
+        }
+        strcpy((char *) buf, host_target);   // just copy host path
+    }
+    DebugWarning2("() -- Atari target: %s", buf);
 
     return E_OK;
 }
@@ -4503,6 +4687,123 @@ INT32 CHostXFS::xfs_readlink
     DebugWarning2("() -- Atari target: %s", buf);
 
     return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Dcntl(), various operations on files or folders referenced by path
+ *
+ * @param[in]  dd               Atari directory descriptor
+ * @param[in]  name             name of existing file or folder or symbolic link
+ * @param[in]  cmd              sub-command
+ * @param[in]  pArg             command specific parameters
+ * @param[in]  addrOffset68k    host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ * @note Supports FUTIME and FSTAT
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_dcntl_NG
+(
+    HOSTXFS_DD *dd,
+    const unsigned char *name,
+    uint16_t cmd,
+    void *pArg,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u)", drv);
+    GET_hhdl_hostFD_dir_fd(dd, hhdl, hostFD, dir_fd)
+    CONV8p3(drv, name, host_name)
+
+    (void) addrOffset68k;
+
+    struct stat statbuf;
+    if ((cmd == FUTIME) || (cmd == FSTAT))
+    {
+        if (!pArg)
+        {
+            return EINVFN;
+        }
+        int res = fstatat(dir_fd, host_name, &statbuf, AT_EMPTY_PATH);
+        if (res < 0)
+        {
+            DebugWarning2("() : fstatat(\"%s\") -> %s", host_name, strerror(errno));
+            return CConversion::host2AtariError(errno);
+        }
+    }
+
+    switch(cmd)
+    {
+        case FUTIME:
+        {
+            struct XATTR temp;
+            statbuf2xattr(&temp, &statbuf);
+            struct mutimbuf *mutim = (struct mutimbuf *) pArg;
+            mutim->acdate = temp.adate;
+            mutim->actime = temp.atime;
+            mutim->moddate = temp.mdate;
+            mutim->modtime = temp.mtime;
+            return E_OK;
+        }
+
+        case FSTAT:
+            statbuf2xattr((XATTR *) pArg, &statbuf);
+            return E_OK;
+
+        // modern, 64-bit replacement for Dfree()
+        case DCNTL_FS_USAGE:
+        {
+            struct statvfs buf;
+            if (statvfs(drv_host_path[drv], &buf) != 0)
+            {
+                return CConversion::host2AtariError(errno);
+            }
+
+            struct fs_usage *pfsu = (struct fs_usage *) pArg;
+            pfsu->blocksize = htobe32((uint32_t) buf.f_frsize);
+            pfsu->blocks = htobe64(buf.f_blocks);
+            pfsu->free_blocks = htobe64(buf.f_bavail);
+            pfsu->inodes = htobe64(buf.f_files);
+            pfsu->free_inodes = htobe64(buf.f_ffree);
+
+            return E_OK;
+        }
+
+        case DCNTL_VFAT_CNFFLN:
+            return EINVFN;      // only relevant for (V)FAT
+
+        case DCNTL_MX_KER_DRVSTAT:
+        {
+            INT16_BE *args = (INT16_BE *) pArg;
+            uint16_t arg0 = be16toh(args[0]);
+            uint16_t arg1 = be16toh(args[1]);
+            if (arg0 == 0)
+            {
+                return ((arg1 < NDRIVES) && drv_host_path[arg1] != nullptr) ? E_OK : EDRIVE;
+            }
+            else
+            {
+                return EINVFN;
+            }
+            break;
+        }
+
+        case DCNTL_MX_KER_XFSNAME:
+            strcpy((char *) pArg, "HOST_XFS");
+            return E_OK;
+
+        default:
+            DebugWarning2("() : unsupported command 0x%04x for \"%s\"", cmd, name);
+            return EINVFN;
+    }
+
+    return EINVFN;
 }
 
 
@@ -4621,7 +4922,6 @@ INT32 CHostXFS::xfs_dcntl
 
     return EINVFN;
 }
-
 
 
 /*************************************************************/
@@ -5621,24 +5921,17 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct wlabelparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
             } __attribute__((packed));
             wlabelparm *pwlabelparm = (wlabelparm *) params;
-            uint32_t dd = be32toh(pwlabelparm->dd);
-            uint32_t name = be32toh(pwlabelparm->name);
-            if ((dd >= mem68kSize) || (name >= mem68kSize))
-            {
-                DebugError2("() - Wlabel parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pwlabelparm->dd)
+            GET_PTR_NZ_68K(name68k, pwlabelparm->name)
 
-            doserr = xfs_wlabel(
-                    be16toh(pwlabelparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+
+            doserr = xfs_wlabel_NG(dd, name, addrOffset68k);
             break;
         }
 
@@ -5646,26 +5939,19 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct rlabelparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT16 bufsiz;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE buf;       // char *
+                UINT16_BE bufsiz;
             } __attribute__((packed));
             rlabelparm *prlabelparm = (rlabelparm *) params;
-            uint32_t dd = be32toh(prlabelparm->dd);
-            uint32_t name = be32toh(prlabelparm->name);
-            if ((dd >= mem68kSize) || (name >= mem68kSize))
-            {
-                DebugError2("() - Rlabel parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, prlabelparm->dd)
+            GET_PTR_NZ_68K(buf68k, prlabelparm->buf)
 
-            doserr = xfs_rlabel(
-                    be16toh(prlabelparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name),
-                    be16toh(prlabelparm->bufsiz)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            unsigned char *buf = (unsigned char *) (addrOffset68k + buf68k);
+            uint16_t bufsiz = be16toh(prlabelparm->bufsiz);
+
+            doserr = xfs_rlabel_NG(dd, buf, bufsiz, addrOffset68k);
             break;
         }
 
@@ -5673,27 +5959,20 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct symlinkparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT32 to;        // char *
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
+                PTR32_BE to;        // char *
             } __attribute__((packed));
             symlinkparm *psymlinkparm = (symlinkparm *) params;
-            uint32_t dd = be32toh(psymlinkparm->dd);
-            uint32_t name = be32toh(psymlinkparm->name);
-            uint32_t to = be32toh(psymlinkparm->to);
-            if ((dd >= mem68kSize) || (name >= mem68kSize) || (to >= mem68kSize))
-            {
-                DebugError2("() - Fsymlink parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, psymlinkparm->dd)
+            GET_PTR_NZ_68K(name68k, psymlinkparm->name)
+            GET_PTR_NZ_68K(to68k, psymlinkparm->to)
 
-            doserr = xfs_symlink(
-                    be16toh(psymlinkparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name),
-                    (unsigned char *) (addrOffset68k + to)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            const unsigned char *to = (const unsigned char *) (addrOffset68k + to68k);
+
+            doserr = xfs_symlink_NG(dd, name, to, addrOffset68k);
             break;
         }
 
@@ -5701,29 +5980,22 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct readlinkparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT32 buf;        // char *
-                UINT16 bufsiz;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
+                PTR32_BE buf;        // char *
+                UINT16_BE bufsiz;
             } __attribute__((packed));
             readlinkparm *preadlinkparm = (readlinkparm *) params;
-            uint32_t dd = be32toh(preadlinkparm->dd);
-            uint32_t name = be32toh(preadlinkparm->name);
-            uint32_t buf = be32toh(preadlinkparm->buf);
-            if ((dd >= mem68kSize) || (name >= mem68kSize) || (buf >= mem68kSize))
-            {
-                DebugError2("() - Freadlink parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, preadlinkparm->dd)
+            GET_PTR_NZ_68K(name68k, preadlinkparm->name)
+            GET_PTR_NZ_68K(buf68k, preadlinkparm->buf)
 
-            doserr = xfs_readlink(
-                    be16toh(preadlinkparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name),
-                    (unsigned char *) (addrOffset68k + buf),
-                    be16toh(preadlinkparm->bufsiz)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            unsigned char *buf = (unsigned char *) (addrOffset68k + buf68k);
+            uint16_t bufsiz = be16toh(preadlinkparm->bufsiz);
+
+            doserr = xfs_readlink_NG(dd, name, buf, bufsiz, addrOffset68k);
             break;
         }
 
@@ -5731,30 +6003,22 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct dcntlparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT32 name;    // char *
-                UINT16 cmd;
-                INT32 arg;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE name;      // char *
+                UINT16_BE cmd;
+                INT32_BE arg;       // void * or NULL
             } __attribute__((packed));
             dcntlparm *pdcntlparm = (dcntlparm *) params;
-            uint32_t dd = be32toh(pdcntlparm->dd);
-            uint32_t name = be32toh(pdcntlparm->name);
-            uint32_t arg = be32toh(pdcntlparm->arg);
-            if ((dd >= mem68kSize) || (name >= mem68kSize) || (arg >= mem68kSize))
-            {
-                DebugError2("() - Dcntl parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pdcntlparm->dd)
+            GET_PTR_NZ_68K(name68k, pdcntlparm->name)
+            GET_PTR_NZ_68K(arg68k, pdcntlparm->arg)
 
-            doserr = xfs_dcntl(
-                    be16toh(pdcntlparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    (unsigned char *) (addrOffset68k + name),
-                    be16toh(pdcntlparm->cmd),
-                    addrOffset68k + arg,
-                    addrOffset68k
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
+            void *arg = (arg68k) ? ((void *) (addrOffset68k + arg68k)) : nullptr;
+            uint16_t cmd = be16toh(pdcntlparm->cmd);
+
+            doserr = xfs_dcntl_NG(dd, name, cmd, arg, addrOffset68k);
             break;
         }
 
@@ -5762,7 +6026,7 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct freeddparm
             {
-                UINT32 dd;    // HOSTXFS_DD *
+                PTR32_BE dd;        // HOSTXFS_DD *
             } __attribute__((packed));
             freeddparm *pfreeddparm = (freeddparm *) params;
             GET_PTR_NZ_68K(dd68k, pfreeddparm->dd)
