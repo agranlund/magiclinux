@@ -4962,19 +4962,19 @@ INT32 CHostXFS::xfs_dcntl
  *       updated to modification date.
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_close(MAC_FD *f)
+INT32 CHostXFS::dev_close(HOSTXFS_FD *f)
 {
     DebugInfo2("(fd = 0x%0x)", f);
 
     // decrement reference counter
-    uint16_t refcnt = be16toh(f->fd.fd_refcnt);
+    uint16_t refcnt = be16toh(f->fd_refcnt);
     if (refcnt <= 0)
     {
         DebugError2("() -- invalid file refcnt");
         return EINTRN;
     }
     refcnt--;
-    f->fd.fd_refcnt = htobe16(refcnt);
+    f->fd_refcnt = htobe16(refcnt);
 
     INT32 aret = E_OK;
 
@@ -5019,7 +5019,7 @@ INT32 CHostXFS::dev_close(MAC_FD *f)
  * @return bytes read or negative error code
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_read(MAC_FD *f, int32_t count, char *buf)
+INT32 CHostXFS::dev_read(HOSTXFS_FD *f, int32_t count, char *buf)
 {
     GET_hhdl_AND_fd
     DebugInfo2("(fd = 0x%0x, count = %d) - host fd = %d", f, count, fd);
@@ -5053,7 +5053,7 @@ INT32 CHostXFS::dev_read(MAC_FD *f, int32_t count, char *buf)
  * @return bytes read or negative error code
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_write(MAC_FD *f, INT32 count, const char *buf)
+INT32 CHostXFS::dev_write(HOSTXFS_FD *f, INT32 count, const char *buf)
 {
     GET_hhdl_AND_fd
     DebugInfo2("(fd = 0x%0x, count = %d) - host fd = %d", f, count, fd);
@@ -5090,7 +5090,7 @@ INT32 CHostXFS::dev_write(MAC_FD *f, INT32 count, const char *buf)
  * @retval 0  end-of-file for reading, or file is full or write proteced
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_stat(MAC_FD *f, void *unsel, uint16_t rwflag, INT32 apcode)
+INT32 CHostXFS::dev_stat(HOSTXFS_FD *f, void *unsel, uint16_t rwflag, INT32 apcode)
 {
     GET_hhdl_AND_fd
     DebugInfo2("(fd = 0x%0x, rwflag = %d) - host fd = %d", f, rwflag, fd);
@@ -5135,7 +5135,7 @@ INT32 CHostXFS::dev_stat(MAC_FD *f, void *unsel, uint16_t rwflag, INT32 apcode)
  * @note The seek mode is the same in Atari and Unix.
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_seek(MAC_FD *f, int32_t pos, uint16_t mode)
+INT32 CHostXFS::dev_seek(HOSTXFS_FD *f, int32_t pos, uint16_t mode)
 {
     GET_hhdl_AND_fd
     DebugInfo2("(fd = 0x%0x, pos = %d) - host fd = %d", f, pos, fd);
@@ -5181,14 +5181,14 @@ INT32 CHostXFS::dev_seek(MAC_FD *f, int32_t pos, uint16_t mode)
  *       so we can block changes on write-protected drives.
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_datime(MAC_FD *f, UINT16 d[2], uint16_t rwflag)
+INT32 CHostXFS::dev_datime(HOSTXFS_FD *f, UINT16 d[2], uint16_t rwflag)
 {
     DebugInfo2("(f = 0x%0x, rwflag = %d)", f, rwflag);
     uint16_t time, date;
 
     if (rwflag)
     {
-        if (be16toh(f->fd.fd_mode) & OM_WPERM)
+        if (be16toh(f->fd_mode) & OM_WPERM)
         {
             // remember for later, when we close the file
             f->mod_time = be16toh(d[0]);
@@ -5243,7 +5243,7 @@ INT32 CHostXFS::dev_datime(MAC_FD *f, UINT16 d[2], uint16_t rwflag)
  * @note The seek mode is the same in Atari and Unix.
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_ioctl(MAC_FD *f, uint16_t cmd, void *buf)
+INT32 CHostXFS::dev_ioctl(HOSTXFS_FD *f, uint16_t cmd, void *buf)
 {
     DebugInfo2("(fd = 0x%0x, cmd = %d/0x%04x)", f, cmd, cmd);
 
@@ -5330,7 +5330,7 @@ INT32 CHostXFS::dev_ioctl(MAC_FD *f, uint16_t cmd, void *buf)
  * @retval 0xff1a  end-of-file
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_getc(MAC_FD *f, uint16_t mode)
+INT32 CHostXFS::dev_getc(HOSTXFS_FD *f, uint16_t mode)
 {
     DebugInfo2("(fd = 0x%0x, mode = %d)", f, mode);
     (void) mode;    // no cooking, no echo
@@ -5369,7 +5369,7 @@ INT32 CHostXFS::dev_getc(MAC_FD *f, uint16_t mode)
  * @note LF is not stored to the buffer, and CR is ignored. The buffer is not zero terminated.
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_getline(MAC_FD *f, char *buf, INT32 size, uint16_t mode)
+INT32 CHostXFS::dev_getline(HOSTXFS_FD *f, char *buf, INT32 size, uint16_t mode)
 {
     DebugInfo2("(fd = 0x%0x, size = %d)", f, size);
     (void) mode;    // no cooking, no echo
@@ -5419,7 +5419,7 @@ INT32 CHostXFS::dev_getline(MAC_FD *f, char *buf, INT32 size, uint16_t mode)
  * @return 1 or negative error code
  *
  ************************************************************************************************/
-INT32 CHostXFS::dev_putc(MAC_FD *f, uint16_t mode, INT32 val)
+INT32 CHostXFS::dev_putc(HOSTXFS_FD *f, uint16_t mode, INT32 val)
 {
     DebugInfo2("(fd = 0x%0x, mode = %d)", f, mode);
     (void) mode;    // no cooking, no echo
@@ -6872,7 +6872,7 @@ INT32 CHostXFS::XFSDevFunctions(UINT32 param, uint8_t *addrOffset68k)
     // next 4 bytes: pointer to MAC_FD
     ifd = *((UINT32 *) params);
     params += 4;
-    MAC_FD *f = (MAC_FD *) (addrOffset68k + be32toh(ifd));
+    HOSTXFS_FD *f = (HOSTXFS_FD *) (addrOffset68k + be32toh(ifd));
 
 #ifdef DEBUG_VERBOSE
     DebugInfo("CHostXFS::XFSDevFunctions(%d)", (int) fncode);

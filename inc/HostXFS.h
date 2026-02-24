@@ -112,13 +112,6 @@ class CHostXFS
     } __attribute__((packed));
     #endif
 
-    /// non XFS specific part of a Directory Descriptor
-    struct MX_DD
-    {
-        UINT32  dd_dmd;             // struct _mx_dmd *dd_dmd;
-        UINT16  dd_refcnt;
-    } __attribute__((packed));
-
     // Atari DTA Buffer (Disk Transfer Address) for Fsfirst/Fsnext
     struct MX_DTA
     {
@@ -135,6 +128,14 @@ class CHostXFS
         UINT16   dta_date;          // file modification date (big endian)
         UINT32   dta_len;           // file length (big endian)
         char     dta_name[14];      // file name, maximum 8+3 plus "." plus NUL
+    } __attribute__((packed));
+
+#if 0
+    /// non XFS specific part of a Directory Descriptor
+    struct MX_DD
+    {
+        UINT32  dd_dmd;             // struct _mx_dmd *dd_dmd;
+        UINT16  dd_refcnt;
     } __attribute__((packed));
 
     /// non XFS specific part of a Drive Media Descriptor
@@ -157,7 +158,6 @@ class CHostXFS
         UINT32  fd_dev;                // MX_DEV *fd_dev
     } __attribute__((packed));
 
-
     /// File Descriptor for the Host XFS.
     /// Theoretically this could be expanded, because the Atari side of the XFS (MACXFS.S)
     /// usuall provides pointers to the host side, but unfortunately xfs_open() instead must
@@ -170,6 +170,7 @@ class CHostXFS
          uint16_t  mod_time;        // host part: time code for Fdatime() (DOS-Codes) (host native endian)
          uint16_t  mod_date;        // host part: date code for Fdatime() (DOS-Codes) (host native endian)
     } __attribute__((packed));
+#endif
 
     /// non XFS specific part of a Directory Handle Descriptor
     struct MX_DHD
@@ -186,12 +187,6 @@ class CHostXFS
         uint16_t hostDirHdl;        // host directory handle id (host native endian)
         uint16_t tosflag;           // TOS mode, i.e. 8+3 and without inode (host native endian)
         uint32_t hash;              // magic value to check ownership (host-endian)
-    } __attribute__((packed));
-
-    struct MX_SYMLINK
-    {
-        UINT16    len;              // symlink length, including EOS, even
-        char      data[256];
     } __attribute__((packed));
 
     /// HostXFS specific part of the Directory Descriptor.
@@ -227,9 +222,6 @@ class CHostXFS
     HostXFSDrvType drv_type[NDRIVES];
     uint32_t *m_pAtariActPd;
     uint32_t getActPd() {return be32toh(*m_pAtariActPd);}
-
-    // Information to be passed back to MagiC kernel:
-    MX_SYMLINK mx_symlink;
 
     // static functions
 
@@ -334,16 +326,16 @@ class CHostXFS
 
     // File driver
 
-    INT32 dev_close(MAC_FD *f);
-    INT32 dev_read(MAC_FD *f, INT32 count, char *buf);
-    INT32 dev_write(MAC_FD *f, INT32 count, const char *buf);
-    INT32 dev_stat(MAC_FD *f, void *unsel, uint16_t rwflag, INT32 apcode);
-    INT32 dev_seek(MAC_FD *f, INT32 pos, uint16_t mode);
-    INT32 dev_datime(MAC_FD *f, UINT16 d[2], uint16_t rwflag);
-    INT32 dev_ioctl(MAC_FD *f, uint16_t cmd, void *buf);
-    INT32 dev_getc( MAC_FD *f, uint16_t mode);
-    INT32 dev_getline( MAC_FD *f, char *buf, INT32 size, uint16_t mode);
-    INT32 dev_putc(MAC_FD *f, uint16_t mode, INT32 val);
+    INT32 dev_close(HOSTXFS_FD *f);
+    INT32 dev_read(HOSTXFS_FD *f, INT32 count, char *buf);
+    INT32 dev_write(HOSTXFS_FD *f, INT32 count, const char *buf);
+    INT32 dev_stat(HOSTXFS_FD *f, void *unsel, uint16_t rwflag, INT32 apcode);
+    INT32 dev_seek(HOSTXFS_FD *f, INT32 pos, uint16_t mode);
+    INT32 dev_datime(HOSTXFS_FD *f, UINT16 d[2], uint16_t rwflag);
+    INT32 dev_ioctl(HOSTXFS_FD *f, uint16_t cmd, void *buf);
+    INT32 dev_getc(HOSTXFS_FD *f, uint16_t mode);
+    INT32 dev_getline(HOSTXFS_FD *f, char *buf, INT32 size, uint16_t mode);
+    INT32 dev_putc(HOSTXFS_FD *f, uint16_t mode, INT32 val);
 
     // auxiliar functions
 
