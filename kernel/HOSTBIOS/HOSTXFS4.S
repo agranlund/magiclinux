@@ -964,21 +964,19 @@ dop_err:
 *
 
 mxfs_dreaddir:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	d2,-(sp)				; xr
  move.l	d1,-(sp)				; xattr
  move.l	a1,-(sp)				; buf
  move.w	d0,-(sp)				; len
- move.l	dhd_dmd(a0),a1
- move.w	d_drive(a1),-(sp)		; drv
- move.l	a0,-(sp)				; dh
- move.w	#hostxfs_dreaddir,-(sp)
+ move.l	a0,-(sp)				; dirh
 
+ move.w	#hostxfs_dreaddir,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	22(sp),sp
+ lea 	18+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -990,17 +988,15 @@ mxfs_dreaddir:
 *
 
 mxfs_drewinddir:
- move.l	dd_dmd(a0),-(sp)
- move.l	dhd_dmd(a0),a1
- move.w	d_drive(a1),-(sp)		; drv
- move.l	a0,-(sp)				; dh
- move.w	#hostxfs_drewinddir,-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	a0,-(sp)				; DIRH
 
+ move.w	#hostxfs_drewinddir,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- addq.l	#8,sp
+ addq.l	#4+2,sp
  bra 	mxfs_diskchange
 
 
@@ -1012,22 +1008,19 @@ mxfs_drewinddir:
 *
 
 mxfs_dclosedir:
- move.l	dd_dmd(a0),-(sp)
- move.l	dhd_dmd(a0),a1
- move.w	d_drive(a1),-(sp)		; drv
- move.l	a0,-(sp)				; dh
- move.w	#hostxfs_dclosedir,-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	a0,-(sp)				; dirh
 
+ move.w	#hostxfs_dclosedir,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
-
  addq.l	#2,sp
- move.l	(sp)+,a0
+
+ move.l	(sp)+,a0				; DIRH
  move.l	d0,-(sp)
  jsr 	int_mfree 			; FD freigeben
  move.l	(sp)+,d0
- addq.l	#2,sp
  bra 	mxfs_diskchange
 
 

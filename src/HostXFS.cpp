@@ -1020,8 +1020,8 @@ INT32 CHostXFS::xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
     GET_DRV_68K(dmd->d_drive);
     DebugInfo2("() : drive = %u", drv);
-    DebugInfo2("() : dirID = %u", hdd->dirID);
-    DebugInfo2("() : vRefNum = %u", hdd->vRefNum);
+    DebugInfo2("() : dirID = %u", dd->dirID);
+    DebugInfo2("() : vRefNum = %u", dd->vRefNum);
     HostHandle_t hhdl = dd->dirID;  // host endian
     HostFD *hostFD = HostHandles::getHostFD(hhdl);
     if (hostFD == nullptr)
@@ -3585,10 +3585,10 @@ INT32 CHostXFS::xfs_DD2name(uint16_t drv, MXFSDD *dd, char *buf, uint16_t bufsiz
  *
  * @brief For Dopendir(), open a directory for reading, with long name support
  *
- * @param[out] dirh      directory handle, to be used by Dreaddir() etc.
- * @param[in]  drv       Atari drive number 0..31
- * @param[in]  dd        Atari directory descriptor
- * @param[in]  tosflag   0: long names with 4 bytes inode, >0: filenames in 8+3 and without inode
+ * @param[out] dirh             directory handle, to be used by Dreaddir() etc.
+ * @param[in]  drv              Atari drive number 0..31
+ * @param[in]  dd               Atari directory descriptor
+ * @param[in]  tosflag          0: long names with 4 bytes inode, >0: filenames in 8+3 and without inode
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or negative error code
@@ -3685,6 +3685,129 @@ INT32 CHostXFS::xfs_dopendir
     DebugInfo2("() -> E_OK");
 
     return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For D(x)readdir(), read a directory, with long name support
+ *
+ * @param[in]  dirh             directory handle from Dopendir()
+ * @param[in]  bufsiz           buffer size for name and, if requested, i-node
+ * @param[out] buf              buffer for name and, if requested, i-node
+ * @param[out] xattr            file information for Dxreaddir(), is nullptr for Dreaddir()
+ * @param[out] xr               error code from Fxattr()
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ * @note If the directory had been opened in 8+3 mode, long filenames are ignored,
+ *       and no preceding 4-bytes inode will be stored to buffer.
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_dreaddir_NG
+(
+    HOSTXFS_DHD *dirh,
+    uint16_t bufsiz,
+    unsigned char *buf,
+    XATTR *xattr,
+    INT32_BE *xr,
+    uint8_t *addrOffset68k
+)
+{
+    GET_PTR_NZ_68K(dmd68k, dirh->dhd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, bufsiz = %u)", drv, bufsiz);
+
+    if ((dirh == nullptr) || (dirh->hostDirHdl == 0xffff))
+    {
+        DebugWarning2("() -> EIHNDL");
+        return EIHNDL;
+    }
+
+    // AAAAAAAA.BBB occupies exactly 13 bytes, including "." and end-of-string
+    if ((dirh->tosflag) && (bufsiz < 13))
+    {
+        DebugWarning2("() : name buffer is too small for 8+3, ignore all entries");
+        return ATARIERR_ERANGE;
+    }
+
+    DIR *dir;
+    uint16_t snextHdl = dirh->hostDirHdl;
+    int dir_fd;
+    if (HostHandles::getOpendir(snextHdl, getActPd(), dirh->hash, &dir, &dir_fd))
+    {
+        DebugWarning2("() -> EINTRN");
+        return EINTRN;
+    }
+
+    INT32 atari_err = E_OK;
+    INT32 atari_stat_err = E_OK;
+
+    for (;;)
+    {
+        errno = 0;  // strange, but following advice in man page
+        struct dirent *entry = readdir(dir);
+        if (entry == nullptr)
+        {
+            if (errno != 0)
+            {
+                DebugWarning2("() : readdir() -> %s", strerror(errno));
+            }
+            atari_err = ENMFIL;
+            break;  // end of directory
+        }
+
+        if (dirh->tosflag)
+        {
+            if (hostFnameToAtariFname8p3(entry->d_name, (unsigned char *) buf, drv_caseInsens[drv]))
+            {
+                DebugWarning2("() : filename \"%s\" does not fit to 8+3 scheme", entry->d_name);
+                continue;   // filename was shortened, so it was too long for 8+3
+            }
+        }
+
+        if (xattr != nullptr)
+        {
+            struct stat statbuf;
+            int ret = fstatat(dir_fd, entry->d_name, &statbuf, AT_SYMLINK_NOFOLLOW);
+            if (ret >= 0)
+            {
+                statbuf2xattr(xattr, &statbuf);
+            }
+            else
+            {
+                DebugWarning2("() : fstat(\"%s\") -> %s", entry->d_name, strerror(errno));
+                atari_stat_err = CConversion::host2AtariError(errno);
+            }
+        }
+
+        DebugInfo2("() - found \"%s\"", entry->d_name);
+
+        if (dirh->tosflag == 0)
+        {
+            // buf needs space for 4 bytes i-node plus filename plus NUL byte
+            uint32_t a_ino = htobe32((uint32_t) entry->d_ino);  // there is no suitable reduction from 64-bit to 32-bit
+            memcpy(buf, &a_ino, 4);
+            buf += 4;
+            bufsiz -= 4;
+        }
+        if (hostFnameToAtariFname(entry->d_name, buf, bufsiz))
+        {
+            // overflow
+            DebugError2("() : buffer size %u too small => ERANGE", bufsiz);
+            atari_err = ATARIERR_ERANGE;
+        }
+
+        break;
+    }
+
+    if (xr != nullptr)
+    {
+        *xr = htobe32(atari_stat_err);
+    }
+    return atari_err;
 }
 
 
@@ -3815,6 +3938,48 @@ INT32 CHostXFS::xfs_dreaddir
  *
  * @param[in]  dirh      directory handle from Dopendir()
  * @param[in]  drv       Atari drive number 0..31
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_drewinddir_NG(HOSTXFS_DHD *dirh, uint8_t *addrOffset68k)
+{
+    GET_PTR_NZ_68K(dmd68k, dirh->dhd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u)", drv);
+
+    if ((dirh == nullptr) || (dirh->hostDirHdl == 0xffff))
+    {
+        DebugWarning2("() -> EIHNDL");
+        return EIHNDL;
+    }
+
+    DIR *dir;
+    uint16_t snextHdl = dirh->hostDirHdl;
+    int dir_fd;
+    if (HostHandles::getOpendir(snextHdl, getActPd(), dirh->hash, &dir, &dir_fd))
+    {
+        DebugWarning2("s() -> EINTRN");
+        dirh->hostDirHdl = -1;
+        return EINTRN;
+    }
+
+    rewinddir(dir);
+
+    DebugInfo2("() -> E_OK");
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Drewinddir(), set read pointer back to the beginning of the directory
+ *
+ * @param[in]  dirh      directory handle from Dopendir()
+ * @param[in]  drv       Atari drive number 0..31
  *
  * @return E_OK or negative error code
  *
@@ -3844,6 +4009,48 @@ INT32 CHostXFS::xfs_drewinddir(HOST_DIRHANDLE *dirh, uint16_t drv)
 
     DebugInfo2("() -> E_OK");
 
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Dclosedir(), close the directory handle
+ *
+ * @param[in]  dirh      directory handle from Dopendir()
+ * @param[in]  drv       Atari drive number 0..31
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_dclosedir_NG(HOSTXFS_DHD *dirh, uint8_t *addrOffset68k)
+{
+    GET_PTR_NZ_68K(dmd68k, dirh->dhd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u)", drv);
+
+    if ((dirh == nullptr) || (dirh->hostDirHdl == 0xffff))
+    {
+        DebugWarning2("() -> EIHNDL");
+        return EIHNDL;
+    }
+
+    DIR *dir;
+    uint16_t snextHdl = dirh->hostDirHdl;
+    int dir_fd;
+    if (HostHandles::getOpendir(snextHdl, getActPd(), dirh->hash, &dir, &dir_fd))
+    {
+        DebugWarning2("() -> EINTRN");
+        dirh->hostDirHdl = -1;
+        return EINTRN;
+    }
+
+    HostHandles::closeOpendir(snextHdl, dirh->hash);  // also does closedir()
+    dirh->hostDirHdl = -1;
+
+    DebugInfo2("() -> E_OK");
     return E_OK;
 }
 
@@ -5197,32 +5404,25 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct dreaddirparm
             {
-                UINT32 dirh;        // MAC_DIRHANDLE *
-                UINT16 drv;
-                UINT16 size;
-                UINT32 buf;        // char *
-                UINT32 xattr;    // XATTR * oder NULL
-                UINT32 xr;        // INT32 * oder NULL
+                PTR32_BE dirh;        // HOSTXFS_DHD *
+                UINT16_BE bufsiz;
+                PTR32_BE buf;        // char *
+                PTR32_BE xattr;     // XATTR * or NULL
+                PTR32_BE xr;        // INT32 * or NULL
             } __attribute__((packed));
             dreaddirparm *pdreaddirparm = (dreaddirparm *) params;
-            uint32_t dirh = be32toh(pdreaddirparm->dirh);
-            uint32_t buf = be32toh(pdreaddirparm->buf);
-            uint32_t xattr = be32toh(pdreaddirparm->xattr);
-            uint32_t xr = be32toh(pdreaddirparm->xr);
-            if ((dirh >= mem68kSize) || (buf >= mem68kSize) || (xattr >= mem68kSize) || (xr >= mem68kSize))
-            {
-                DebugError2("() - D(x)readdir parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dirh68k, pdreaddirparm->dirh)
+            GET_PTR_NZ_68K(buf68k, pdreaddirparm->buf)
+            GET_PTR_68K(xattr68k, pdreaddirparm->xattr)
+            GET_PTR_68K(xr68k, pdreaddirparm->xr)
 
-            doserr = xfs_dreaddir(
-                    (HOST_DIRHANDLE *) (addrOffset68k + dirh),
-                    be16toh(pdreaddirparm->drv),
-                    be16toh(pdreaddirparm->size),
-                    (unsigned char *) (addrOffset68k + buf),
-                    (XATTR *) ((pdreaddirparm->xattr) ? (addrOffset68k + xattr) : NULL),
-                    (INT32 *) ((pdreaddirparm->xr) ? (addrOffset68k + xr) : NULL)
-                    );
+            HOSTXFS_DHD *dirh = (HOSTXFS_DHD *) (addrOffset68k + dirh68k);
+            unsigned char *buf = (unsigned char *) (addrOffset68k + buf68k);
+            XATTR *xattr = (xattr68k) ? ((XATTR *) (addrOffset68k + xattr68k)) : nullptr;
+            INT32_BE *xr = (xr68k) ?  ((INT32_BE *) (addrOffset68k + xr68k)) : nullptr;
+            uint16_t bufsiz = be16toh(pdreaddirparm->bufsiz);
+
+            doserr = xfs_dreaddir_NG(dirh, bufsiz, buf, xattr, xr, addrOffset68k);
             break;
         }
 
@@ -5230,21 +5430,14 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct drewinddirparm
             {
-                UINT32 dirh;        // MAC_DIRHANDLE *
-                UINT16 drv;
+                PTR32_BE dirh;        // HOSTXFS_DHD *
             } __attribute__((packed));
             drewinddirparm *pdrewinddirparm = (drewinddirparm *) params;
-            uint32_t dirh = be32toh(pdrewinddirparm->dirh);
-            if (dirh >= mem68kSize)
-            {
-                DebugError2("() - Drewinddir parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dirh68k, pdrewinddirparm->dirh)
 
-            doserr = xfs_drewinddir(
-                    (HOST_DIRHANDLE *) (addrOffset68k + dirh),
-                    be16toh(pdrewinddirparm->drv)
-                    );
+            HOSTXFS_DHD *dirh = (HOSTXFS_DHD *) (addrOffset68k + dirh68k);
+
+            doserr = xfs_drewinddir_NG(dirh, addrOffset68k);
             break;
         }
 
@@ -5252,21 +5445,14 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct dclosedirparm
             {
-                UINT32 dirh;        // MAC_DIRHANDLE *
-                UINT16 drv;
+                PTR32_BE dirh;        // HOSTXFS_DHD *
             } __attribute__((packed));
             dclosedirparm *pdclosedirparm = (dclosedirparm *) params;
-            uint32_t dirh = be32toh(pdclosedirparm->dirh);
-            if (dirh >= mem68kSize)
-            {
-                DebugError2("() - Drewinddir parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dirh68k, pdclosedirparm->dirh)
 
-            doserr = xfs_dclosedir(
-                    (HOST_DIRHANDLE *) (addrOffset68k + dirh),
-                    be16toh(pdclosedirparm->drv)
-                    );
+            HOSTXFS_DHD *dirh = (HOSTXFS_DHD *) (addrOffset68k + dirh68k);
+
+            doserr = xfs_dclosedir_NG(dirh, addrOffset68k);
             break;
         }
 
