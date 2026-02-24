@@ -12,6 +12,7 @@
 	INCLUDE "MGX_XFS.INC"
 	INCLUDE "KERNEL.INC"
 	INCLUDE "MACXKER.INC"
+	INCLUDE "LOWMEM.INC"
 
 	XDEF mxfs_init
 
@@ -20,9 +21,6 @@
 	XREF MSysX
 	XREF Mac_xfsx					; von MAGXBIOS
 	XREF dmdx
-	XREF pe_slice
-	XREF appl_begcritic,appl_endcritic	; Ñndert d2/a2
-	XREF Mappl_IOcomplete			; von AESEVT
 	XREF memcpy					; von STD
 
 
@@ -441,7 +439,7 @@ drvcl_err:
 *
 
 mxfs_path2DD:
- clr.l	-(sp)				; 16: out: symlink, if return value is ELINK
+ move.l	_dskbufp,-(sp)			; 16: symlink buffer
  move.w	#-1,-(sp)				; 14: out: destination drive for intra-HostXFS link
  move.w	d0,-(sp)				; 12: mode
  move.l	a1,-(sp)				; 8: in/out: pathname/remaining path
@@ -537,14 +535,31 @@ p2d_drv_op_failed:
  addq.l	#8,sp				; ignore other local variables
  rts
 
-* The DD could not opened and must be de-allocated.
-* TODO: ELINK handling!
+* ELINK or error
 
 p2d_not0:
  move.l	(sp)+,a0				; a0: new DD
+ cmpi.l	#ELINK,d0
+ bne.b	p2d_not_elink
+
+* ELINK: return DD and symlink
+* return a0: DD where the symbolic link is located
+* return d1: remaining path
+* return a1: symlink or NULL
+
+ move.l	(sp)+,a1				; a1: reldir
+ move.l	dd_dmd(a1),dd_dmd(a0)	; copy DMD pointer to new DD
+ addq.w	#1,dd_refcnt(a0)		; really allocate new DD
+ move.l	(sp)+,d1				; return d1: remaining path
+ addq.l	#4,sp				; ignore mode and dest_drive
+ move.l	(sp)+,a1				; symlink path
+ rts
+
+* The DD could not opened and must be de-allocated.
+
+p2d_not_elink:
  move.l	d0,-(sp)				; store error code
  jsr		int_mfree				; de-allocate failed DD
-
  move.l	(sp)+,d0				; return d0: error code
  move.l	(sp)+,a0				; a0: reldir
  move.l	(sp)+,d1				; return d1: remaining path
@@ -567,7 +582,8 @@ p2d_not0:
 *
 
 mxfs_sfirst:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	_dskbufp,-(sp)			; symlink buffer
  move.w	d1,-(sp)				; attr
  move.l	d0,-(sp)				; DTA
  move.l	a1,-(sp)				; name
@@ -579,6 +595,7 @@ mxfs_sfirst:
  MACPPCE
 
  lea 	16(sp),sp
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -595,6 +612,8 @@ mxfs_sfirst:
 *
 
 mxfs_snext:
+ move.l	a1,-(sp)				; store DMD for later disk change test
+ move.l	_dskbufp,-(sp)			; symlink buffer
  move.l	a1,-(sp)				; DMD
  move.l	a0,-(sp)				; DTA
 
@@ -603,7 +622,8 @@ mxfs_snext:
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- addq.l	#6,sp
+ adda.w	#2+8,sp
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -629,6 +649,7 @@ mxfs_snext:
 
 mxfs_fopen:
  move.l	dd_dmd(a0),-(sp)		; 12: DMD retten
+ move.l	_dskbufp,-(sp)			; symlink buffer
  move.w	d1,-(sp)				; 10: attrib
  move.w	d0,-(sp)				; 8: omode
  move.l	a0,-(sp)				; 4: DD
@@ -654,15 +675,16 @@ mxfs_fopen:
  tst.l	d0					; RÅckgabewert
  bmi.b	fop_err				; ist Fehlercode
  move.l	a0,d0				; return new FD
- addq.l	#4,sp				; ignore DMD
+ addq.l	#8,sp				; ignore symlink and DMD
  rts
 
-* An error has occurred, the FD is invalid and must be deallocated.
+* Link found or an error has occurred, the FD is invalid and must be deallocated.
 
 fop_err:
  move.l	d0,-(sp)				; store error code
  jsr		int_mfree				; de-allocate failed FD
  move.l	(sp)+,d0				; return d0: error code
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -729,13 +751,14 @@ mxfs_frename:
 *			    d1 = int mode )
 *
 * mode == 0:	Folge symbolischen Links  (d.h. gib ELINK zurÅck)
-*		1:	Folge nicht  (d.h. erstelle XATTR fÅr den Link)
+*		1:	Folge nicht (d.h. erstelle XATTR fÅr den Link)
 *
 * Darf a0-a2/d0-d2 Ñndern
 *
 
 mxfs_xattr:
  move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	_dskbufp,-(sp)			; symlink buffer
  move.w	d1,-(sp)				; mode
  move.l	d0,-(sp)				; xattr
  move.l	a1,-(sp)				; name
@@ -747,6 +770,7 @@ mxfs_xattr:
  MACPPCE
 
  lea 	14+2(sp),sp
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -766,6 +790,7 @@ mxfs_xattr:
 
 mxfs_attrib:
  move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	_dskbufp,-(sp)			; symlink buffer
  move.w	d1,-(sp)				; attrib
  move.w	d0,-(sp)				; mode
  move.l	a1,-(sp)				; Name
@@ -777,6 +802,7 @@ mxfs_attrib:
  MACPPCE
 
  lea 	12+2(sp),sp
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 

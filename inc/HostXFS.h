@@ -262,13 +262,13 @@ class CHostXFS
         uint16_t mode, uint16_t *dir_drive, char **symlink,
         uint8_t *addrOffset68k
     );
-    INT32 xfs_sfirst_NG(const HOSTXFS_DD *dd, const char *name, MX_DTA *dta, uint16_t attrib,
+    INT32 xfs_sfirst_NG(const HOSTXFS_DD *dd, const char *name, MX_DTA *dta, uint16_t attrib, char **symlink,
         uint8_t *addrOffset68k);
     INT32 xfs_sfirst(uint16_t drv, const MXFSDD *dd, const char *name, MX_DTA *dta, uint16_t attrib);
-    INT32 xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta);
+    INT32 xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta, char **symlink);
     INT32 xfs_snext(uint16_t drv, MX_DTA *dta);
     INT32 xfs_fopen_NG(HOSTXFS_FD *fd, const unsigned char *name, HOSTXFS_DD *dd,
-                uint16_t omode, uint16_t attrib,
+                uint16_t omode, uint16_t attrib, char **symlink,
                 uint8_t *addrOffset68k);
     INT32 xfs_fopen(const unsigned char *name, uint16_t drv, MXFSDD *dd,
                 uint16_t omode, uint16_t attrib);
@@ -280,10 +280,10 @@ class CHostXFS
     INT32 xfs_link(uint16_t drv, const unsigned char *name_from, const unsigned char *name_to,
                    MXFSDD *dd_from, MXFSDD *dd_to, uint16_t mode, uint16_t dst_drv);
     INT32 xfs_xattr_NG(HOSTXFS_DD *dd, const unsigned char *name,
-                    XATTR *xattr, uint16_t mode, uint8_t *addrOffset68k);
+                    XATTR *xattr, uint16_t mode, char **symlink, uint8_t *addrOffset68k);
     INT32 xfs_xattr(uint16_t drv, MXFSDD *dd, const unsigned char *name,
                     XATTR *xattr, uint16_t mode);
-    INT32 xfs_attrib_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr, uint8_t *addrOffset68k);
+    INT32 xfs_attrib_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr, char **symlink, uint8_t *addrOffset68k);
     INT32 xfs_attrib(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr);
     INT32 xfs_fchown_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t uid, uint16_t gid, uint8_t *addrOffset68k);
     INT32 xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t uid, uint16_t gid);

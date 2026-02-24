@@ -1785,6 +1785,7 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
  * @param[in]  name             search pattern in 8+3 name scheme
  * @param[out] dta              file found and internal data for Fsnext
  * @param[out] attrib           search attributes
+ * @param[out] symlink          pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return 0 for OK, ELINK for symbolic link or negative error code
@@ -1796,9 +1797,11 @@ INT32 CHostXFS::xfs_sfirst_NG
     const char *name,
     MX_DTA *dta,
     uint16_t attrib,
+    char **symlink,
     uint8_t *addrOffset68k
 )
 {
+    *symlink = nullptr;     // TODO: support
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
     GET_DRV_68K_CHG(drv, dmd->d_drive);
@@ -1985,12 +1988,14 @@ INT32 CHostXFS::xfs_sfirst
  *
  * @param[in]  dmd          Atari drive media descriptor
  * @param[out] dta          file found and internal data for Fsnext
+ * @param[out] symlink      pointer to symlink buffer
  *
  * @return 0 for OK, ELINK for symbolic link or negative error code
  *
  ************************************************************************************************/
-INT32 CHostXFS::xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta)
+INT32 CHostXFS::xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta, char **symlink)
 {
+    *symlink = nullptr;     // TODO: support
     GET_DRV_68K_CHG(drv, dmd->d_drive);
     DebugInfo2("(drv = %u)", drv);
     (void) dta;
@@ -2122,6 +2127,7 @@ INT32 CHostXFS::xfs_snext(uint16_t drv, MX_DTA *dta)
  * @param[in]  dd               directory, search here
  * @param[in]  omode            bit mask, see OM_RPERM and _ATARI_O_... bits
  * @param[out] attrib           attribute of new file in case O_CREAT bit is set
+ * @param[out] symlink          pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or 32-bit negative error code
@@ -2139,9 +2145,11 @@ INT32 CHostXFS::xfs_fopen_NG
     HOSTXFS_DD *dd,
     uint16_t omode,
     uint16_t attrib,
+    char **symlink,
     uint8_t *addrOffset68k
 )
 {
+    *symlink = nullptr;     // TODO: support
     (void) attrib;
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
@@ -2770,6 +2778,7 @@ void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
  * @param[in]  name         filename, can be long or 8+3
  * @param[out] xattr        structure to be filled
  * @param[in]  mode         0: follow symlinks, otherwise do not follow
+ * @param[out] symlink      pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or 32-bit negative error code
@@ -2781,9 +2790,11 @@ INT32 CHostXFS::xfs_xattr_NG
    const unsigned char *name,
    XATTR *xattr,
    uint16_t mode,
+   char **symlink,
    uint8_t *addrOffset68k
 )
 {
+    *symlink = nullptr;     // TODO: support
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
     GET_DRV_68K_CHG(drv, dmd->d_drive);
@@ -2887,6 +2898,7 @@ INT32 CHostXFS::xfs_xattr
  * @param[in]  name         filename, can be long or 8+3
  * @param[in]  rwflag       0: read, otherwise: write
  * @param[in]  attr         attribute to write if rwflag > 0
+ * @param[out] symlink      pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or 32-bit negative error code
@@ -2901,9 +2913,11 @@ INT32 CHostXFS::xfs_attrib_NG
     const unsigned char *name,
     uint16_t rwflag,
     uint16_t attr,
+    char **symlink,
     uint8_t *addrOffset68k
 )
 {
+    *symlink = nullptr;     // TODO: support
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
     GET_DRV_68K_CHG(drv, dmd->d_drive);
@@ -5512,12 +5526,12 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct path2DDparm
             {
-                PTR32_BE dd;          // HOSTXFS_DD *
-                PTR32_BE rel_dd;      // HOSTXFS_DD *
-                PTR32_BE pathname;    // [in, out] char *
+                PTR32_BE dd;            // HOSTXFS_DD *
+                PTR32_BE rel_dd;        // HOSTXFS_DD *
+                PTR32_BE pathname;      // [in,out] char *
                 UINT16_BE mode;
-                UINT16_BE dir_drive;   // [out]
-                PTR32_BE symlink;     // [out] char **
+                UINT16_BE dir_drive;    // [out]
+                PTR32_BE symlink;       // [out] char *
             } __attribute__((packed));
 
             //
@@ -5555,22 +5569,31 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct sfirstparm
             {
-                PTR32_BE dd;          // HOSTXFS_DD *
-                PTR32_BE name;    // char *
-                PTR32_BE dta;        // MAC_DTA *
+                PTR32_BE dd;            // HOSTXFS_DD *
+                PTR32_BE name;          // char *
+                PTR32_BE dta;           // MAC_DTA *
                 UINT16_BE attrib;
+                PTR32_BE symlink;       // [out] char *
             } __attribute__((packed));
             sfirstparm *psfirstparm = (sfirstparm *) params;
             GET_PTR_NZ_68K(dd68k, psfirstparm->dd)
             GET_PTR_NZ_68K(name68k, psfirstparm->name)
             GET_PTR_NZ_68K(dta68k, psfirstparm->dta)
+            GET_PTR_68K(symlink68k, psfirstparm->symlink)
 
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             const char *name = (const char *) (addrOffset68k + name68k);
             MX_DTA *dta = (MX_DTA *) (addrOffset68k + dta68k);
             uint16_t attrib = be16toh(psfirstparm->attrib);
+            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_sfirst_NG(dd, name, dta, attrib, addrOffset68k);
+            doserr = xfs_sfirst_NG(dd, name, dta, attrib, &symlink, addrOffset68k);
+
+            //
+            // output parameters
+            //
+
+            psfirstparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
             break;
         }
 
@@ -5578,17 +5601,26 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct snextparm
             {
-                PTR32_BE dta;        // MAC_DTA *
-                PTR32_BE dmd;       // DMD *
+                PTR32_BE dta;           // MAC_DTA *
+                PTR32_BE dmd;           // DMD *
+                PTR32_BE symlink;       // [out] char *
             } __attribute__((packed));
             snextparm *psnextparm = (snextparm *) params;
             GET_PTR_NZ_68K(dmd68k, psnextparm->dmd)
             GET_PTR_NZ_68K(dta68k, psnextparm->dta)
+            GET_PTR_68K(symlink68k, psnextparm->symlink)
 
             XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
             MX_DTA *dta = (MX_DTA *) (addrOffset68k + dta68k);
+            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_snext_NG(dmd, dta);
+            doserr = xfs_snext_NG(dmd, dta, &symlink);
+
+            //
+            // output parameters
+            //
+
+            psnextparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
             break;
         }
 
@@ -5601,19 +5633,28 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE dd;            // HOSTXFS_DD *
                 UINT16_BE omode;
                 UINT16_BE attrib;
+                PTR32_BE symlink;       // [out] char *
             } __attribute__((packed));
             fopenparm *pfopenparm = (fopenparm *) params;
             GET_PTR_NZ_68K(fd68k, pfopenparm->fd)
             GET_PTR_NZ_68K(dd68k, pfopenparm->dd)
             GET_PTR_NZ_68K(name68k, pfopenparm->name)
+            GET_PTR_68K(symlink68k, pfopenparm->symlink)
 
             HOSTXFS_FD *fd = (HOSTXFS_FD *) (addrOffset68k + fd68k);
             const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             uint16_t omode = be16toh(pfopenparm->omode);
             uint16_t attrib = be16toh(pfopenparm->attrib);
+            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_fopen_NG(fd, name, dd, omode, attrib, addrOffset68k);
+            doserr = xfs_fopen_NG(fd, name, dd, omode, attrib, &symlink, addrOffset68k);
+
+            //
+            // output parameters
+            //
+
+            pfopenparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
             break;
         }
 
@@ -5665,22 +5706,31 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct xattrparm
             {
-                PTR32_BE dd;        // HOSTXFS_DD *
-                PTR32_BE name;      // char *
-                PTR32_BE xattr;     // XATTR *
+                PTR32_BE dd;            // HOSTXFS_DD *
+                PTR32_BE name;          // char *
+                PTR32_BE xattr;         // XATTR *
                 UINT16_BE mode;
+                PTR32_BE symlink;       // [out] char *
             } __attribute__((packed));
             xattrparm *pxattrparm = (xattrparm *) params;
             GET_PTR_NZ_68K(dd68k, pxattrparm->dd)
             GET_PTR_NZ_68K(name68k, pxattrparm->name)
             GET_PTR_NZ_68K(xattr68k, pxattrparm->xattr)
+            GET_PTR_68K(symlink68k, pxattrparm->symlink)
 
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
             XATTR * xattr = (XATTR *) (addrOffset68k + xattr68k);
             uint16_t mode = be16toh(pxattrparm->mode);
+            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_xattr_NG(dd, name, xattr, mode, addrOffset68k);
+            doserr = xfs_xattr_NG(dd, name, xattr, mode, &symlink, addrOffset68k);
+
+            //
+            // output parameters
+            //
+
+            pxattrparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
             break;
         }
 
@@ -5688,21 +5738,30 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct attribparm
             {
-                PTR32_BE dd;        // HOSTXFS_DD *
-                PTR32_BE name;      // char *
+                PTR32_BE dd;            // HOSTXFS_DD *
+                PTR32_BE name;          // char *
                 UINT16_BE rwmode;
                 UINT16_BE attr;
+                PTR32_BE symlink;       // [out] char *
             } __attribute__((packed));
             attribparm *pattribparm = (attribparm *) params;
             GET_PTR_NZ_68K(dd68k, pattribparm->dd)
             GET_PTR_NZ_68K(name68k, pattribparm->name)
+            GET_PTR_68K(symlink68k, pattribparm->symlink)
 
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
             uint16_t rwmode = be16toh(pattribparm->rwmode);
             uint16_t attr = be16toh(pattribparm->attr);
+            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_attrib_NG(dd, name, rwmode, attr, addrOffset68k);
+            doserr = xfs_attrib_NG(dd, name, rwmode, attr, &symlink, addrOffset68k);
+
+            //
+            // output parameters
+            //
+
+            pattribparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
             break;
         }
 
