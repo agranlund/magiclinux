@@ -1058,18 +1058,16 @@ mxfs_dclosedir:
 *
 
 mxfs_dpathconf:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d0,-(sp)				; which
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_dpathconf,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_dpathconf,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- adda.w	#10,sp
+ addq.l	#6+2,sp
  bra 	mxfs_diskchange
 
 
@@ -1081,18 +1079,16 @@ mxfs_dpathconf:
 *
 
 mxfs_dfree:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	a1,-(sp)				; data
  move.l	a0,-(sp)				; DD *
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#hostxfs_dfree,-(sp)
 
+ move.w	#hostxfs_dfree,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	12(sp),sp
+ lea 	8+2(sp),sp
  bra 	mxfs_diskchange
 
 

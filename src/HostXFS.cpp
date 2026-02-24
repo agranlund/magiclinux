@@ -4017,8 +4017,8 @@ INT32 CHostXFS::xfs_drewinddir(HOST_DIRHANDLE *dirh, uint16_t drv)
  *
  * @brief For Dclosedir(), close the directory handle
  *
- * @param[in]  dirh      directory handle from Dopendir()
- * @param[in]  drv       Atari drive number 0..31
+ * @param[in]  dirh             directory handle from Dopendir()
+ * @param[in]  drv              Atari drive number 0..31
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or negative error code
@@ -4098,6 +4098,70 @@ INT32 CHostXFS::xfs_dclosedir(HOST_DIRHANDLE *dirh, uint16_t drv)
  *
  * @brief For Dpathconf(), get information about the path
  *
+ * @param[in]  dd               Atari directory descriptor
+ * @param[in]  which            sub-function code
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ * @note which =
+ *        -1:   max. legal value for n in Dpathconf(n)
+ *         0:   internal limit on the number of open files
+ *         1:   max. number of links to a file
+ *         2:   max. length of a full path name
+ *         3:   max. length of an individual file name
+ *         4:   number of bytes that can be written atomically
+ *         5:   information about file name truncation
+ *              0 = File names are never truncated; if the file name in any system call affecting
+ *                  this directory exceeds the maximum length (returned by mode 3), then the
+ *                  error value ERANGE is returned from that system call.
+ *
+ *              1 = File names are automatically truncated to the maximum length.
+ *
+ *              2 = File names are truncated according to DOS rules, i.e. to a
+ *                  maximum 8 character base name and a maximum 3 character extension.
+ *         6:   0 = case sensitive
+ *              1 = not case sensitive, always uppercase
+ *              2 = not case sensitive, uppercase and lowercase
+ *         7:   Information about supported attributes and modes
+ *         8:   information about valid fields in in XATTR
+ *
+ *      If any  of these items are unlimited, then 0x7fffffffL is
+ *      returned.
+ *
+ * @note Symbolic links already have been resolved in path2DD (hopefully...)
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_dpathconf_NG(HOSTXFS_DD *dd, uint16_t which, uint8_t *addrOffset68k)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u, which = %u)", drv, which);
+
+    switch(which)
+    {
+        case DP_MAXREQ:      return DP_XATTRFIELDS ;
+        case DP_IOPEN:       return 100;    // ???
+        case DP_MAXLINKS:    return 1;
+        case DP_PATHMAX:     return 128;
+        case DP_NAMEMAX:     return (drv_longNames[drv]) ? 63 : 12;     // TODO: why 63? Configurable?
+        case DP_ATOMIC:      return 512;    // ???
+        case DP_TRUNC:       return (drv_longNames[drv]) ? DP_AUTOTRUNC : DP_DOSTRUNC;
+        case DP_CASE:        return (drv_longNames[drv]) ? ((drv_caseInsens[drv]) ? DP_CASEINSENS : DP_CASESENS) : DP_CASECONV;
+        case DP_MODEATTR:    return F_RDONLY + F_SUBDIR + F_ARCHIVE + F_HIDDEN +
+                                    DP_FT_DIR + DP_FT_REG + DP_FT_LNK;
+        case DP_XATTRFIELDS: return DP_INDEX + DP_DEV + DP_NLINK + DP_BLKSIZE +
+                                    DP_SIZE + DP_NBLOCKS + DP_CTIME + DP_MTIME;
+    }
+    return EINVFN;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Dpathconf(), get information about the path
+ *
  * @param[in]  drv       Atari drive number 0..31
  * @param[in]  dd        Atari directory descriptor
  * @param[in]  which     sub-function code
@@ -4153,6 +4217,65 @@ INT32 CHostXFS::xfs_dpathconf(uint16_t drv, MXFSDD *dd, uint16_t which)
                                     DP_SIZE + DP_NBLOCKS + DP_CTIME + DP_MTIME;
     }
     return EINVFN;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief For Dfree(), get volume usage information
+ *
+ * @param[in]  dd               Atari directory descriptor
+ * @param[out] data             free,total,secsiz,clsiz
+ * @param[in]  addrOffset68k    Host address of 68k memory
+ *
+ * @return E_OK or negative error code
+ *
+ * @note Symbolic links already have been resolved in path2DD (hopefully...)
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::xfs_dfree_NG(HOSTXFS_DD *dd, UINT32_BE data[4], uint8_t *addrOffset68k)
+{
+    GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
+    XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
+    GET_DRV_68K_CHG(drv, dmd->d_drive);
+    DebugInfo2("(drv = %u)", drv);
+
+    struct statvfs buf;
+    if (statvfs(drv_host_path[drv], &buf) != 0)
+    {
+        return CConversion::host2AtariError(errno);
+    }
+
+    //
+    // saturate 32-bit unsigned overflow
+    //
+
+    uint32_t num_free_blocks  = (buf.f_bavail >= 0x100000000) ? -1 : (uint32_t) buf.f_bavail;
+    uint32_t num_total_blocks = (buf.f_blocks >= 0x100000000) ? -1 : (uint32_t) buf.f_blocks;
+    uint32_t block_size       = (buf.f_frsize >= 0x100000000) ? -1 : (uint32_t) buf.f_frsize;
+
+    if (block_size == 0)
+    {
+        DebugError2("() -- Host blocksize reported as zero. Assume 512.");
+        block_size = 512;
+    }
+
+    if (buf.f_bavail > num_free_blocks)
+    {
+        DebugWarning2("() -- number of free blocks saturated from %llu to %u", buf.f_bavail, num_free_blocks);
+    }
+    if (buf.f_blocks > num_total_blocks)
+    {
+        DebugWarning2("() -- number of total blocks saturated from %llu to %u", buf.f_blocks, num_total_blocks);
+    }
+
+    data[0] = htobe32(num_free_blocks);     // # free blocks
+    data[1] = htobe32(num_total_blocks);    // # total blocks
+    data[2] = htobe32(block_size);          // sector size in bytes
+    data[3] = htobe32(1);                   // sectors per cluster
+
+    DebugInfo2("() -> E_OK");
+    return E_OK;
 }
 
 
@@ -5460,23 +5583,16 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct dpathconfparm
             {
-                UINT16 drv;
-                UINT32 dd;    // MXFSDD *
-                UINT16 which;
+                PTR32_BE dd;        // HOSTXFS_DD *
+                UINT16_BE which;
             } __attribute__((packed));
             dpathconfparm *pdpathconfparm = (dpathconfparm *) params;
-            uint32_t dd = be32toh(pdpathconfparm->dd);
-            if (dd >= mem68kSize)
-            {
-                DebugError2("() - Dpathconf parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pdpathconfparm->dd)
 
-            doserr = xfs_dpathconf(
-                    be16toh(pdpathconfparm->drv),
-                    (MXFSDD *) (addrOffset68k + dd),
-                    be16toh(pdpathconfparm->which)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            uint16_t which = be16toh(pdpathconfparm->which);
+
+            doserr = xfs_dpathconf_NG(dd, which, addrOffset68k);
             break;
         }
 
@@ -5484,23 +5600,17 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
         {
             struct dfreeparm
             {
-                UINT16 drv;
-                INT32 dirID;
-                UINT32 data;    // UINT32 data[4]
+                PTR32_BE dd;        // HOSTXFS_DD *
+                PTR32_BE data;    // UINT32 data[4]
             } __attribute__((packed));
             dfreeparm *pdfreeparm = (dfreeparm *) params;
-            uint32_t data = be32toh(pdfreeparm->data);
-            if (data >= mem68kSize)
-            {
-                DebugError2("() - Dfree parameter pointer(s) outside memory range");
-                return TOS_EINVAL;
-            }
+            GET_PTR_NZ_68K(dd68k, pdfreeparm->dd)
+            GET_PTR_NZ_68K(data68k, pdfreeparm->data)
 
-            doserr = xfs_dfree(
-                    be16toh(pdfreeparm->drv),
-                    pdfreeparm->dirID,
-                    (UINT32 *) (addrOffset68k + data)
-                    );
+            HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
+            UINT32_BE *data = (UINT32_BE *) (addrOffset68k + data68k);
+
+            doserr = xfs_dfree_NG(dd, data, addrOffset68k);
 #ifdef DEBUG_VERBOSE
             __dump((const unsigned char *) (AdrOffset68k + CFSwapInt32BigToHost(pdfreeparm->data)), 16);
 #endif

@@ -315,7 +315,9 @@ class CHostXFS
     INT32 xfs_drewinddir(HOST_DIRHANDLE *dirh, uint16_t drv);
     INT32 xfs_dclosedir_NG(HOSTXFS_DHD *dirh, uint8_t *addrOffset68k);
     INT32 xfs_dclosedir(HOST_DIRHANDLE *dirh, uint16_t drv);
+    INT32 xfs_dpathconf_NG(HOSTXFS_DD *dd, uint16_t which, uint8_t *addrOffset68k);
     INT32 xfs_dpathconf(uint16_t drv, MXFSDD *dd, uint16_t which);
+    INT32 xfs_dfree_NG(HOSTXFS_DD *dd, UINT32_BE data[4], uint8_t *addrOffset68k);
     INT32 xfs_dfree(uint16_t drv, INT32 dirID, UINT32 data[4]);
     INT32 xfs_wlabel(uint16_t drv, MXFSDD *dd, const unsigned char *name);
     INT32 xfs_rlabel(uint16_t drv, MXFSDD *dd, unsigned char *name, uint16_t bufsiz);
