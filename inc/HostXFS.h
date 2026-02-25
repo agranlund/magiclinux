@@ -239,6 +239,8 @@ class CHostXFS
     static bool pathElemToDTA8p3(const unsigned char *path, unsigned char *name, bool upperCase);
     static uint16_t statbuf2attrib(const struct stat *pstat, uint16_t *p_ast_mode);
     static void statbuf2xattr(XATTR *xattr, const struct stat *statbuf);
+    INT32 read_atari_symlink(int dir_fd, uint16_t drv, const char *host_name, unsigned char *buf, uint16_t bufsiz);
+    bool handleElink(int dir_fd, uint16_t drv, const char *host_name, char *atari_target);
 
     // XFS calls
 
@@ -253,22 +255,22 @@ class CHostXFS
     (
         uint16_t mode, uint16_t drv,
         const MXFSDD *rel_dd, const char *pathname,
-        const char **remain_path, MXFSDD *symlink_dd, const char **symlink,
+        const char **remain_path, MXFSDD *symlink_dd, const char **symlink_target,
         MXFSDD *dd,
         UINT16 *dir_drive);
     INT32 xfs_path2DD_NG
     (
         HOSTXFS_DD *dd, const HOSTXFS_DD *rel_dd, const char **ppathname,
-        uint16_t mode, uint16_t *dir_drive, char **symlink,
+        uint16_t mode, uint16_t *dir_drive, char **symlink_target,
         uint8_t *addrOffset68k
     );
-    INT32 xfs_sfirst_NG(const HOSTXFS_DD *dd, const char *name, MX_DTA *dta, uint16_t attrib, char **symlink,
+    INT32 xfs_sfirst_NG(const HOSTXFS_DD *dd, const char *name, MX_DTA *dta, uint16_t attrib, char **symlink_target,
         uint8_t *addrOffset68k);
     INT32 xfs_sfirst(uint16_t drv, const MXFSDD *dd, const char *name, MX_DTA *dta, uint16_t attrib);
-    INT32 xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta, char **symlink);
+    INT32 xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta, char **symlink_target);
     INT32 xfs_snext(uint16_t drv, MX_DTA *dta);
     INT32 xfs_fopen_NG(HOSTXFS_FD *fd, const unsigned char *name, HOSTXFS_DD *dd,
-                uint16_t omode, uint16_t attrib, char **symlink,
+                uint16_t omode, uint16_t attrib, char **symlink_target,
                 uint8_t *addrOffset68k);
     INT32 xfs_fopen(const unsigned char *name, uint16_t drv, MXFSDD *dd,
                 uint16_t omode, uint16_t attrib);
@@ -280,10 +282,10 @@ class CHostXFS
     INT32 xfs_link(uint16_t drv, const unsigned char *name_from, const unsigned char *name_to,
                    MXFSDD *dd_from, MXFSDD *dd_to, uint16_t mode, uint16_t dst_drv);
     INT32 xfs_xattr_NG(HOSTXFS_DD *dd, const unsigned char *name,
-                    XATTR *xattr, uint16_t mode, char **symlink, uint8_t *addrOffset68k);
+                    XATTR *xattr, uint16_t mode, char **symlink_target, uint8_t *addrOffset68k);
     INT32 xfs_xattr(uint16_t drv, MXFSDD *dd, const unsigned char *name,
                     XATTR *xattr, uint16_t mode);
-    INT32 xfs_attrib_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr, char **symlink, uint8_t *addrOffset68k);
+    INT32 xfs_attrib_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr, char **symlink_target, uint8_t *addrOffset68k);
     INT32 xfs_attrib(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr);
     INT32 xfs_fchown_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t uid, uint16_t gid, uint8_t *addrOffset68k);
     INT32 xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t uid, uint16_t gid);
@@ -340,8 +342,9 @@ class CHostXFS
     // auxiliar functions
 
     INT32 hostpath2HostFD(uint16_t drv, HostFD *reldir, uint16_t rel_hhdl,
-                         const char *path, int flags, HostHandle_t *hhdl, uint16_t *pdir_drv);
-    int _snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DTA *dta);
+                         const char *path, int flags,
+                         HostHandle_t *hhdl, uint16_t *pdir_drv, char *symlink_target);
+    int _snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DTA *dta, char *symlink_target);
 };
 
 #endif

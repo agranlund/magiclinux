@@ -1026,7 +1026,7 @@ INT32 CHostXFS::xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
     HostFD *hostFD = HostHandles::getHostFD(hhdl);
     if (hostFD == nullptr)
     {
-        DebugWarning2("%s() -- invalid hostFD");
+        DebugWarning2("() -- invalid hostFD");
     }
     else
     {
@@ -1041,13 +1041,14 @@ INT32 CHostXFS::xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
  *
  * @brief Helper function to open a host path, relative or absolute
  *
- * @param[in]  drv          Atari drive number 0..25
- * @param[in]  reldir       relative directory or nullptr
- * @param[in]  rel_hhdl     hhdl for relative directory
- * @param[in]  path         host path
- * @param[in]  flags        O_PATH for root, otherwise O_DIRECTORY | O_RDONLY
- * @param[out] hhdl         handle to be passed to Atari
- * @param[out] dir_drv      HostXFS drive, may be different from drv in case of cross-drive symlinks
+ * @param[in]  drv              Atari drive number 0..25
+ * @param[in]  reldir           relative directory or nullptr
+ * @param[in]  rel_hhdl         hhdl for relative directory
+ * @param[in]  path             host path
+ * @param[in]  flags            O_PATH for root, otherwise O_DIRECTORY | O_RDONLY
+ * @param[out] hhdl             handle to be passed to Atari
+ * @param[out] dir_drv          HostXFS drive, may be different from drv in case of cross-drive symlinks
+ * @param[out] symlink_target   link destination string
  *
  * @return Atari error code
  *
@@ -1062,7 +1063,8 @@ INT32 CHostXFS::hostpath2HostFD
     const char *path,
     int flags,
     HostHandle_t *hhdl,
-    uint16_t *pdir_drv
+    uint16_t *pdir_drv,
+    char *symlink_target
 )
 {
     uint16_t dest_drv = drv;
@@ -1086,12 +1088,38 @@ INT32 CHostXFS::hostpath2HostFD
     }
     else
     {
+        *hhdl = HOST_HANDLE_INVALID;
+
         struct stat statbuf;
         int res = fstatat(rel_fd, path, &statbuf, AT_EMPTY_PATH);
         if (res < 0)
         {
             DebugWarning2("() : fstatat(\"%s\") -> %s", path, strerror(errno));
-            *hhdl = HOST_HANDLE_INVALID;
+
+            if (errno == ENOENT)
+            {
+                // "file not found" while following symlinks, if any.
+                // check for cross-XFS symlink
+
+                // The path might be "A.LNK/BLI/BLA", where A.LNK is a symbolic link.
+                // Also, the path might be "BIN/A.LNK/BLI", where "BIN" is a directory,
+                // and "A.LNK" points to "A:\"", and "BLI" is a directory on "A:\BLI".
+                // Procedere: reduce remaining path by removing the last element, until
+                // fstatat() succeeds. Check if the found file is a symbolic link.
+                // if yes, tell caller the number of removed path items, so that it
+                // can advance the consumed path characters:
+                // Open "C:\BIN\A.LNK\BLI" should return the descriptor for "C:\"
+                // (which is ignored, because relative links are resolved inside
+                // the HostXFS), the remaining path "\BLI" and the symbolic link
+                // target "A:\".
+
+                if (handleElink(rel_fd, drv, path, symlink_target))
+                {
+                    DebugWarning2("() -> ELINK");
+                    return ELINK;
+                }
+            }
+
             return CConversion::host2AtariError(errno);
         }
         DebugInfo2("() : dev=%d, ino=%d)", statbuf.st_dev, statbuf.st_ino);
@@ -1099,7 +1127,7 @@ INT32 CHostXFS::hostpath2HostFD
         HostFD *hostFD_exist = HostHandles::findHostFD(statbuf.st_dev, statbuf.st_ino, &nhhdl);
         if (hostFD_exist != nullptr)
         {
-             DebugInfo2("() : already opened host fd = %d", hostFD_exist->fd);
+            DebugInfo2("() : already opened host fd = %d", hostFD_exist->fd);
             *hhdl = nhhdl;
             dest_drv = hostFD_exist->drv;
             if (pdir_drv != nullptr)
@@ -1261,7 +1289,8 @@ INT32 CHostXFS::xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k)
     DebugInfo2("() : open directory \"%s\"", pathname);
 
     HostHandle_t hhdl;
-    INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY, &hhdl, nullptr);
+    INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY,
+                                 &hhdl, nullptr, nullptr);
 
     dd->dirID = hhdl;           // host endian format
     dd->vRefNum = drv;          // host endian
@@ -1322,7 +1351,8 @@ INT32 CHostXFS::xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchang
     DebugInfo2("() : open directory \"%s\"", pathname);
 
     HostHandle_t hhdl;
-    INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY, &hhdl, nullptr);
+    INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY,
+                                     &hhdl, nullptr, nullptr);
 
     dd->dirID = hhdl;           // host endian format
     dd->vRefNum = drv;          // host endian
@@ -1400,7 +1430,7 @@ INT32 CHostXFS::xfs_drv_close(uint16_t drv, uint16_t mode)
  * @param[in,out]  ppathname        Atari path, in: search this, out: remaining path
  * @param[in]      mode             0: pathname is a file, 1: pathname is a directory
  * @param[in,out]  dir_drive        destination drive, only set for intra-HostXFS-cross-drive links!
- * @param[out]     symlink          link destination string (currently unused, necessary for links to other XFSs)
+ * @param[out]     symlink_target   link destination string
  * @param[in]      addrOffset68k    Host address of 68k memory
  *
  * @note <symlink> is only evaluated in case the function returns ELINK.
@@ -1418,7 +1448,7 @@ INT32 CHostXFS::xfs_drv_close(uint16_t drv, uint16_t mode)
 INT32 CHostXFS::xfs_path2DD_NG
 (
     HOSTXFS_DD *dd, const HOSTXFS_DD *rel_dd, const char **ppathname,
-    uint16_t mode, uint16_t *dir_drive, char **symlink,
+    uint16_t mode, uint16_t *dir_drive, char **symlink_target,
     uint8_t *addrOffset68k
 )
 {
@@ -1466,14 +1496,15 @@ INT32 CHostXFS::xfs_path2DD_NG
     HostFD *rel_hostFD = HostHandles::getHostFD(hhdl_rel);
     if (rel_hostFD == nullptr)
     {
-        DebugWarning2("%s() -> EINTRN");
+        DebugWarning2("() -> EINTRN");
         return EINTRN;
     }
 
     // O_PATH or O_DIRECTORY | O_RDONLY?
     HostHandle_t hhdl;
     uint16_t dest_drv;      // cross-drive link?
-    INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY, &hhdl, &dest_drv);
+    INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY,
+                                     &hhdl, &dest_drv, *symlink_target);
 
     /*
     // Note that O_DIRECTORY is essential, otherwise fdopendir() will refuse
@@ -1502,9 +1533,6 @@ INT32 CHostXFS::xfs_path2DD_NG
         *dir_drive = dest_drv;      // intra-XFS symlink points to different drive
     }
 
-    // dummy, no symlink handling
-    *symlink = (char *) pathname + strlen(pathname);
-
     /*
     DebugWarning("Atari interrupts disabled for debugging. Remove this later!");
     extern bool CMagiC__sNoAtariInterrupts;
@@ -1530,7 +1558,7 @@ INT32 CHostXFS::xfs_path2DD_NG
  * @param[in]  pathname     Atari path
  * @param[out] remain_path  remaining path after evaluation, i.e. filename if mode=1, or after symlink
  * @param[out] symlink_dd   directory of the first symbolic link in the path
- * @param[out] symlink      link destination as Pascal string, on even address, 16-bit for length
+ * @param[out] symlink_target   link destination as Pascal string, on even address, 16-bit for length
  * @param[out] dd           if success, this structure describes the opened directory
  * @param[out] dir_drive    normally drv (Attention: convert to big-endian!)
  *
@@ -1564,7 +1592,7 @@ INT32 CHostXFS::xfs_path2DD
 (
     uint16_t mode,
     uint16_t drv, const MXFSDD *rel_dd, const char *pathname,
-    const char **remain_path, MXFSDD *symlink_dd, const char **symlink,
+    const char **remain_path, MXFSDD *symlink_dd, const char **symlink_target,
     MXFSDD *dd,
     UINT16 *dir_drive
 )
@@ -1610,14 +1638,15 @@ INT32 CHostXFS::xfs_path2DD
     HostFD *rel_hostFD = HostHandles::getHostFD(hhdl_rel);
     if (rel_hostFD == nullptr)
     {
-        DebugWarning2("%s() -> EINTRN");
+        DebugWarning2("() -> EINTRN");
         return EINTRN;
     }
 
     // O_PATH or O_DIRECTORY | O_RDONLY?
     HostHandle_t hhdl;
     uint16_t dest_drv;      // cross-drive link?
-    INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY, &hhdl, &dest_drv);
+    INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY,
+                                     &hhdl, &dest_drv, nullptr);
 
     /*
     // Note that O_DIRECTORY is essential, otherwise fdopendir() will refuse
@@ -1644,7 +1673,7 @@ INT32 CHostXFS::xfs_path2DD
     *dir_drive = htobe16(dest_drv);  // big endian
 
     // dummy, no symlink handling
-    *symlink = pathname + strlen(pathname);
+    *symlink_target = pathname + strlen(pathname);
     symlink_dd->dirID = -1;
     symlink_dd->vRefNum = dd->vRefNum;
 
@@ -1674,12 +1703,12 @@ INT32 CHostXFS::xfs_path2DD
  * @param[in]  entry        directory entry
  * @param[out] dta          file found and internal data for Fsnext
  *
- * @return 0: found, 1: mismatch, <0: error
+ * @return 0: found, 1: mismatch, 2: symbolic link, <0: error
  *
  * @note The drive number is needed to determine, if the file system is case-insensitive
  *
  ************************************************************************************************/
-int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DTA *dta)
+int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DTA *dta, char *symlink_target)
 {
     unsigned char atariname[256];   // long filename in Atari charset
     unsigned char dosname[14];      // internal, 8+3
@@ -1704,8 +1733,24 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
     if (fd < 0)
     {
         DebugWarning2("() : openat(\"%s\") -> %s", entry->d_name, strerror(errno));
+
+        if (errno == ENOENT)
+        {
+            // "file not found" while following symlinks, if any.
+            // check for cross-XFS symlink
+
+            if (handleElink(dir_fd, drv, entry->d_name, symlink_target))
+            {
+                // It is essential to fill out the name here, because the caller shall get the
+                // name of the link, not the name of the link target.
+                hostFnameToAtariFname8p3(entry->d_name, (unsigned char *) dta->dta_name, convUpper);
+                return 2;
+            }
+        }
+
         return -3;
     }
+
     struct stat statbuf;
     int ret = fstat(fd, &statbuf);
     close(fd);
@@ -1718,7 +1763,7 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
     /*
     * Now as we have the statbuf, we can ignore entry->d_type, which can be a symbolic link,
     * and derive the Atari attrib from statbuf.
-    * The finally run the matching test.
+    * Then finally run the matching test.
     */
     dosname[11] = statbuf2attrib(&statbuf, nullptr);
     if (!filename8p3_match(dta->sname, (char *) dosname, convUpper))
@@ -1785,7 +1830,7 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
  * @param[in]  name             search pattern in 8+3 name scheme
  * @param[out] dta              file found and internal data for Fsnext
  * @param[out] attrib           search attributes
- * @param[out] symlink          pointer to symlink buffer
+ * @param[out] symlink_target   pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return 0 for OK, ELINK for symbolic link or negative error code
@@ -1797,11 +1842,10 @@ INT32 CHostXFS::xfs_sfirst_NG
     const char *name,
     MX_DTA *dta,
     uint16_t attrib,
-    char **symlink,
+    char **symlink_target,
     uint8_t *addrOffset68k
 )
 {
-    *symlink = nullptr;     // TODO: support
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
     GET_DRV_68K_CHG(drv, dmd->d_drive);
@@ -1852,7 +1896,13 @@ INT32 CHostXFS::xfs_sfirst_NG
             break;  // end of directory
         }
 
-        int match = _snext(drv, dir_fd, entry, dta);
+        int match = _snext(drv, dir_fd, entry, dta, *symlink_target);
+        if (match == 2)
+        {
+            DebugWarning2("() -> ELINK");
+            return ELINK;
+        }
+
         if (match == 0)
         {
             // directory entry matches search pattern
@@ -1952,7 +2002,7 @@ INT32 CHostXFS::xfs_sfirst
             break;  // end of directory
         }
 
-        int match = _snext(drv, dir_fd, entry, dta);
+        int match = _snext(drv, dir_fd, entry, dta, nullptr);
         if (match == 0)
         {
             // directory entry matches search pattern
@@ -1986,16 +2036,15 @@ INT32 CHostXFS::xfs_sfirst
  *
  * @brief For Fsnext() : scan a directory for the next matching entry
  *
- * @param[in]  dmd          Atari drive media descriptor
- * @param[out] dta          file found and internal data for Fsnext
- * @param[out] symlink      pointer to symlink buffer
+ * @param[in]  dmd              Atari drive media descriptor
+ * @param[out] dta              file found and internal data for Fsnext
+ * @param[out] symlink_target   pointer to symlink buffer
  *
  * @return 0 for OK, ELINK for symbolic link or negative error code
  *
  ************************************************************************************************/
-INT32 CHostXFS::xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta, char **symlink)
+INT32 CHostXFS::xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta, char **symlink_target)
 {
-    *symlink = nullptr;     // TODO: support
     GET_DRV_68K_CHG(drv, dmd->d_drive);
     DebugInfo2("(drv = %u)", drv);
     (void) dta;
@@ -2028,7 +2077,12 @@ INT32 CHostXFS::xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta, char **symlink)
             break;  // end of directory
         }
 
-        int match = _snext(drv, dup_fd, entry, dta);
+        int match = _snext(drv, dup_fd, entry, dta, *symlink_target);
+        if (match == 2)
+        {
+            DebugWarning2("() -> ELINK");
+            return ELINK;
+        }
         if (match == 0)
         {
             //long pos = telldir(dir);
@@ -2095,7 +2149,7 @@ INT32 CHostXFS::xfs_snext(uint16_t drv, MX_DTA *dta)
             break;  // end of directory
         }
 
-        int match = _snext(drv, dup_fd, entry, dta);
+        int match = _snext(drv, dup_fd, entry, dta, nullptr);
         if (match == 0)
         {
             //long pos = telldir(dir);
@@ -2127,7 +2181,7 @@ INT32 CHostXFS::xfs_snext(uint16_t drv, MX_DTA *dta)
  * @param[in]  dd               directory, search here
  * @param[in]  omode            bit mask, see OM_RPERM and _ATARI_O_... bits
  * @param[out] attrib           attribute of new file in case O_CREAT bit is set
- * @param[out] symlink          pointer to symlink buffer
+ * @param[out] symlink_target   pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or 32-bit negative error code
@@ -2135,7 +2189,6 @@ INT32 CHostXFS::xfs_snext(uint16_t drv, MX_DTA *dta)
  * @note For historical reasons the file handle must fit to 16-bits, because the structure
  *       MAC_FD designed for MagiCMac only reserves space for a classic MacOS refNum.
  * @note The Atari part of the file system driver sets fd.mod_tdate_dirty to FALSE.
- * TODO: Symlink handling
  *
  ************************************************************************************************/
 INT32 CHostXFS::xfs_fopen_NG
@@ -2145,11 +2198,10 @@ INT32 CHostXFS::xfs_fopen_NG
     HOSTXFS_DD *dd,
     uint16_t omode,
     uint16_t attrib,
-    char **symlink,
+    char **symlink_target,
     uint8_t *addrOffset68k
 )
 {
-    *symlink = nullptr;     // TODO: support
     (void) attrib;
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
@@ -2226,6 +2278,19 @@ INT32 CHostXFS::xfs_fopen_NG
     if (file_hostFD->fd < 0)
     {
         DebugWarning2("() : openat(\"%s\") -> %s", host_name, strerror(errno));
+
+        if (errno == ENOENT)
+        {
+            // "file not found" while following symlinks, if any.
+            // check for cross-XFS symlink
+
+            if (handleElink(dir_fd, drv, host_name, *symlink_target))
+            {
+                DebugWarning2("() -> ELINK");
+                return ELINK;
+            }
+        }
+
         return CConversion::host2AtariError(errno);
     }
     DebugInfo2("() - host fd %d", file_hostFD->fd);
@@ -2772,13 +2837,70 @@ void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
 
 /** **********************************************************************************************
  *
+ * @brief Helper ELINK handling, return symbolic link to MagiC kernel for further processing
+ *
+ * @param[in]  dir_fd       host directory file descriptor
+ * @param[in]  drv          Atari drive
+ * @param[in]  pxattr       filename, already converted from Atari to host
+ * @param[out] atari_target store symbolic here. Attention: see note below!
+ *
+ * @note The length of the symbolic link includes the trailing NUL and must be rounded up to
+ *       an even number. The length must be stored first, as 16-bit big-endian, followed by
+ *       the target string, including NUL.
+ *
+ ************************************************************************************************/
+bool CHostXFS::handleElink(int dir_fd, uint16_t drv, const char *host_name, char *atari_target)
+{
+    struct stat statbuf;
+    if (!fstatat(dir_fd, host_name, &statbuf, AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW) &&
+        ((statbuf.st_mode & S_IFMT) == S_IFLNK))
+    {
+        // Symbolic link found. Read and convert to Atari format.
+
+        char buf[1024];
+        if (!read_atari_symlink(dir_fd, drv, host_name, (unsigned char *) buf, sizeof(buf)))
+        {
+            if (isAtariPath(buf))
+            {
+                DebugWarning2("() : Atari symlink target = \"%s\"", buf);
+                unsigned len = (strlen(buf) + 2) & ~1;  // including NUL, round up to even number
+                char *dst = atari_target;
+                if ((dst != nullptr) && (len <= 256))
+                {
+                    // return symbolic link target as string to MagiC kernel
+                    // Note that this a kind of Pascal string, whose first two
+                    // bytes contain the string length
+
+                    *dst++ = len >> 8;      // upper byte of length
+                    *dst++ = (char) len;    // lower byte of length
+                    memcpy(dst, buf, len);
+                    return true;
+                }
+                else
+                {
+                    DebugError2("() : cannot return symbolic link");
+                }
+            }
+            else
+            {
+                DebugWarning2("() : host symlink target = \"%s\"", buf);
+            }
+        }
+    }
+
+    return false;
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief For Fxattr() - get information about a file without opening it
  *
  * @param[in]  dd           directory, search here
  * @param[in]  name         filename, can be long or 8+3
  * @param[out] xattr        structure to be filled
  * @param[in]  mode         0: follow symlinks, otherwise do not follow
- * @param[out] symlink      pointer to symlink buffer
+ * @param[out] symlink_target    pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or 32-bit negative error code
@@ -2790,11 +2912,10 @@ INT32 CHostXFS::xfs_xattr_NG
    const unsigned char *name,
    XATTR *xattr,
    uint16_t mode,
-   char **symlink,
+   char **symlink_target,
    uint8_t *addrOffset68k
 )
 {
-    *symlink = nullptr;     // TODO: support
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
     GET_DRV_68K_CHG(drv, dmd->d_drive);
@@ -2818,10 +2939,23 @@ INT32 CHostXFS::xfs_xattr_NG
 #endif
 
     struct stat statbuf;
+
     int res = fstatat(dir_fd, host_name, &statbuf, flags);
     if (res < 0)
     {
         DebugWarning2("() : fstatat(%s) -> %s", host_name, strerror(errno));
+        if ((errno == ENOENT) && (mode == 0))
+        {
+            // "file not found" while following symlinks, if any.
+            // check for cross-XFS symlink
+
+            if (handleElink(dir_fd, drv, host_name, *symlink_target))
+            {
+                DebugWarning2("() -> ELINK");
+                return ELINK;
+            }
+        }
+
         memset(xattr, 0, sizeof(*xattr));
         return CConversion::host2AtariError(errno);
     }
@@ -2893,15 +3027,17 @@ INT32 CHostXFS::xfs_xattr
  *
  * @brief For Fattrib() - get or set information about a file without opening it
  *
- * @param[in]  drv          Atari drive number 0..25
- * @param[in]  dd           directory, search here
- * @param[in]  name         filename, can be long or 8+3
- * @param[in]  rwflag       0: read, otherwise: write
- * @param[in]  attr         attribute to write if rwflag > 0
- * @param[out] symlink      pointer to symlink buffer
+ * @param[in]  drv              Atari drive number 0..25
+ * @param[in]  dd               directory, search here
+ * @param[in]  name             filename, can be long or 8+3
+ * @param[in]  rwflag           0: read, otherwise: write
+ * @param[in]  attr             attribute to write if rwflag > 0
+ * @param[out] symlink_target          pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or 32-bit negative error code
+ *
+ * @note Contrary to Fxattr(), this old function ALWAYS follows symbolic links.
  *
  * @note We can set or reset the F_RDONLY atribute, but nothing else. Contrary to the Atari,
  *       this should also work on folders.
@@ -2913,11 +3049,10 @@ INT32 CHostXFS::xfs_attrib_NG
     const unsigned char *name,
     uint16_t rwflag,
     uint16_t attr,
-    char **symlink,
+    char **symlink_target,
     uint8_t *addrOffset68k
 )
 {
-    *symlink = nullptr;     // TODO: support
     GET_PTR_NZ_68K(dmd68k, dd->dd_dmd)
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
     GET_DRV_68K_CHG(drv, dmd->d_drive);
@@ -2935,6 +3070,19 @@ INT32 CHostXFS::xfs_attrib_NG
     if (res < 0)
     {
         DebugWarning2("() : fstatat() -> %s", strerror(errno));
+
+        if (errno == ENOENT)
+        {
+            // "file not found" while following symlinks, if any.
+            // check for cross-XFS symlink
+
+            if (handleElink(dir_fd, drv, host_name, *symlink_target))
+            {
+                DebugWarning2("() -> ELINK");
+                return ELINK;
+            }
+        }
+
         return CConversion::host2AtariError(errno);
     }
 
@@ -4588,6 +4736,58 @@ INT32 CHostXFS::xfs_symlink(uint16_t drv, MXFSDD *dd, const unsigned char *name,
 
 /** **********************************************************************************************
  *
+ * @brief Helper for Freadlink() and ELINK handling
+ *
+ * @param[in]  dir_fd           host directory handle
+ * @param[in]  drv              Atari drive
+ * @param[in]  host_name        name of a symbolic link
+ * @param[out] buf              read buffer
+ * @param[in]  bufsiz           size of read buffer
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::read_atari_symlink
+(
+    int dir_fd,
+    uint16_t drv,
+    const char *host_name,
+    unsigned char *buf,
+    uint16_t bufsiz
+)
+{
+    char host_target[1024];
+    int nbytes = readlinkat(dir_fd, host_name, host_target, sizeof(host_target) - 1);
+    if (nbytes < 0)
+    {
+        DebugError2("() : readlinkat(\"%s\") -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+    host_target[nbytes] = '\0';
+    if (nbytes == sizeof(host_target) - 1)
+    {
+        DebugWarning2("() : The symlink target probably was truncated: \"%s\"", host_target);
+    }
+
+    // convert host path to Atari path
+    DebugWarning2("() -- host target: %s", host_target);
+    if (hostPath2AtariPath(host_target, drv, (unsigned char *) buf, bufsiz) < 0)
+    {
+        DebugError2("() : cannot convert host path \"%s\" to Atari path", host_target);
+        if (bufsiz < strlen(host_target) + 1)
+        {
+            return ATARIERR_ERANGE;  // buffer too small
+        }
+        strcpy((char *) buf, host_target);   // just copy host path
+    }
+    DebugWarning2("() -- Atari target: %s", buf);
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief For Freadlink(), get the destination a symbolic link is pointing to
  *
  * @param[in]  dd               Atari directory descriptor
@@ -4616,33 +4816,8 @@ INT32 CHostXFS::xfs_readlink_NG
 
     CONV8p3(drv, name, host_name)
 
-    char host_target[1024];
-    int nbytes = readlinkat(dir_fd, host_name, host_target, sizeof(host_target) - 1);
-    if (nbytes < 0)
-    {
-        DebugError2("() : readlinkat(\"%s\") -> %s", host_name, strerror(errno));
-        return CConversion::host2AtariError(errno);
-    }
-    host_target[nbytes] = '\0';
-    if (nbytes == sizeof(host_target) - 1)
-    {
-        DebugWarning2("() : The symlink target probably was truncated: \"%s\"", host_target);
-    }
-
-    // convert host path to Atari path
-    DebugWarning2("() -- host target: %s", host_target);
-    if (hostPath2AtariPath(host_target, drv, (unsigned char *) buf, bufsiz) < 0)
-    {
-        DebugError2("() : cannot convert host path \"%s\" to Atari path", host_target);
-        if (bufsiz < strlen(host_target) + 1)
-        {
-            return ATARIERR_ERANGE;  // buffer too small
-        }
-        strcpy((char *) buf, host_target);   // just copy host path
-    }
-    DebugWarning2("() -- Atari target: %s", buf);
-
-    return E_OK;
+    INT32 atariErr = read_atari_symlink(dir_fd, drv, host_name, buf, bufsiz);
+    return atariErr;
 }
 
 
@@ -5531,7 +5706,7 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE pathname;      // [in,out] char *
                 UINT16_BE mode;
                 UINT16_BE dir_drive;    // [out]
-                PTR32_BE symlink;       // [out] char *
+                PTR32_BE symlink_target;       // [out] char *
             } __attribute__((packed));
 
             //
@@ -5542,18 +5717,18 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
             GET_PTR_NZ_68K(dd68k, ppath2DDparm->dd)
             GET_PTR_NZ_68K(rel_dd68k, ppath2DDparm->rel_dd)
             GET_PTR_NZ_68K(pathname68k, ppath2DDparm->pathname)
-            GET_PTR_68K(symlink68k, ppath2DDparm->symlink)
+            GET_PTR_68K(symlink68k, ppath2DDparm->symlink_target)
 
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             HOSTXFS_DD *rel_dd = (HOSTXFS_DD *) (addrOffset68k + rel_dd68k);
             const char *pathname = (const char *) (addrOffset68k + pathname68k);
-            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
+            char *symlink_target = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
             uint16_t dir_drive = be16toh(ppath2DDparm->dir_drive);  // should be 0xffff
 
             doserr = xfs_path2DD_NG(
                     dd, rel_dd, &pathname,
                     be16toh(ppath2DDparm->mode),  &dir_drive,
-                    &symlink, addrOffset68k);
+                    &symlink_target, addrOffset68k);
 
             //
             // output parameters
@@ -5561,7 +5736,7 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
 
             ppath2DDparm->pathname = htobe32((uint32_t) ((uint8_t *) pathname - addrOffset68k));
             ppath2DDparm->dir_drive = htobe16(dir_drive);
-            ppath2DDparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
+            ppath2DDparm->symlink_target = (symlink_target == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink_target - addrOffset68k));
             break;
         }
 
@@ -5573,27 +5748,27 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE name;          // char *
                 PTR32_BE dta;           // MAC_DTA *
                 UINT16_BE attrib;
-                PTR32_BE symlink;       // [out] char *
+                PTR32_BE symlink_target;       // [out] char *
             } __attribute__((packed));
             sfirstparm *psfirstparm = (sfirstparm *) params;
             GET_PTR_NZ_68K(dd68k, psfirstparm->dd)
             GET_PTR_NZ_68K(name68k, psfirstparm->name)
             GET_PTR_NZ_68K(dta68k, psfirstparm->dta)
-            GET_PTR_68K(symlink68k, psfirstparm->symlink)
+            GET_PTR_68K(symlink68k, psfirstparm->symlink_target)
 
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             const char *name = (const char *) (addrOffset68k + name68k);
             MX_DTA *dta = (MX_DTA *) (addrOffset68k + dta68k);
             uint16_t attrib = be16toh(psfirstparm->attrib);
-            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
+            char *symlink_target = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_sfirst_NG(dd, name, dta, attrib, &symlink, addrOffset68k);
+            doserr = xfs_sfirst_NG(dd, name, dta, attrib, &symlink_target, addrOffset68k);
 
             //
             // output parameters
             //
 
-            psfirstparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
+            psfirstparm->symlink_target = (symlink_target == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink_target - addrOffset68k));
             break;
         }
 
@@ -5603,24 +5778,24 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
             {
                 PTR32_BE dta;           // MAC_DTA *
                 PTR32_BE dmd;           // DMD *
-                PTR32_BE symlink;       // [out] char *
+                PTR32_BE symlink_target;       // [out] char *
             } __attribute__((packed));
             snextparm *psnextparm = (snextparm *) params;
             GET_PTR_NZ_68K(dmd68k, psnextparm->dmd)
             GET_PTR_NZ_68K(dta68k, psnextparm->dta)
-            GET_PTR_68K(symlink68k, psnextparm->symlink)
+            GET_PTR_68K(symlink68k, psnextparm->symlink_target)
 
             XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
             MX_DTA *dta = (MX_DTA *) (addrOffset68k + dta68k);
-            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
+            char *symlink_target = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_snext_NG(dmd, dta, &symlink);
+            doserr = xfs_snext_NG(dmd, dta, &symlink_target);
 
             //
             // output parameters
             //
 
-            psnextparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
+            psnextparm->symlink_target = (symlink_target == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink_target - addrOffset68k));
             break;
         }
 
@@ -5633,28 +5808,28 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE dd;            // HOSTXFS_DD *
                 UINT16_BE omode;
                 UINT16_BE attrib;
-                PTR32_BE symlink;       // [out] char *
+                PTR32_BE symlink_target;       // [out] char *
             } __attribute__((packed));
             fopenparm *pfopenparm = (fopenparm *) params;
             GET_PTR_NZ_68K(fd68k, pfopenparm->fd)
             GET_PTR_NZ_68K(dd68k, pfopenparm->dd)
             GET_PTR_NZ_68K(name68k, pfopenparm->name)
-            GET_PTR_68K(symlink68k, pfopenparm->symlink)
+            GET_PTR_68K(symlink68k, pfopenparm->symlink_target)
 
             HOSTXFS_FD *fd = (HOSTXFS_FD *) (addrOffset68k + fd68k);
             const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             uint16_t omode = be16toh(pfopenparm->omode);
             uint16_t attrib = be16toh(pfopenparm->attrib);
-            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
+            char *symlink_target = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_fopen_NG(fd, name, dd, omode, attrib, &symlink, addrOffset68k);
+            doserr = xfs_fopen_NG(fd, name, dd, omode, attrib, &symlink_target, addrOffset68k);
 
             //
             // output parameters
             //
 
-            pfopenparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
+            pfopenparm->symlink_target = (symlink_target == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink_target - addrOffset68k));
             break;
         }
 
@@ -5710,27 +5885,29 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE name;          // char *
                 PTR32_BE xattr;         // XATTR *
                 UINT16_BE mode;
-                PTR32_BE symlink;       // [out] char *
+                PTR32_BE symlink_target;       // [out] char *
             } __attribute__((packed));
             xattrparm *pxattrparm = (xattrparm *) params;
             GET_PTR_NZ_68K(dd68k, pxattrparm->dd)
             GET_PTR_NZ_68K(name68k, pxattrparm->name)
             GET_PTR_NZ_68K(xattr68k, pxattrparm->xattr)
-            GET_PTR_68K(symlink68k, pxattrparm->symlink)
+            GET_PTR_68K(symlink68k, pxattrparm->symlink_target)
 
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
             XATTR * xattr = (XATTR *) (addrOffset68k + xattr68k);
             uint16_t mode = be16toh(pxattrparm->mode);
-            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
+            char *symlink_target = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_xattr_NG(dd, name, xattr, mode, &symlink, addrOffset68k);
+            doserr = xfs_xattr_NG(dd, name, xattr, mode, &symlink_target, addrOffset68k);
 
             //
             // output parameters
             //
 
-            pxattrparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
+            // just in case the function changed the address of the symbolic link,
+            // but maybe we should omit that...
+            pxattrparm->symlink_target = (symlink_target == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink_target - addrOffset68k));
             break;
         }
 
@@ -5742,26 +5919,26 @@ INT32 CHostXFS::XFSFunctions_NG(UINT32 param, uint8_t *addrOffset68k)
                 PTR32_BE name;          // char *
                 UINT16_BE rwmode;
                 UINT16_BE attr;
-                PTR32_BE symlink;       // [out] char *
+                PTR32_BE symlink_target;       // [out] char *
             } __attribute__((packed));
             attribparm *pattribparm = (attribparm *) params;
             GET_PTR_NZ_68K(dd68k, pattribparm->dd)
             GET_PTR_NZ_68K(name68k, pattribparm->name)
-            GET_PTR_68K(symlink68k, pattribparm->symlink)
+            GET_PTR_68K(symlink68k, pattribparm->symlink_target)
 
             HOSTXFS_DD *dd = (HOSTXFS_DD *) (addrOffset68k + dd68k);
             const unsigned char *name = (const unsigned char *) (addrOffset68k + name68k);
             uint16_t rwmode = be16toh(pattribparm->rwmode);
             uint16_t attr = be16toh(pattribparm->attr);
-            char *symlink = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
+            char *symlink_target = (symlink68k == 0) ? nullptr : ((char *) (addrOffset68k + symlink68k));
 
-            doserr = xfs_attrib_NG(dd, name, rwmode, attr, &symlink, addrOffset68k);
+            doserr = xfs_attrib_NG(dd, name, rwmode, attr, &symlink_target, addrOffset68k);
 
             //
             // output parameters
             //
 
-            pattribparm->symlink = (symlink == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink - addrOffset68k));
+            pattribparm->symlink_target = (symlink_target == nullptr) ? 0 : htobe32((uint32_t) ((uint8_t *) symlink_target - addrOffset68k));
             break;
         }
 
@@ -6208,12 +6385,12 @@ INT32 CHostXFS::XFSFunctions(UINT32 param, uint8_t *addrOffset68k)
                 UINT32 pathname;        // char *
                 UINT32 remain_path;        // char **
                 UINT32 symlink_dd;    // MXFSDD *
-                UINT32 symlink;        // char **
+                UINT32 symlink_target;        // char **
                 UINT32 dd;        // MXFSDD *
                 UINT32 dir_drive;
             } __attribute__((packed));
             const char *remain_path;
-            const char *symlink;
+            const char *symlink_target;
 
             path2DDparm *ppath2DDparm = (path2DDparm *) params;
             uint32_t pathname = be32toh(ppath2DDparm->pathname);
@@ -6230,7 +6407,7 @@ INT32 CHostXFS::XFSFunctions(UINT32 param, uint8_t *addrOffset68k)
                     (char *) (addrOffset68k + pathname),
                     &remain_path,
                     (MXFSDD *) (addrOffset68k + be32toh(ppath2DDparm->symlink_dd)),
-                    &symlink,
+                    &symlink_target,
                     (MXFSDD *) (addrOffset68k + be32toh(ppath2DDparm->dd)),
                     (UINT16 *) (addrOffset68k + be32toh(ppath2DDparm->dir_drive))
                     );
@@ -6239,8 +6416,8 @@ INT32 CHostXFS::XFSFunctions(UINT32 param, uint8_t *addrOffset68k)
             uint32_t emuAddr = remain_path - (char *) addrOffset68k;
             // store to result
             setAtariBE32(addrOffset68k + be32toh(ppath2DDparm->remain_path), emuAddr);
-            emuAddr = symlink - (char *) addrOffset68k;
-            setAtariBE32(addrOffset68k + be32toh(ppath2DDparm->symlink), emuAddr);
+            emuAddr = symlink_target - (char *) addrOffset68k;
+            setAtariBE32(addrOffset68k + be32toh(ppath2DDparm->symlink_target), emuAddr);
 #ifdef DEBUG_VERBOSE
             __dump((const unsigned char *) ppath2DDparm, sizeof(*ppath2DDparm));
             if (doserr >= 0)
