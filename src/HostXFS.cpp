@@ -1245,6 +1245,150 @@ INT32 CHostXFS::hostpath2HostFD
 
 /** **********************************************************************************************
  *
+ * @brief Helper for Freadlink() and ELINK handling
+ *
+ * @param[in]  dir_fd           host directory handle
+ * @param[in]  drv              Atari drive
+ * @param[in]  host_name        name of a symbolic link
+ * @param[out] buf              read buffer
+ * @param[in]  bufsiz           size of read buffer
+ *
+ * @return E_OK or negative error code
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::readAtariSymlink
+(
+    int dir_fd,
+    uint16_t drv,
+    const char *host_name,
+    unsigned char *buf,
+    uint16_t bufsiz
+)
+{
+    char host_target[1024];
+    int nbytes = readlinkat(dir_fd, host_name, host_target, sizeof(host_target) - 1);
+    if (nbytes < 0)
+    {
+        DebugError2("() : readlinkat(\"%s\") -> %s", host_name, strerror(errno));
+        return CConversion::host2AtariError(errno);
+    }
+    host_target[nbytes] = '\0';
+    if (nbytes == sizeof(host_target) - 1)
+    {
+        DebugWarning2("() : The symlink target probably was truncated: \"%s\"", host_target);
+    }
+
+    // convert host path to Atari path
+    DebugWarning2("() -- host target: %s", host_target);
+    if (hostPath2AtariPath(host_target, drv, (unsigned char *) buf, bufsiz) < 0)
+    {
+        DebugError2("() : cannot convert host path \"%s\" to Atari path", host_target);
+        if (bufsiz < strlen(host_target) + 1)
+        {
+            return ATARIERR_ERANGE;  // buffer too small
+        }
+        strcpy((char *) buf, host_target);   // just copy host path
+    }
+    DebugWarning2("() -- Atari target: %s", buf);
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Helper ELINK handling, return symbolic link to MagiC kernel for further processing
+ *
+ * @param[in]  dir_fd       host directory file descriptor
+ * @param[in]  drv          Atari drive
+ * @param[in]  pxattr       filename, already converted from Atari to host
+ * @param[out] atari_target store symbolic here. Attention: see note below!
+ *
+ * @note The length of the symbolic link includes the trailing NUL and must be rounded up to
+ *       an even number. The length must be stored first, as 16-bit big-endian, followed by
+ *       the target string, including NUL.
+ *
+ ************************************************************************************************/
+bool CHostXFS::handleElink(int dir_fd, uint16_t drv, const char *host_name, char *atari_target)
+{
+    DebugWarning2("() : Check for symlink: \"%s\"", host_name);
+
+    //
+    // loop over all path elements, until we find the symbolic link
+    //
+
+    struct stat statbuf;
+    char buf[1024];
+    const char *curr_elem = host_name;
+    while (curr_elem != nullptr)
+    {
+        const char *end_elem = strchr(curr_elem, '/');
+        if (end_elem == nullptr)
+        {
+            strcpy(buf, host_name);
+        }
+        else
+        {
+            unsigned len = end_elem - host_name;
+            memcpy(buf, host_name, len);
+            buf[len] = '\0';
+            end_elem++;
+        }
+
+        // Is the partial part valid?
+        DebugWarning2("() : check path \"%s\"", buf);
+        int ret = fstatat(dir_fd, buf, &statbuf, AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW);
+        if (ret)
+        {
+            DebugWarning2("() : invalid path \"%s\"", buf);
+            break;
+        }
+
+        if ((statbuf.st_mode & S_IFMT) == S_IFLNK)
+        {
+            // Symbolic link found. Read and convert to Atari format.
+
+            char target_buf[1024];
+            if (!readAtariSymlink(dir_fd, drv, buf, (unsigned char *) target_buf, sizeof(target_buf)))
+            {
+                if (isAtariPath(target_buf))
+                {
+                    DebugWarning2("() : Atari symlink target = \"%s\"", target_buf);
+                    unsigned len = (strlen(target_buf) + 2) & ~1;  // including NUL, round up to even number
+                    char *dst = atari_target;
+                    if ((dst != nullptr) && (len <= 256))
+                    {
+                        // return symbolic link target as string to MagiC kernel
+                        // Note that this a kind of Pascal string, whose first two
+                        // bytes contain the string length
+
+                        *dst++ = len >> 8;      // upper byte of length
+                        *dst++ = (char) len;    // lower byte of length
+                        memcpy(dst, target_buf, len);
+                        return true;
+                    }
+                    else
+                    {
+                        DebugError2("() : cannot return symbolic link");
+                        return false;
+                    }
+                }
+                else
+                {
+                    DebugWarning2("() : host symlink target = \"%s\"", target_buf);
+                }
+            }
+        }
+
+        curr_elem = end_elem;
+    }
+
+    return false;
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Open a drive, i.e. fill in a descriptor (newer variant, experimental)
  *
  * @param[in,out]  dmd              drive media descriptor
@@ -2832,63 +2976,6 @@ void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
     pxattr->reserved2 = 0;
     pxattr->reserved3[0] = 0;
     pxattr->reserved3[1] = 0;
-}
-
-
-/** **********************************************************************************************
- *
- * @brief Helper ELINK handling, return symbolic link to MagiC kernel for further processing
- *
- * @param[in]  dir_fd       host directory file descriptor
- * @param[in]  drv          Atari drive
- * @param[in]  pxattr       filename, already converted from Atari to host
- * @param[out] atari_target store symbolic here. Attention: see note below!
- *
- * @note The length of the symbolic link includes the trailing NUL and must be rounded up to
- *       an even number. The length must be stored first, as 16-bit big-endian, followed by
- *       the target string, including NUL.
- *
- ************************************************************************************************/
-bool CHostXFS::handleElink(int dir_fd, uint16_t drv, const char *host_name, char *atari_target)
-{
-    struct stat statbuf;
-    if (!fstatat(dir_fd, host_name, &statbuf, AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW) &&
-        ((statbuf.st_mode & S_IFMT) == S_IFLNK))
-    {
-        // Symbolic link found. Read and convert to Atari format.
-
-        char buf[1024];
-        if (!read_atari_symlink(dir_fd, drv, host_name, (unsigned char *) buf, sizeof(buf)))
-        {
-            if (isAtariPath(buf))
-            {
-                DebugWarning2("() : Atari symlink target = \"%s\"", buf);
-                unsigned len = (strlen(buf) + 2) & ~1;  // including NUL, round up to even number
-                char *dst = atari_target;
-                if ((dst != nullptr) && (len <= 256))
-                {
-                    // return symbolic link target as string to MagiC kernel
-                    // Note that this a kind of Pascal string, whose first two
-                    // bytes contain the string length
-
-                    *dst++ = len >> 8;      // upper byte of length
-                    *dst++ = (char) len;    // lower byte of length
-                    memcpy(dst, buf, len);
-                    return true;
-                }
-                else
-                {
-                    DebugError2("() : cannot return symbolic link");
-                }
-            }
-            else
-            {
-                DebugWarning2("() : host symlink target = \"%s\"", buf);
-            }
-        }
-    }
-
-    return false;
 }
 
 
@@ -4736,58 +4823,6 @@ INT32 CHostXFS::xfs_symlink(uint16_t drv, MXFSDD *dd, const unsigned char *name,
 
 /** **********************************************************************************************
  *
- * @brief Helper for Freadlink() and ELINK handling
- *
- * @param[in]  dir_fd           host directory handle
- * @param[in]  drv              Atari drive
- * @param[in]  host_name        name of a symbolic link
- * @param[out] buf              read buffer
- * @param[in]  bufsiz           size of read buffer
- *
- * @return E_OK or negative error code
- *
- ************************************************************************************************/
-INT32 CHostXFS::read_atari_symlink
-(
-    int dir_fd,
-    uint16_t drv,
-    const char *host_name,
-    unsigned char *buf,
-    uint16_t bufsiz
-)
-{
-    char host_target[1024];
-    int nbytes = readlinkat(dir_fd, host_name, host_target, sizeof(host_target) - 1);
-    if (nbytes < 0)
-    {
-        DebugError2("() : readlinkat(\"%s\") -> %s", host_name, strerror(errno));
-        return CConversion::host2AtariError(errno);
-    }
-    host_target[nbytes] = '\0';
-    if (nbytes == sizeof(host_target) - 1)
-    {
-        DebugWarning2("() : The symlink target probably was truncated: \"%s\"", host_target);
-    }
-
-    // convert host path to Atari path
-    DebugWarning2("() -- host target: %s", host_target);
-    if (hostPath2AtariPath(host_target, drv, (unsigned char *) buf, bufsiz) < 0)
-    {
-        DebugError2("() : cannot convert host path \"%s\" to Atari path", host_target);
-        if (bufsiz < strlen(host_target) + 1)
-        {
-            return ATARIERR_ERANGE;  // buffer too small
-        }
-        strcpy((char *) buf, host_target);   // just copy host path
-    }
-    DebugWarning2("() -- Atari target: %s", buf);
-
-    return E_OK;
-}
-
-
-/** **********************************************************************************************
- *
  * @brief For Freadlink(), get the destination a symbolic link is pointing to
  *
  * @param[in]  dd               Atari directory descriptor
@@ -4816,7 +4851,7 @@ INT32 CHostXFS::xfs_readlink_NG
 
     CONV8p3(drv, name, host_name)
 
-    INT32 atariErr = read_atari_symlink(dir_fd, drv, host_name, buf, bufsiz);
+    INT32 atariErr = readAtariSymlink(dir_fd, drv, host_name, buf, bufsiz);
     return atariErr;
 }
 

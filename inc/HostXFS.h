@@ -239,8 +239,6 @@ class CHostXFS
     static bool pathElemToDTA8p3(const unsigned char *path, unsigned char *name, bool upperCase);
     static uint16_t statbuf2attrib(const struct stat *pstat, uint16_t *p_ast_mode);
     static void statbuf2xattr(XATTR *xattr, const struct stat *statbuf);
-    INT32 read_atari_symlink(int dir_fd, uint16_t drv, const char *host_name, unsigned char *buf, uint16_t bufsiz);
-    bool handleElink(int dir_fd, uint16_t drv, const char *host_name, char *atari_target);
 
     // XFS calls
 
@@ -339,12 +337,14 @@ class CHostXFS
     INT32 dev_getline(HOSTXFS_FD *f, char *buf, INT32 size, uint16_t mode);
     INT32 dev_putc(HOSTXFS_FD *f, uint16_t mode, INT32 val);
 
-    // auxiliar functions
+    // auxiliary functions
 
     INT32 hostpath2HostFD(uint16_t drv, HostFD *reldir, uint16_t rel_hhdl,
                          const char *path, int flags,
                          HostHandle_t *hhdl, uint16_t *pdir_drv, char *symlink_target);
     int _snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DTA *dta, char *symlink_target);
+    INT32 readAtariSymlink(int dir_fd, uint16_t drv, const char *host_name, unsigned char *buf, uint16_t bufsiz);
+    bool handleElink(int dir_fd, uint16_t drv, const char *host_name, char *atari_target);
 };
 
 #endif
