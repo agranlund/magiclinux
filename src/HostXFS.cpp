@@ -1049,6 +1049,7 @@ INT32 CHostXFS::xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
  * @param[out] hhdl             handle to be passed to Atari
  * @param[out] dir_drv          HostXFS drive, may be different from drv in case of cross-drive symlinks
  * @param[out] symlink_target   link destination string
+ * @param[out] remain_len       number of characters (not bytes!) cut off to find the symbolic link
  *
  * @return Atari error code
  *
@@ -1064,10 +1065,15 @@ INT32 CHostXFS::hostpath2HostFD
     int flags,
     HostHandle_t *hhdl,
     uint16_t *pdir_drv,
-    char *symlink_target
+    char *symlink_target,
+    unsigned *remain_len
 )
 {
     uint16_t dest_drv = drv;
+    if (remain_len != nullptr)
+    {
+        *remain_len = 0;
+    }
     HostFD *hostFD = HostHandles::getFreeHostFD();   // note that this is not allocated, yet
     if (hostFD == nullptr)
     {
@@ -1096,7 +1102,8 @@ INT32 CHostXFS::hostpath2HostFD
         {
             DebugWarning2("() : fstatat(\"%s\") -> %s", path, strerror(errno));
 
-            if (errno == ENOENT)
+            // if handleElink is nullptr, symbolic links are not handled here.
+            if ((errno == ENOENT) && (symlink_target))
             {
                 // "file not found" while following symlinks, if any.
                 // check for cross-XFS symlink
@@ -1113,7 +1120,7 @@ INT32 CHostXFS::hostpath2HostFD
                 // the HostXFS), the remaining path "\BLI" and the symbolic link
                 // target "A:\".
 
-                if (handleElink(rel_fd, drv, path, symlink_target))
+                if (handleElink(rel_fd, drv, path, symlink_target, remain_len))
                 {
                     DebugWarning2("() -> ELINK");
                     return ELINK;
@@ -1303,13 +1310,21 @@ INT32 CHostXFS::readAtariSymlink
  * @param[in]  drv          Atari drive
  * @param[in]  pxattr       filename, already converted from Atari to host
  * @param[out] atari_target store symbolic here. Attention: see note below!
+ * @param[out] remain_len   number of characters (not bytes!) cut off to find the symbolic link
  *
  * @note The length of the symbolic link includes the trailing NUL and must be rounded up to
  *       an even number. The length must be stored first, as 16-bit big-endian, followed by
  *       the target string, including NUL.
  *
  ************************************************************************************************/
-bool CHostXFS::handleElink(int dir_fd, uint16_t drv, const char *host_name, char *atari_target)
+bool CHostXFS::handleElink
+(
+    int dir_fd,
+    uint16_t drv,
+    const char *host_name,
+    char *atari_target,
+    unsigned *remain_len
+)
 {
     DebugWarning2("() : Check for symlink: \"%s\"", host_name);
 
@@ -1320,7 +1335,7 @@ bool CHostXFS::handleElink(int dir_fd, uint16_t drv, const char *host_name, char
     struct stat statbuf;
     char buf[1024];
     const char *curr_elem = host_name;
-    while (curr_elem != nullptr)
+    do
     {
         const char *end_elem = strchr(curr_elem, '/');
         if (end_elem == nullptr)
@@ -1365,6 +1380,16 @@ bool CHostXFS::handleElink(int dir_fd, uint16_t drv, const char *host_name, char
                         *dst++ = len >> 8;      // upper byte of length
                         *dst++ = (char) len;    // lower byte of length
                         memcpy(dst, target_buf, len);
+                        if (remain_len != nullptr)
+                        {
+                            *remain_len = (end_elem) ? CConversion::hostStringLength(end_elem, false) : 0;
+                        }
+                        else
+                        if (remain_len != 0)
+                        {
+                            DebugError2("() : remain_len = %d, should be zero", remain_len);
+                        }
+
                         return true;
                     }
                     else
@@ -1382,6 +1407,7 @@ bool CHostXFS::handleElink(int dir_fd, uint16_t drv, const char *host_name, char
 
         curr_elem = end_elem;
     }
+    while (curr_elem != nullptr);
 
     return false;
 }
@@ -1434,7 +1460,7 @@ INT32 CHostXFS::xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k)
 
     HostHandle_t hhdl;
     INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY,
-                                 &hhdl, nullptr, nullptr);
+                                 &hhdl, nullptr, nullptr, nullptr);
 
     dd->dirID = hhdl;           // host endian format
     dd->vRefNum = drv;          // host endian
@@ -1496,7 +1522,7 @@ INT32 CHostXFS::xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchang
 
     HostHandle_t hhdl;
     INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY,
-                                     &hhdl, nullptr, nullptr);
+                                     &hhdl, nullptr, nullptr, nullptr);
 
     dd->dirID = hhdl;           // host endian format
     dd->vRefNum = drv;          // host endian
@@ -1647,8 +1673,9 @@ INT32 CHostXFS::xfs_path2DD_NG
     // O_PATH or O_DIRECTORY | O_RDONLY?
     HostHandle_t hhdl;
     uint16_t dest_drv;      // cross-drive link?
+    unsigned remain_len;    // remaining characters (not bytes!) after found symbolic link
     INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY,
-                                     &hhdl, &dest_drv, *symlink_target);
+                                     &hhdl, &dest_drv, *symlink_target, &remain_len);
 
     /*
     // Note that O_DIRECTORY is essential, otherwise fdopendir() will refuse
@@ -1670,7 +1697,16 @@ INT32 CHostXFS::xfs_path2DD_NG
     dd->dirID = hhdl;
     dd->vRefNum = rel_dd->vRefNum;
 
-    int len = atari_p - pathname;  // length of consumed atari path
+    int len = atari_p - pathname;   // length of consumed atari path
+    if (len >= (int) remain_len)
+    {
+        len -= remain_len;          // leave part after detected symbolic link
+    }
+    else
+    {
+        len = 0;
+        DebugError2("() : ASSERT len = %d, remain_len = %d", len, remain_len);
+    }
     *ppathname = pathname + len;    // remaining path
     if (drv != dest_drv)
     {
@@ -1790,7 +1826,7 @@ INT32 CHostXFS::xfs_path2DD
     HostHandle_t hhdl;
     uint16_t dest_drv;      // cross-drive link?
     INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY,
-                                     &hhdl, &dest_drv, nullptr);
+                                     &hhdl, &dest_drv, nullptr, nullptr);
 
     /*
     // Note that O_DIRECTORY is essential, otherwise fdopendir() will refuse
@@ -1883,11 +1919,12 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
             // "file not found" while following symlinks, if any.
             // check for cross-XFS symlink
 
-            if (handleElink(dir_fd, drv, entry->d_name, symlink_target))
+            if (handleElink(dir_fd, drv, entry->d_name, symlink_target, nullptr))
             {
                 // It is essential to fill out the name here, because the caller shall get the
                 // name of the link, not the name of the link target.
                 hostFnameToAtariFname8p3(entry->d_name, (unsigned char *) dta->dta_name, convUpper);
+
                 return 2;
             }
         }
@@ -2428,7 +2465,7 @@ INT32 CHostXFS::xfs_fopen_NG
             // "file not found" while following symlinks, if any.
             // check for cross-XFS symlink
 
-            if (handleElink(dir_fd, drv, host_name, *symlink_target))
+            if (handleElink(dir_fd, drv, host_name, *symlink_target, nullptr))
             {
                 DebugWarning2("() -> ELINK");
                 return ELINK;
@@ -3036,7 +3073,7 @@ INT32 CHostXFS::xfs_xattr_NG
             // "file not found" while following symlinks, if any.
             // check for cross-XFS symlink
 
-            if (handleElink(dir_fd, drv, host_name, *symlink_target))
+            if (handleElink(dir_fd, drv, host_name, *symlink_target, nullptr))
             {
                 DebugWarning2("() -> ELINK");
                 return ELINK;
@@ -3163,7 +3200,7 @@ INT32 CHostXFS::xfs_attrib_NG
             // "file not found" while following symlinks, if any.
             // check for cross-XFS symlink
 
-            if (handleElink(dir_fd, drv, host_name, *symlink_target))
+            if (handleElink(dir_fd, drv, host_name, *symlink_target, nullptr))
             {
                 DebugWarning2("() -> ELINK");
                 return ELINK;
