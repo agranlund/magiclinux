@@ -189,4 +189,8 @@ Magxdesk 5.05: Auto-reload can be disabled in settings, info window titles local
 Fsymlink() with non-HostXFS target, e.g. "U:\PROC", creates an Atari-only link, just pointing to "U:\PROC".
 Note that this kind of link is not supported yet, but should be in future.
 
-Cross-drive inter-HostXFS symbolic links partially work, i.e. only if the destination drive had been opened before. Oherwise the system crashes.
+2026-02-27
+
+New MagiC kernel with complete symbolic link support and macOS legacy code from 1994 removed.
+Emulator supports kernel API 3 and 4. The latter one provides complete symbolic link support.
+
