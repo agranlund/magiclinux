@@ -24,6 +24,11 @@ if [ "$#" -eq 1 ]; then
     cd "$(dirname "$0")"
     # convert language code to uppercase
     CODE=`echo $1 | tr a-z A-Z`
+    # might not be necessary, just to be sure
+    if ! [ -f ../MAGICLIN.OS ]; then
+        echo "ERROR: No MAGICLIN.OS in root."
+        exit 1
+    fi
     # check if kernel file already matches
     cmp --quiet $CODE/MAGICLIN.OS ../MAGICLIN.OS
     STATUS=$?
