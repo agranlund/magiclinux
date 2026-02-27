@@ -188,10 +188,10 @@ COMMAND		EQU	$37			; "Apple"-Taste fÅr Calamus-UnterstÅtzung
 	INCLUDE "DEBUG.INC"
 
 
-D_DAY	EQU	25
-D_MONTH	EQU	1
+D_DAY	EQU	21
+D_MONTH	EQU	2
 D_YEAR	EQU	2026
-D_BCD	EQU	$01252026			; mmttjj
+D_BCD	EQU	$02212026			; mmttjj
 
 NCOOKIES	EQU	21
 
@@ -422,7 +422,7 @@ MSysX:
  DC.L	mem_root			; $10
  DC.L	act_pd			; $14
  DC.L	act_appl			; $18
- DC.L	3				; $1c MacSysX_verAtari
+ DC.L	4				; $1c MacSysX_verAtari
 
  DC.L	0				; $20 MacSysX_verMac
  DC.W	0				; $24 CPU (30=68030, 40=68040)

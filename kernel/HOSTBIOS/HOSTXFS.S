@@ -1,10 +1,10 @@
 /*
 **
-** Dies ist der Atari-Teil des Mac-XFS fuer MagiX
+** Dies ist der Atari-Teil des Host-XFS (Magic-on-Linux) fuer MagiX
 ** Entwickelt mit PASM.
 ** Tab-Breite: 5
 **
-** (C) Andreas Kromke 2000
+** (C) Andreas Kromke 2000/2025-2026
 **
 */
 
@@ -12,6 +12,7 @@
 	INCLUDE "MGX_XFS.INC"
 	INCLUDE "KERNEL.INC"
 	INCLUDE "MACXKER.INC"
+	INCLUDE "LOWMEM.INC"
 
 	XDEF mxfs_init
 
@@ -20,9 +21,6 @@
 	XREF MSysX
 	XREF Mac_xfsx					; von MAGXBIOS
 	XREF dmdx
-	XREF pe_slice
-	XREF appl_begcritic,appl_endcritic	; „ndert d2/a2
-	XREF Mappl_IOcomplete			; von AESEVT
 	XREF memcpy					; von STD
 
 
@@ -30,114 +28,73 @@
 /*
 *
 * Dies sind die Funktionsnummern fr die
-* XFS-Funktion auf der Mac-Seite.
+* XFS-Funktion auf der Host-Seite.
 *
 */
 
-macxfs_sync		EQU	0
-macxfs_pterm		EQU	1
-macxfs_drv_open	EQU	2
-macxfs_drv_close	EQU	3
-macxfs_path2DD		EQU	4
-macxfs_sfirst		EQU	5
-macxfs_snext		EQU	6
-macxfs_fopen		EQU  7
-macxfs_fdelete		EQU	8
-macxfs_link		EQU	9
-macxfs_xattr		EQU	10
-macxfs_attrib		EQU	11
-macxfs_fchown		EQU	12
-macxfs_fchmod		EQU	13
-macxfs_dcreate		EQU	14
-macxfs_ddelete		EQU	15
-macxfs_DD2name		EQU	16
-macxfs_dopendir	EQU	17
-macxfs_dreaddir	EQU	18
-macxfs_drewinddir	EQU	19
-macxfs_dclosedir	EQU	20
-macxfs_dpathconf	EQU	21
-macxfs_dfree		EQU	22
-macxfs_wlabel		EQU	23
-macxfs_rlabel		EQU	24
-macxfs_symlink		EQU	25
-macxfs_readlink	EQU	26
-macxfs_dcntl		EQU	27
-macxfs_freeDD       EQU  28 ; new
+hostxfs_sync		EQU	0
+hostxfs_pterm		EQU	1
+hostxfs_drv_open	EQU	2
+hostxfs_drv_close	EQU	3
+hostxfs_path2DD	EQU	4
+hostxfs_sfirst		EQU	5
+hostxfs_snext		EQU	6
+hostxfs_fopen		EQU  7
+hostxfs_fdelete	EQU	8
+hostxfs_link		EQU	9
+hostxfs_xattr		EQU	10
+hostxfs_attrib		EQU	11
+hostxfs_fchown		EQU	12
+hostxfs_fchmod		EQU	13
+hostxfs_dcreate	EQU	14
+hostxfs_ddelete	EQU	15
+hostxfs_DD2name	EQU	16
+hostxfs_dopendir	EQU	17
+hostxfs_dreaddir	EQU	18
+hostxfs_drewinddir	EQU	19
+hostxfs_dclosedir	EQU	20
+hostxfs_dpathconf	EQU	21
+hostxfs_dfree		EQU	22
+hostxfs_wlabel		EQU	23
+hostxfs_rlabel		EQU	24
+hostxfs_symlink	EQU	25
+hostxfs_readlink	EQU	26
+hostxfs_dcntl		EQU	27
+hostxfs_freeDD		EQU  28
 
 
 /*
 *
 * Dies sind die Funktionsnummern fr die
-* Ger„te-Funktion auf der Mac-Seite.
+* Ger„te-Funktion auf der Host-Seite.
 *
 */
 
-macdev_close		EQU	0
-macdev_read		EQU	1
-macdev_write		EQU	2
-macdev_stat		EQU	3
-macdev_seek		EQU	4
-macdev_datime		EQU	5
-macdev_ioctl		EQU	6
-macdev_getc		EQU	7
-macdev_getline		EQU  8
-macdev_putc		EQU	9
-
-	OFFSET
-
-fsspec_vrefnum:	DS.W	1		; MacOS "volume reference number"
-fsspec_parID:		DS.L	1		; MacOS "parent dirID"
-fsspec_name:		DS.B	64		; Name (64 Bytes in Pascal-Format)
-fsspec_sizeof:
-
-	OFFSET
-
-qLink:			DS.L 1
-qType:			DS.W 1
-ioTrap:			DS.W 1
-ioCmdAddr:		DS.L 1
-ioCompletion:		DS.L 1
-ioResult:			DS.W 1
-ioNamePtr:		DS.L 1
-ioVRefNum:		DS.W 1
-ioRefNum:			DS.W 1
-ioVersNum:		DS.B 1
-ioPermssn:		DS.B 1
-ioMisc:			DS.L 1
-ioBuffer:			DS.L 1
-ioReqCount:		DS.L 1
-ioActCount:		DS.L 1
-ioPosMode:		DS.W 1
-ioPosOffset:		DS.L 1
-ioMagiCUnsel:		DS.L 1
-ioMagiCApp:		DS.L 1
-io_sizeof:
+hostdev_close		EQU	0
+hostdev_read		EQU	1
+hostdev_write		EQU	2
+hostdev_stat		EQU	3
+hostdev_seek		EQU	4
+hostdev_datime		EQU	5
+hostdev_ioctl		EQU	6
+hostdev_getc		EQU	7
+hostdev_getline	EQU  8
+hostdev_putc		EQU	9
 
 
 /*
 *
 * Dies sind die eigentlichen Treiber, die ber eine
-* Assemblerschnittstelle mit dem MagiX- Kernel und
-* ber eine C-Schnittstelle mit dem Mac-Teil
+* Assemblerschnittstelle mit dem MagiX-Kernel und
+* ber eine C-Schnittstelle mit dem Host-Teil
 * kommunizieren.
 *
 */
 
-	OFFSET
-
-dd___:			DS.B 6		; MagiX-DD
-dd_dirid: 		DS.L 1		; MacOS-DD: Verzeichnis-INode
-dd_vrefnum:		DS.W	1		; MacOS-DD: Volume-Nummer
-
-	OFFSET
-
-fd___:			DS.B 12		; MagiX-FD
-fd_refnum:		DS.W 1		; MacIntosh-FD
-
 	TEXT
 
 mxfs:
- DC.B	'MMCX_HFS'			; Name
+ DC.B	'M_HOSTFS'			; Name
  DC.L	0					; n„chstes XFS
  DC.L	0					; Flags
  DC.L	mxfs_init
@@ -249,15 +206,14 @@ mxfs_init_err:
 *
 
 mxfs_sync:
- move.l	a0,-(sp)					; DMD merken
- move.w	d_drive(a0),-(sp)			; drive
- move.w	#macxfs_sync,-(sp)			; Funktionsnummer
+ move.l	a0,-(sp)					; DMD als Parameter
+ move.w	#hostxfs_sync,-(sp)			; Funktionsnummer
 
  lea		(sp),a1					; a1 = Parameter
- lea		MSysX+MacSysX_xfs,a0			; a0 = &Funktionszeiger
+ lea		MSysX+MacSysX_xfs,a0		; a0 = &Funktionszeiger
  MACPPCE							; Mac aufrufen
+ addq.l	#2,sp
 
- addq.l	#4,sp
  bra 	mxfs_diskchange
 
 
@@ -275,7 +231,7 @@ mxfs_sync:
 
 mxfs_pterm:
  move.l	a1,-(sp)
- move.w	#macxfs_pterm,-(sp)
+ move.w	#hostxfs_pterm,-(sp)
 
  lea		(sp),a1					; a1 = Parameter
  lea		MSysX+MacSysX_xfs,a0			; a0 = &Funktionszeiger
@@ -312,7 +268,7 @@ mxfs_garbcoll:
 
 mxfs_freeDD:
  move.l	a0,-(sp)				; Zeiger auf DD merken
- move.w	#macxfs_freeDD,-(sp)
+ move.w	#hostxfs_freeDD,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
@@ -327,61 +283,80 @@ mxfs_freeDD:
 * long mxfs_drv_open( a0 = DMD *dmd )
 *
 * Initialisiert den DMD.
+* d_drive ist schon eingetragen, Rest ist 0.
 * Diskwechsel auf der Mac-Seite sind z.Zt. noch nicht m”glich,
 * daher wird bereits hier ein E_OK geliefert.
+*
+* Der Host kriegt den DMD, schon mit eingeh„ngtem root-DD
 *
 * Darf a0-a2/d0-d2 „ndern
 *
 
 mxfs_drv_open:
  move.l	a0,-(sp)				; DMD merken
+ tst.l	d_xfs(a0)				; schon initialisiert?
+ bne.b	drvop_tstchg			; ja, nur auf Diskwechsel testen
+* Der DMD ist frisch. Wir legen einen DD fr die root an
+ jsr 	int_malloc			; DD der root allozieren
+ move.l	(sp),a0
+ move.l	d0,d_root(a0)			; DD der root in den DMD eintragen
+drvop_tstchg:
+* Wir haben jetzt in jedem Fall einen DD fr die root
 
- subq.l	#6,sp				; Platz fr DD
- move.l	d_xfs(a0),-(sp)		; Flag "schon initialisiert", Diskwechsel ?
- pea 	0+4(sp)				; &dd
- move.w	d_drive(a0),-(sp)
-
- move.w	#macxfs_drv_open,-(sp)
+* Es gibt nur einen Parameter, den DMD, da steht alles drin
+ move.w	#hostxfs_drv_open,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
+ addq.l	#2,sp
 
- adda.w	#12,sp
- move.l	(sp)+,d1				; dirID
- move.w	(sp)+,d2				; vRefNum
-
+ move.l   (sp),a0				; a0 = DMD
  tst.l	d0
- bne.b	drvop_err 			; Fehler
- move.l	(sp),a0
+ bne		drvop_err
+
+* Es ist kein Fehler aufgetreten
+
  tst.l	d_xfs(a0) 			; DMD schon initialisiert ?
- bne 	drvop_err 			; ja, nichts tun
- movem.l	d1/d2,-(sp)
+ bne.b	drvop_end				; ja, nix mehr zu tun
+
+* ”ffentlichen Teil des DMD initialisieren
+
  move.w	d_drive(a0),d0
  jsr 	drv2devcode
- movem.l	(sp)+,d1/d2
- move.l	(sp),a0
- move.l	d0,d_devcode(a0)		; raw-device eintragen (Eject!)
+ move.l	(sp),a0				; a0 = DMD
+
+ move.l	d0,d_devcode(a0)		; raw-device eintragen (fr Eject)
  move.l	#bios_rawdrvr,d_driver(a0)
- movem.l	d1/d2,-(sp)
- jsr 	int_malloc			; DD der root allozieren
- movem.l	(sp)+,d1/d2
- move.l	(sp),a0				; a0 = DMD *
- move.l	d0,a1				; a1 = DD *
- move.l	a0,dd_dmd(a1)
- move.w	#1,dd_refcnt(a1)
- move.l	d1,dd_dirid(a1)
- move.w	d2,dd_vrefnum(a1)
- move.l	a1,d_root(a0)
  move.l	#mxfs,d_xfs(a0)
  move.w	#-1,d_biosdev(a0)
- moveq	#0,d0
+
+* ”ffentlichen Teil des DD initialisieren
+
+ move.l	d_root(a0),a1			; a1 = DD
+ move.l	a0,dd_dmd(a1)
+ move.w	#1,dd_refcnt(a1)
+ moveq	#0,d0				; kein Fehler
+
+drvop_end:
+ addq.l	#4,sp
+ rts
+
+* Es ist ein Fehler aufgetreten
+
 drvop_err:
- bra 	mxfs_diskchange
+ move.l	(sp),a1				; a1 = DMD
+ move.l	d0,-(sp)				; Fehlercode sichern (eigentlich nicht n”tig)
+ move.l	d_root(a1),a0			; a0 = DD
+ jsr		int_mfree
+ move.l	(sp)+,d0				; Fehlercode zurck
+ move.l	(sp),a0				; a0 = DMD
+ clr.l	d_root(a0)			; DD der root wieder austragen
+ bra 	mxfs_diskchange		; weitere Fehlerbehandlung
 
 
 **********************************************************************
 *
-* long mxfs_drv_close( a0 = DMD *dmd, d0 = int mode)
+* long mxfs_drv_close( a0 = DMD *dmd , d0 = int mode)
 *
 * mode == 0:	Frage, ob schlieen erlaubt, ggf. schlieen
 *		1:	Schlieen erzwingen, mu E_OK liefern
@@ -393,7 +368,7 @@ mxfs_drv_close:
  move.w	d0,-(sp)				; mode
  move.l	a0,-(sp)				; Zeiger auf DMD merken
 
- move.w	#macxfs_drv_close,-(sp)
+ move.w	#hostxfs_drv_close,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
@@ -464,94 +439,133 @@ drvcl_err:
 *
 
 mxfs_path2DD:
- movem.l	d3/d4/d5,-(sp)
- move.l	dd_dmd(a0),a2
- move.l	a2,-(sp)				; DMD merken
+ move.l	_dskbufp,-(sp)			; 16: symlink buffer
+ move.w	#-1,-(sp)				; 14: out: destination drive for intra-HostXFS link
+ move.w	d0,-(sp)				; 12: mode
+ move.l	a1,-(sp)				; 8: in/out: pathname/remaining path
+ move.l	a0,-(sp)				; 4: in: reldir
+ jsr 	int_malloc			; allocate new DD to be filled out by XFS
+ move.l	d0,-(sp)				; 0: DD *
 
- move.w	d_drive(a2),-(sp)		; fr alten Emulator: Rckgabe vorbesetzen
- suba.w	#20,sp 				; Platz fr:
-							;  Zeiger auf Rest-Dateiname
-							;  dirID des Pfads, in dem SymLink liegt
-							;  dazugeh”rige VRefNum
-							;  Zeiger auf den SymLink
-							;  MagiC-Laufwerk
- pea		20(sp)				; &dir_drive (20..21)
- pea		14+4(sp)				; &dirID und vRefNum (14..19)
- pea		10+8(sp)				; &symlink (10..13)
- pea		4+12(sp)				; &dirID+vRefNum des Symlinks (4..9)
- pea		0+16(sp)				; &fname (0..3)
- move.l	a1,-(sp)				; path
- pea		dd_dirid(a0)			; Zeiger auf reldir + vRefnum
- move.w	d_drive(a2),-(sp)		; MagiC-Laufwerknummer
- move.w	d0,-(sp)				; mode
- move.w	#macxfs_path2DD,-(sp)
-
+ move.w	#hostxfs_path2DD,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
+ addq.l	#2,sp
+ 
+ tst.l	d0					; success, symbolic link or error?
+ bne		p2d_not0
 
- lea 	34(sp),sp
- move.l	(sp)+,d1				; Rest-fname
- move.l	(sp)+,a0				; dirID des Symlinks
- move.w	(sp)+,d3				; vRefNum des Symlinks
- move.l	(sp)+,a1				; Symlink
- move.l	(sp)+,d4				; dirID
- move.w	(sp)+,d5				; zugeh. vRefNum
- move.w	(sp)+,d2				; dir_drive
+* Neither error nor inter-xfs symlink. The new DD is valid and describes a directory.
 
-* ggf. DMD wechseln:
+ move.w	14(sp),d1				; intra-xfs symlink detected?
+ bge.b	p2d_xlink				; yes
 
- move.l	(sp),a2
- cmp.w	d_drive(a2),d2			; haben wir das Laufwerk gewechselt?
- beq.b	p2d_samedrv			; nein
- lea		dmdx,a2
- add.w	d2,d2
- add.w	d2,d2
- add.w	d2,a2
- move.l	(a2),(sp)				; DMD wechseln
- bge.b	p2d_samedrv
- moveq	#EPTHNF,d0			; neuer DMD ungltig???
+* Neither error nor any symlink. Easiest variant.
 
-p2d_samedrv:
- cmpi.l	#ELINK,d0 			; Symlink ?
- beq.b	p2d_link				; ja!
- tst.l	d0					; Rckgabewert...
- bmi.b	p2d_err				; ist Fehler
- move.l	d1,-(sp)				; Rest-Dateinamen merken
- jsr 	int_malloc			; DD allozieren
- move.l	d0,a0				; a0 = DD *
- move.l	d4,dd_dirid(a0)		; DirID in den DD eintragen
- move.w	d5,dd_vrefnum(a0)		; vRefNum in den DD eintragen
- move.l	(sp)+,d1				; Dateinamen zurck
- move.l	(sp),dd_dmd(a0)		; DMD in den DD eintragen
- addq.w	#1,dd_refcnt(a0)		; Referenzz„hler auf 1
-;move.l	a0,d0
-p2d_err:
- move.l	(sp)+,a2
- movem.l	(sp)+,d3/d4/d5
- move.l	a2,-(sp)
- bra 	mxfs_diskchange
-p2d_link:
- move.l	a1,d2				; Parent der root ?
- beq.b	p2d_ende				; ja!
- move.l	a1,-(sp)				; Symlink
- move.l	d1,-(sp)				; Dateinamen merken
- move.l	a0,d4				; dirID des Symlinks nach d4
- jsr 	int_malloc			; DD allozieren
- move.l	d0,a2				; a2 = DD *
- move.l	d4,dd_dirid(a2)		; DirID in den DD eintragen
- move.w	d3,dd_vrefnum(a2)		; vRefNum in den DD eintragen
- move.l	(sp)+,d1				; Dateinamen zurck
- move.l	(sp)+,a1				; Symlink zurck
- move.l	(sp)+,dd_dmd(a2)		; DMD in den DD eintragen
- addq.w	#1,dd_refcnt(a2)		; Referenzz„hler auf 1
- move.l	#ELINK,d0
- movem.l	(sp)+,d3/d4/d5
+ move.l	(sp)+,a0				; a0: new DD
+ move.l	(sp)+,a1				; a1: reldir
+ move.l	dd_dmd(a1),dd_dmd(a0)	; copy DMD pointer to new DD
+p2d_exit:
+ addq.w	#1,dd_refcnt(a0)		; really allocate new DD
+ move	a0,d0				; return d0: new DD
+ move.l	(sp)+,d1				; return d1: remaining path
+ addq.l	#8,sp				; ignore other local variables
  rts
-p2d_ende:
- addq.l	#4,sp
- movem.l	(sp)+,d3/d4/d5
+
+* No error, but an intra-xfs symlink. The new DD is valid and describes a directory,
+* but on a different virtual drive than reldir.
+
+p2d_xlink:
+ move.w	d1,d0				; destination drive, 0..25
+ lea		dmdx,a2				; DMD table, four bytes per entry
+ add.w	d0,d0
+ add.w	d0,d0
+ add.w	d0,a2
+ move.l	(a2),d0				; get corresponding DMD
+ beq.b	p2d_xlink_open			; none yet, destination drive not opened
+
+* No error, but an intra-xfs symlink. The new DD is valid and describes a directory,
+* but on a different virtual drive than reldir. This virtual drive has already
+* been opened, and d0 is its DMD.
+
+p2d_xlink_end:
+ move.l	(sp)+,a0				; a0: new DD
+ addq.l	#4,sp				; ignore reldir
+ move.l	d0,dd_dmd(a0)			; store destination DMD
+ bra.b	p2d_exit
+ 
+* No error, but an intra-xfs symlink. The new DD is valid and describes a directory,
+* but on a different virtual drive than reldir. This virtual drive has not been
+* opened, yet. a2 points to the DMD table entry.
+
+p2d_xlink_open:
+ move.l	a2,-(sp)				; store dmdx entry pointer
+ jsr 	int_malloc			; allocate new DMD
+ move.l	d0,a0
+ move.w	14+4(sp),d_drive(a0)	; initialise with drive only
+ move.l	a0,-(sp)				; store new DMD
+ bsr		mxfs_drv_open			; open HostXFS drive
+ move.l	(sp)+,a1				; a1: new DMD
+ move.l	(sp)+,a2				; a2: dmdx entry pointer
+ tst.l	d0					; was the drive opened?
+ bne		p2d_drv_op_failed		; no
+
+* No error, but an intra-xfs symlink. The new DD is valid and describes a directory,
+* but on a different virtual drive than reldir. This virtual drive has just been
+* opened, and a1 is the new DMD. a2 points to dmdx entry. Note that DMDs have no refcnt.
+
+ move.l	a1,(a2)				; insert new DMD to table dmdx[]
+ move.l	a1,d0				; d0 is the DMD, continue as before
+ bra.b	p2d_xlink_end
+
+* The DD is valid, but the destination drive could not be opened.
+* We must de-allocate the failed DMD and close the DD (which has refcnt 0).
+* a1 is the new, failed, DMD.
+
+p2d_drv_op_failed:
+ move.l	d0,-(sp)				; store error code
+ move.l	a1,a0
+ jsr		int_mfree				; free failed DMD
+ move.l	4(sp),a0				; a0: new DD
+ bsr		mxfs_freeDD			; free it
+ move.l	(sp)+,d0				; return d0: error code
+ addq.l	#8,sp				; ignore dd and reldir
+ move.l	(sp)+,d1				; return d1: remaining path
+ addq.l	#8,sp				; ignore other local variables
  rts
+
+* ELINK or error
+
+p2d_not0:
+ move.l	(sp)+,a0				; a0: new DD
+ cmpi.l	#ELINK,d0
+ bne.b	p2d_not_elink
+
+* ELINK: return DD and symlink
+* return a0: DD where the symbolic link is located
+* return d1: remaining path
+* return a1: symlink or NULL
+
+ move.l	(sp)+,a1				; a1: reldir
+ move.l	dd_dmd(a1),dd_dmd(a0)	; copy DMD pointer to new DD
+ addq.w	#1,dd_refcnt(a0)		; really allocate new DD
+ move.l	(sp)+,d1				; return d1: remaining path
+ addq.l	#4,sp				; ignore mode and dest_drive
+ move.l	(sp)+,a1				; symlink path
+ rts
+
+* The DD could not opened and must be de-allocated.
+
+p2d_not_elink:
+ move.l	d0,-(sp)				; store error code
+ jsr		int_mfree				; de-allocate failed DD
+ move.l	(sp)+,d0				; return d0: error code
+ move.l	(sp)+,a0				; a0: reldir
+ move.l	(sp)+,d1				; return d1: remaining path
+ addq.l	#8,sp				; ignore other local variables
+ move.l	dd_dmd(a0),-(sp)		; put DMD to stack, for disk change handling
+ bra		mxfs_diskchange
 
 
 **********************************************************************
@@ -568,20 +582,20 @@ p2d_ende:
 *
 
 mxfs_sfirst:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	_dskbufp,-(sp)			; symlink buffer
  move.w	d1,-(sp)				; attr
  move.l	d0,-(sp)				; DTA
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_sfirst,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_sfirst,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	18(sp),sp
+ lea 	16(sp),sp
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -598,16 +612,18 @@ mxfs_sfirst:
 *
 
 mxfs_snext:
- move.l	a1,-(sp)
+ move.l	a1,-(sp)				; store DMD for later disk change test
+ move.l	_dskbufp,-(sp)			; symlink buffer
+ move.l	a1,-(sp)				; DMD
  move.l	a0,-(sp)				; DTA
- move.w	d_drive(a1),-(sp)		; drv
- move.w	#macxfs_snext,-(sp)
 
+ move.w	#hostxfs_snext,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- addq.l	#8,sp
+ adda.w	#2+8,sp
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -623,6 +639,8 @@ mxfs_snext:
 * Eine Wiederholung im Fall E_CHNG wird vom Kernel bernommen.
 *
 * Rckgabe:
+* d0 >= 0: FD zurckgeben
+* D0 <0: Fehler
 * d0 = ELINK: Datei ist symbolischer Link
 *		    a0 ist der Dateiname des symbolischen Links
 *
@@ -630,35 +648,43 @@ mxfs_snext:
 *
 
 mxfs_fopen:
- move.l	dd_dmd(a0),-(sp)		; DMD retten
- move.w	d0,-(sp)				; omode retten
+ move.l	dd_dmd(a0),-(sp)		; 12: DMD retten
+ move.l	_dskbufp,-(sp)			; symlink buffer
+ move.w	d1,-(sp)				; 10: attrib
+ move.w	d0,-(sp)				; 8: omode
+ move.l	a0,-(sp)				; 4: DD
+ move.l	a1,-(sp)				; 0: name
+* allocate and initialise File Descriptor
+ jsr 	int_malloc			; FD allozieren
+ move.l	d0,a0
+ addq.w	#1,fd_refcnt(a0)
+ move.l	#mdev,fd_dev(a0)
+ move.l	12(sp),fd_dmd(a0)
+ move.w	8(sp),fd_mode(a0)
+ move.l	a0,-(sp)				; FD
 
- move.w	d1,-(sp)				; attrib
- move.w	d0,-(sp)				; omode
- pea		dd_dirid(a0)			; dirID und vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.l	a1,-(sp)				; name
- move.w	#macxfs_fopen,-(sp)
-
+ move.w	#hostxfs_fopen,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
- lea 	16(sp),sp
+ addq.l	#2,sp
+
+ move.l	(sp)+,a0				; new FD
+ lea 	12(sp),sp				; remove name,DD,omode,attrib
 
  tst.l	d0					; Rckgabewert
  bmi.b	fop_err				; ist Fehlercode
- move.w	d0,-(sp)				; RefNum (d.h. Mac-Handle (16 Bit))
- jsr 	int_malloc			; FD allozieren
- move.l	d0,a0
- move.w	(sp)+,fd_refnum(a0) 	; RefNum eintragen
- addq.w	#1,fd_refcnt(a0)
- move.l	#mdev,fd_dev(a0)
- move.l	2(sp),fd_dmd(a0)
- move.w	(sp),fd_mode(a0)
-;move.l	a0,d0
+ move.l	a0,d0				; return new FD
+ addq.l	#8,sp				; ignore symlink and DMD
+ rts
+
+* Link found or an error has occurred, the FD is invalid and must be deallocated.
+
 fop_err:
- addq.l	#2,sp
+ move.l	d0,-(sp)				; store error code
+ jsr		int_mfree				; de-allocate failed FD
+ move.l	(sp)+,d0				; return d0: error code
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -680,16 +706,14 @@ fop_err:
 mxfs_fdelete:
  move.l	dd_dmd(a0),-(sp)
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_fdelete,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_fdelete,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	12(sp),sp
+ lea 	10(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -705,23 +729,19 @@ mxfs_fdelete:
 *
 
 mxfs_frename:
- move.l	dd_dmd(a0),-(sp)
- move.l	dd_dmd(a1),a2
- move.w	d_drive(a2),-(sp)		; neu-drv
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d2,-(sp)				; mode
- pea		dd_dirid(a1)			; neudir & vRefNum
- pea		dd_dirid(a0)			; altdir & vRefNum
- move.l	d1,-(sp)				; neuer Name
- move.l	d0,-(sp)				; alter Name
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; altdrv
- move.w	#macxfs_link,-(sp)
+ move.l	d1,-(sp)				; new name
+ move.l	d0,-(sp)				; old name
+ move.l	a1,-(sp)				; new directory
+ move.l	a0,-(sp)				; old directory
 
+ move.w	#hostxfs_link,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	24(sp),sp
+ lea 	18+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -731,26 +751,26 @@ mxfs_frename:
 *			    d1 = int mode )
 *
 * mode == 0:	Folge symbolischen Links  (d.h. gib ELINK zurck)
-*		1:	Folge nicht  (d.h. erstelle XATTR fr den Link)
+*		1:	Folge nicht (d.h. erstelle XATTR fr den Link)
 *
 * Darf a0-a2/d0-d2 „ndern
 *
 
 mxfs_xattr:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	_dskbufp,-(sp)			; symlink buffer
  move.w	d1,-(sp)				; mode
  move.l	d0,-(sp)				; xattr
- move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; &dirID und vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_xattr,-(sp)
+ move.l	a1,-(sp)				; name
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_xattr,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	18(sp),sp
+ lea 	14+2(sp),sp
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -769,20 +789,20 @@ mxfs_xattr:
 *
 
 mxfs_attrib:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	_dskbufp,-(sp)			; symlink buffer
  move.w	d1,-(sp)				; attrib
  move.w	d0,-(sp)				; mode
  move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; &(dirID und vRefNum)
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_attrib,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_attrib,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	16(sp),sp
+ lea 	12+2(sp),sp
+ move.l	(sp)+,a0				; symlink in case d0 == ELINK
  bra 	mxfs_diskchange
 
 
@@ -798,20 +818,18 @@ mxfs_attrib:
 *
 
 mxfs_chown:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d1,-(sp)				; gid
  move.w	d0,-(sp)				; uid
  move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_fchown,-(sp)
+ move.l	a0,-(sp)				; dd
 
+ move.w	#hostxfs_fchown,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	16(sp),sp
+ lea 	12+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -826,19 +844,17 @@ mxfs_chown:
 *
 
 mxfs_chmod:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d0,-(sp)				; mode
  move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_fchmod,-(sp)
+ move.l	a0,-(sp)				; dd
 
+ move.w	#hostxfs_fchmod,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	14(sp),sp
+ lea 	10+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -849,24 +865,21 @@ mxfs_chmod:
 * mode ist blicherweise "directory file" mit RWXRwXRwX
 *
 *
-* Hier wird "mode" ignoriert!
-*
 * Darf a0-a2/d0-d2 „ndern
 *
 
 mxfs_dcreate:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.w	d0,-(sp)				; mode
  move.l	a1,-(sp)				; Name
- pea		dd_dirid(a0)			; dir&vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_dcreate,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_dcreate,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	12(sp),sp
+ lea 	10+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -880,18 +893,15 @@ mxfs_dcreate:
 *
 
 mxfs_ddelete:
- move.l	dd_dmd(a0),-(sp)
- pea		dd_dirid(a0)			; dir&vRefNum
- move.l	dd_dmd(a0),a1
- move.w	d_drive(a1),-(sp)		; drv
-;move.l	a0,a0
- move.w	#macxfs_ddelete,-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_ddelete,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- addq.l	#8,sp
+ addq.l	#4+2,sp
  bra 	mxfs_diskchange
 
 
@@ -905,19 +915,17 @@ mxfs_ddelete:
 *
 
 mxfs_DD2name:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d0,-(sp)				; buflen
  move.l	a1,-(sp)				; buf
- pea		dd_dirid(a0)			; dir
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_DD2name,-(sp)
+ move.l	a0,-(sp)				; dd
 
+ move.w	#hostxfs_DD2name,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	14(sp),sp
+ lea 	10+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -929,36 +937,34 @@ mxfs_DD2name:
 *
 
 mxfs_dopendir:
- move.l	dd_dmd(a0),-(sp)
- move.l	a0,-(sp)
- move.w	d0,-(sp)
- jsr 	int_malloc
- move.l	d0,a1				; a1 = DHD *dhd
- move.w	(sp)+,d0				; d0 = int tosflag
- move.l	(sp)+,a0				; a0 = DD *d
- move.l	(sp),dhd_dmd(a1)
-
- move.l	a1,-(sp)				; DHD
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d0,-(sp)				; tosflag
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
+ move.l	a0,-(sp)				; DD
+ jsr 	int_malloc			; allocate new directory handle DHD
+ move.l	d0,a1				; a1 = DHD *dhd
+ move.l	6(sp),dhd_dmd(a1)		; initialise DHD public part
  move.l	a1,-(sp)				; DHD
- move.w	#macxfs_dopendir,-(sp)
 
+ move.w	#hostxfs_dopendir,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	14(sp),sp
- tst.l	d0
- bge.b	dop_ok
-; Fehler, DHD wieder freigeben
- move.l	(sp),a0				; DHD
- move.l	d0,(sp)
+ addq.l	#2,sp
+ move.l	(sp)+,a0				; a0 = DHD
+ addq.l	#6,sp				; remove DD and tosflag
+ tst.l	d0					; error?
+ bmi		dop_err
+ move.l	a0,d0				; d0: return DHD
+ addq.l	#4,sp				; remove DMD
+ rts
+
+* An error has occurred, de-allocated DHD
+
+dop_err:
+ move.l	d0,-(sp)				; store error code
  jsr 	int_mfree
-dop_ok:
- move.l	(sp)+,d0				; DHD * bzw. Fehlercode
+ move.l	(sp)+,d0				; error code
  bra 	mxfs_diskchange
 
 
@@ -973,21 +979,19 @@ dop_ok:
 *
 
 mxfs_dreaddir:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	d2,-(sp)				; xr
  move.l	d1,-(sp)				; xattr
  move.l	a1,-(sp)				; buf
  move.w	d0,-(sp)				; len
- move.l	dhd_dmd(a0),a1
- move.w	d_drive(a1),-(sp)		; drv
- move.l	a0,-(sp)				; dh
- move.w	#macxfs_dreaddir,-(sp)
+ move.l	a0,-(sp)				; dirh
 
+ move.w	#hostxfs_dreaddir,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	22(sp),sp
+ lea 	18+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -999,17 +1003,15 @@ mxfs_dreaddir:
 *
 
 mxfs_drewinddir:
- move.l	dd_dmd(a0),-(sp)
- move.l	dhd_dmd(a0),a1
- move.w	d_drive(a1),-(sp)		; drv
- move.l	a0,-(sp)				; dh
- move.w	#macxfs_drewinddir,-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	a0,-(sp)				; DIRH
 
+ move.w	#hostxfs_drewinddir,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- addq.l	#8,sp
+ addq.l	#4+2,sp
  bra 	mxfs_diskchange
 
 
@@ -1021,22 +1023,19 @@ mxfs_drewinddir:
 *
 
 mxfs_dclosedir:
- move.l	dd_dmd(a0),-(sp)
- move.l	dhd_dmd(a0),a1
- move.w	d_drive(a1),-(sp)		; drv
- move.l	a0,-(sp)				; dh
- move.w	#macxfs_dclosedir,-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.l	a0,-(sp)				; dirh
 
+ move.w	#hostxfs_dclosedir,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
-
  addq.l	#2,sp
- move.l	(sp)+,a0
+
+ move.l	(sp)+,a0				; DIRH
  move.l	d0,-(sp)
  jsr 	int_mfree 			; FD freigeben
  move.l	(sp)+,d0
- addq.l	#2,sp
  bra 	mxfs_diskchange
 
 
@@ -1074,18 +1073,16 @@ mxfs_dclosedir:
 *
 
 mxfs_dpathconf:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d0,-(sp)				; which
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_dpathconf,-(sp)
+ move.l	a0,-(sp)				; DD
 
+ move.w	#hostxfs_dpathconf,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- adda.w	#10,sp
+ addq.l	#6+2,sp
  bra 	mxfs_diskchange
 
 
@@ -1097,18 +1094,16 @@ mxfs_dpathconf:
 *
 
 mxfs_dfree:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	a1,-(sp)				; data
  move.l	a0,-(sp)				; DD *
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_dfree,-(sp)
 
+ move.w	#hostxfs_dfree,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	12(sp),sp
+ lea 	8+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -1120,18 +1115,16 @@ mxfs_dfree:
 *
 
 mxfs_wlabel:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		  ; drv
- move.w	#macxfs_wlabel,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_wlabel,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- adda.w	#12,sp
+ adda.w	#8+2,sp
  bra 	mxfs_diskchange
 
 
@@ -1140,24 +1133,23 @@ mxfs_wlabel:
 * long mxfs_rlabel( a0 = DD *d, a1 = char *name,
 *				d0 = char *buf, d1 = int len )
 *
-* a1 ist unbenutzt
+* a1 is unused
+*
 * Darf a0-a2/d0-d2 „ndern
 *
 
 mxfs_rlabel:
- move.l	dd_dmd(a0),-(sp)
- move.w	d1,-(sp)				; len
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
+ move.w	d1,-(sp)				; bufsiz
  move.l	d0,-(sp)				; buf
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		  ; drv
- move.w	#macxfs_rlabel,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_rlabel,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	14(sp),sp
+ lea 	10+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -1171,19 +1163,17 @@ mxfs_rlabel:
 *
 
 mxfs_symlink:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	d0,-(sp)				; to
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_symlink,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_symlink,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	16(sp),sp
+ lea 	12+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -1198,20 +1188,18 @@ mxfs_symlink:
 *
 
 mxfs_readlink:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.w	d1,-(sp)				; buflen
  move.l	d0,-(sp)				; buf
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_readlink,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_readlink,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	18(sp),sp
+ lea 	14+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -1226,20 +1214,18 @@ mxfs_readlink:
 *
 
 mxfs_dcntl:
- move.l	dd_dmd(a0),-(sp)
+ move.l	dd_dmd(a0),-(sp)		; store DMD for later disk change test
  move.l	d1,-(sp)				; arg
  move.w	d0,-(sp)				; cmd
  move.l	a1,-(sp)				; name
- pea		dd_dirid(a0)			; dir & vRefNum
- move.l	dd_dmd(a0),a0
- move.w	d_drive(a0),-(sp)		; drv
- move.w	#macxfs_dcntl,-(sp)
+ move.l	a0,-(sp)				; DD *
 
+ move.w	#hostxfs_dcntl,-(sp)
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs,a0
  MACPPCE
 
- lea 	18(sp),sp
+ lea 	14+2(sp),sp
  bra 	mxfs_diskchange
 
 
@@ -1261,7 +1247,7 @@ mdev_read:
  move.l	a1,-(sp)				; buffer
  move.l	d0,-(sp)				; count
  move.l	a0,-(sp)				; FD
- move.w	#macdev_read,-(sp)
+ move.w	#hostdev_read,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1282,7 +1268,7 @@ mdev_write:
  move.l	a1,-(sp)				; buffer
  move.l	d0,-(sp)				; count
  move.l	a0,-(sp)				; FD
- move.w	#macdev_write,-(sp)
+ move.w	#hostdev_write,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1308,7 +1294,7 @@ mdev_write:
 mdev_getc:
  move.w	d0,-(sp)				; mode
  move.l	a0,-(sp)				; FD
- move.w	#macdev_getc,-(sp)
+ move.w	#hostdev_getc,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1336,7 +1322,7 @@ mdev_getline:
  move.l	d1,-(sp)				; size
  move.l	a1,-(sp)				; buf
  move.l	a0,-(sp)				; FD
- move.w	#macdev_getline,-(sp)
+ move.w	#hostdev_getline,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1361,7 +1347,7 @@ mdev_putc:
  move.l	d1,-(sp)				; val
  move.w	d0,-(sp)				; mode
  move.l	a0,-(sp)				; FD
- move.w	#macdev_putc,-(sp)
+ move.w	#hostdev_putc,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1384,7 +1370,7 @@ mdev_stat:
  move.w	d0,-(sp)				; rwflag
  move.l	a1,-(sp)				; unsel
  move.l	a0,-(sp)				; FD
- move.w	#macdev_stat,-(sp)
+ move.w	#hostdev_stat,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1405,7 +1391,7 @@ mdev_seek:
  move.w	d1,-(sp)				; mode
  move.l	d0,-(sp)				; where
  move.l	a0,-(sp)				; FD
- move.w	#macdev_seek,-(sp)
+ move.w	#hostdev_seek,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1426,7 +1412,7 @@ mdev_ioctl:
  move.l	a1,-(sp)				; buf
  move.w	d0,-(sp)				; cmd
  move.l	a0,-(sp)				; FD
- move.w	#macdev_ioctl,-(sp)
+ move.w	#hostdev_ioctl,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1447,7 +1433,7 @@ mdev_datime:
  move.w	d0,-(sp)				; set
  move.l	a1,-(sp)				; d
  move.l	a0,-(sp)				; FD
- move.w	#macdev_datime,-(sp)
+ move.w	#hostdev_datime,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
@@ -1473,7 +1459,7 @@ mdev_close:
  move.l	a0,-(sp)
 
  move.l	a0,-(sp)				; FD
- move.w	#macdev_close,-(sp)
+ move.w	#hostdev_close,-(sp)
 
  lea		(sp),a1
  lea		MSysX+MacSysX_xfs_dev,a0
