@@ -197,3 +197,5 @@ Emulator supports kernel API 3 and 4. The latter one provides complete symbolic 
 2026-02-28
 
 Updated APPLICAT, minor corrections.
+Updated MCMD, minor corrections.
+
