@@ -194,3 +194,6 @@ Note that this kind of link is not supported yet, but should be in future.
 New MagiC kernel with complete symbolic link support and macOS legacy code from 1994 removed.
 Emulator supports kernel API 3 and 4. The latter one provides complete symbolic link support.
 
+2026-02-28
+
+Updated APPLICAT, minor corrections.
