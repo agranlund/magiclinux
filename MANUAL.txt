@@ -217,6 +217,7 @@ Atari Applications that seem to work (whitelist, alphabetically)
 - Chagall v01.00
 - COPS [https://tho-otto.de/snapshots/cops/]
 - Cypress v1.50
+- Edison editor (black background in 32k colours)
 - FONTZ.PRG
 - GEMBENCH 4.03
 - Gempaint 1.3B2
@@ -258,10 +259,16 @@ Atari Applications that seem to work (whitelist, alphabetically)
 - RCS.PRG 1.4
 - RSM211E
 - SCRAP.PRG
-- Script (complains about missing fonts, needs case-insensitive drive)
-- Script 2 (complains about missing fonts, needs case-insensitive drive)
+- Script (complains about missing fonts, needs case-insensitive drive, black background in 32k colours)
+- Script 2 (complains about missing fonts, needs case-insensitive drive, black background in 32k colours)
 - SIGNUM 2.00 (6.11.1987) runs in 640x400 monochrome in single-application mode.
 - SIGNUM 2.01 (23.2.1988) runs in 640x400 monochrome in single-application mode.
+- Signum 3 1.30 (20.04.93) runs in relative mouse mode in 256, 16ip, 4ip colours and monochrome
+-                          crashes the system in 16M colours
+-                          shows strange graphics in 32k colours
+-                          shows strange graphics in 16 colours (packed pixel)
+- Signum 4 4.40 (25.05.98) runs in relative mouse mode in 16M, 32k, 256, 16ip, 4ip colours and monochrome
+-                          shows strange graphics in 16 colours (packed pixel)
 - Technobox CAD/2 (needs case-insensitive drive)
 - Texel 2.10
 - Wordplus 2.02 UK
