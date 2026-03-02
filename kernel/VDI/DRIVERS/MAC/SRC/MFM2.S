@@ -573,6 +573,10 @@ vt_c_tab:			DC.W vt_cr-vt_c_tab		;13 CR
 
 * con_state callback, gets character in d1.b:
 
+*
+* Used in mode black-on-white or black-on-white-inverted
+*
+
 vtm_con:				cmpi.w	#32,d1			;Steuerzeichen ?
 						blt.s 	vt_control
 vtm_rawcon: 		movea.l	V_FNT_AD.w,a0	;Fontimageadresse
@@ -584,6 +588,11 @@ vtm_rawcon: 		movea.l	V_FNT_AD.w,a0	;Fontimageadresse
 						bclr		#CURSOR_STATE,RESERVED.w ;Cursor nicht sichtbar
 						btst		#INVERSE,RESERVED.w ;invertieren ?
 						bne	 	vtm_charrev
+
+*
+* Used in mode black-on-white
+*
+
 						sub.w 	V_CEL_HT.w,d0	;Zeichenhîhe 16 ?
 						beq.s 	vtm_charx_jmp
 						add.w 	d0,d0
@@ -593,7 +602,7 @@ vtm_rawcon: 		movea.l	V_FNT_AD.w,a0	;Fontimageadresse
 						suba.w	vtm_charx_jmp(pc,d0.w),a0
 						jmp		vtm_charx_jmp-2(pc,d0.w)
 vtm_charx_jmp: 	move.b	(a0),(a1)		;Byte Åbertragen
-						adda.w	d2,a1 			;nÑchste Bilschirmzeile
+						adda.w	d2,a1 			;nÑchste Bildschirmzeile
 						move.b	256(a0),(a1)
 						adda.w	d2,a1
 						move.b	512(a0),(a1)
@@ -646,7 +655,10 @@ vtm_l_column2: 	sub.l 	d0,V_CUR_AD.w	;Zeilenanfang (d0: High-Word=0 !)
 vtm_con_exit2: 	subq.w	#1,V_HID_CNT.w	;Cursor zulassen
 vtm_con_exit:		rts
 
-;Zeichen invertiert ausgeben
+*
+* Used in mode black-on-white-inverted
+*
+
 vtm_charrev:		sub.w 	V_CEL_HT.w,d0	;Zeichenhîhe 16 ?
 						beq.s 	vtm_charrev16
 						add.w 	d0,d0
@@ -726,6 +738,9 @@ vtm_charrev16: 	move.b	(a0),d1			;Zeile Åbertragen
 						addq.w	#1,V_CUR_XY0.w
 						rts
 
+*
+* Used in modes white-on-black, white-on-white and black-on-black
+*
 
 vtc_con: 			cmpi.w	#32,d1			;Steuerzeichen ?
 						blt		vt_control
@@ -740,7 +755,7 @@ vtc_rawcon: 		move.l	d3,-(sp)
 						movea.l	V_CUR_AD.w,a1	;Cursoradresse
 						movea.w	BYTES_LIN.w,a2 ;Bytes pro Zeile
 						adda.w	d1,a0 			;Adresse des Zeichens(-Offset)
-						moveq		#1,d2				;PLANES
+						moveq		#1,d2				;PLANES: 1 (monochrome)
 						subq.w	#1,d2 			;PlanezÑhler
 						move.l	V_COL_BG.w,d3	;Hintergrundfarbe/Vordergrundfarbe
 						move.b	#4,V_CUR_CT.w	;BlinkzÑhler hochsetzen -> kein Cursor
@@ -1136,23 +1151,23 @@ vt_seq_b:			move.l	#vt_set_b,con_state.w
 
 * con_state callback, gets character in d1.b:
 
-vt_set_b:			and.w 	#1,d1				;ausmaskieren
-						move.w	d1,V_COL_FG.w
-vt_set_b_in:		move.l	V_COL_BG.w,d1	;Hinter-/Vordergrundfarbe
+vt_set_b:			and.w 	#1,d1							; fg colour is either 0 or 1				
+						move.w	d1,V_COL_FG.w				; store new fg colour
+vt_set_b_in:		move.l	V_COL_BG.w,d1				; Hiword: bg, Loword: fg colour
+						* slow functions for different colours and modes
 						lea		vtc_con(pc),a0
 						lea		vtc_rawcon(pc),a1
-						subq.w	#1,d0 			;1 Plane ?
-						bne.s 	vt_set_b_exit
-vt_set_b_mono: 	subq.l	#1,d1 			;Vordergrund 1/ Hintergrund 0 ?
-						bne.s 	vt_set_b_ok
-						lea		vtm_con(pc),a0 ;schnelle Ausgabe fÅr sw
+					 	subq.l	#1,d1							; bg 0, fg 1 (black on white?)
+						bne.s 	vt_set_b_ok					; no, select slow functions
+						* install fast functions for black-on-white
+						lea		vtm_con(pc),a0
 						lea		vtm_rawcon(pc),a1
 vt_set_b_ok:		move.l	a0,con_vec
 						move.l	a1,rawcon_vec
 						movea.l	nvdi_bios_tab(pc),a1
 						move.l	a0,_con_vec(a1)
 						move.l	rawcon_vec(pc),_rawcon_vec(a1)
-vt_set_b_exit: 	move.l	con_vec(pc),con_state.w ;Sprungadresse
+						move.l	con_vec(pc),con_state.w ;Sprungadresse
 						rts
 
 
@@ -1160,9 +1175,11 @@ vt_set_b_exit: 	move.l	con_vec(pc),con_state.w ;Sprungadresse
 ;Background color (VT52 ESC c)
 vt_seq_c:			move.l	#vt_set_c,con_state.w
 						rts
-vt_set_c:			and.w 	#1,d1
-						move.w	d1,V_COL_BG.w
-						bra.s 	vt_set_b_in
+vt_set_c:			and.w 	#1,d1						; bg colour is either 0 or 1
+						move.w	d1,V_COL_BG.w			; store new bg colour
+						bra.s 	vt_set_b_in				; continue analoguously to foreground colour
+
+
 
 ;Erase to start of page (VT52 ESC d)
 vt_seq_d:			bsr.s 	vt_seq_o 		;ab Zeilenanfang lîschen
