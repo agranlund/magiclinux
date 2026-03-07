@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;******************************************************************************;
 ;* 																									*;
-;* 			  2-Plane-Bildschirmtreiber fÅr NVDI 3.0					*;
+;* 			  2-Interleaved-Plane-Bildschirmtreiber fÅr den Mac					*;
 ;* 																									*;
 ;******************************************************************************;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -9,16 +9,16 @@
 
 VERSION				EQU $0314
 
-.INCLUDE "..\..\MAGICVDI.2\INCLUDE\LINEA.I"
-.INCLUDE "..\..\MAGICVDI.2\INCLUDE\TOS.I"
+.INCLUDE "..\INC\LINEA.I"
+.INCLUDE "..\INC\TOS.I"
 
-.INCLUDE "..\..\MAGICVDI.2\INCLUDE\NVDI_WK.I"
-.INCLUDE "..\..\MAGICVDI.2\INCLUDE\VDI.I"
+.INCLUDE "..\INC\NVDI_WK.I"
+.INCLUDE "..\INC\VDI.I"
+.INCLUDE "..\INC\DRIVER.I"						
+.INCLUDE "..\INC\PIXMAP.I"						
+
 PATTERN_LENGTH 	EQU (32*2)					;FÅllmusterlÑnge bei 2 Ebenen
 
-.INCLUDE "..\..\MAGICVDI.2\INCLUDE\DRIVER.I"						
-
-.INCLUDE "..\..\MAGICVDI.2\INCLUDE\PIXMAP.I"						
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'NVDI-Treiber initialisieren'
