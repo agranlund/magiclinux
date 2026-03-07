@@ -1,0 +1,9 @@
+MFM16M.SYS
+
+.S [-D=DUMMY=0]
+
+.L [-S=0]			;Stacksize 0
+
+=
+
+MFM16M.S	(MFM16MSP.S,MFM16MVT.S)
