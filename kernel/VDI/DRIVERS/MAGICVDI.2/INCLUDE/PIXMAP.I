@@ -23,5 +23,3 @@ PM_cmpSize:			DS.W	1				;	WORD			cmpSize;
 PM_planeBytes:		DS.L	1				;	LONG			planeBytes;
 PM_pmTable:			DS.L	1				;	CTabHandle	pmTable;
 PM_pmReserved:		DS.L	1				;	LONG			pmReserved;
-
-

@@ -1,3 +1,5 @@
+; same as NVDI_STRUCT in DRIVERS.H, plus prefix id
+
 ;Die Offsets der nvdi_struct
 _nvdi_id						EQU	-4						;.l zu schreibende Kennung
 _nvdi_version				EQU	0 						;.w Versionsnummer im BDC-Format
@@ -22,7 +24,7 @@ _nvdi_status 				EQU	56						;.w Statuswort
 _nvdi_vdi_tab				EQU	60						;.l Zeiger auf die VDI-Funktionstabelle
 _nvdi_linea_tab 			EQU	64						;.l Zeiger auf die LineA-Funktionstabelle
 _nvdi_gemdos_tab			EQU	68						;.l Zeiger auf den GEMDOS-Vektor
-_nvdi_bios_tab				EQU	72						;.l Zeiger auf die Bconout-Tabelle
+_nvdi_bios_tab				EQU	72						;.l Zeiger auf die Bconout-Tabelle (5 Zeiger, siehe unten)
 _nvdi_xbios_tab 			EQU	76						;.l Zeiger auf den XBIOS-Vektor
 _nvdi_mouse_tab 			EQU	80						;.l Zeiger auf Mausroutinen-Tabelle
 _nvdi_blitter				EQU	86						;.w Blitterstatus
@@ -114,7 +116,7 @@ sizeof_DRIVER:						;} DRIVER;
 _call_old_gemdos	EQU 0 						;Zeiger auf Routine, die zum GEMDOS springt
 _gemdos_vec			EQU 4 						;Zeiger auf NVDI-GEMDOS-Routinen
 
-;Offsets innerhalb von bconout_tab
+;Offsets innerhalb von bconout_tab: nvdi_struct._nvdi_bios_tab zeigt auf 5 Zeiger:
 _cursor_cnt_vec 	EQU 0 						;Zeiger auf cursor_cnt
 _cursor_vbl_vec 	EQU 4 						;Zeiger auf die Cursor-Routine im VBL
 _vt52_vec_vec		EQU 8 						;Zeiger auf bconout_vec

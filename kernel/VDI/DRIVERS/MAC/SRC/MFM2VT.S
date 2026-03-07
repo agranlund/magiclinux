@@ -10,12 +10,11 @@ init_vt52:			movem.l	d0-d4/a0-a2,-(sp)
 						move.w	line_width,d2
 						move.w	d0,V_REZ_HZ.w	;Sichbare Breite in Pixeln
 						move.w	d1,V_REZ_VT.w	;Sichbare Hîhe in Zeilen
-						move.w	d1,V_REZ_VT.w	;Sichbare Hîhe in Zeilen
 						movea.l	_sf_font_hdr_ptr(a0),a1	;Zeiger auf die Systemfont-Header
-						lea		88(a1),a1		;8*8 Systemfont
+						lea		88(a1),a1		;8*8-Systemzeichensatz
 						cmpi.w	#400,d1			;weniger als 400 Zeilen?
 						blt.s 	init_vt52_font
-						lea		88(a1),a1 		;8*16 Systemfont
+						lea		88(a1),a1 		;8*16-Systemzeichensatz
 init_vt52_font:	move.l	dat_table(a1),V_FNT_AD.w ;Adresse des Fontimage
 						move.l	off_table(a1),V_OFF_AD.w ;Adresse der HOT
 						move.w	#256,V_FNT_WD.w ;Breite des Fontimages in Bytes
@@ -23,22 +22,19 @@ init_vt52_font:	move.l	dat_table(a1),V_FNT_AD.w ;Adresse des Fontimage
 						move.w	form_height(a1),d3 ;Zeichenhîhe
 						move.w	d3,V_CEL_HT.w	;Zeichenhîhe
 						lsr.w 	#3,d0
-						subq.w	#1,d0 			;Textspaltenanzahl -1
+						subq.w	#1,d0 			;Textspaltenanzahl - 1
 						divu		d3,d1
-						subq.w	#1,d1 			;Textzeilenanzahl -1
+						subq.w	#1,d1 			;Textzeilenanzahl - 1
 						mulu		d3,d2 			;Bytes pro Textzeile
 						movem.w	d0-d2,V_CEL_MX.w ;V_CEL_MX, V_CEL_MY, V_CEL_WR
 						move.l	#1,V_COL_BG.w ;Hinter-/Vordergrundfarbe (0x204a)
-						move.w	#1,V_HID_CNT.w ;TOS-Cursor aus!
+						move.w	#1,V_HID_CNT.w ;Cursor aus!
 						move.w	#256,RESERVED.w ;blinken
 						move.w	#$1e1e,V_PERIOD.w ;Blinkrate des Cursors/ZÑhler
 						move.l	v_bas_ad.w,V_CUR_AD.w ;Cursoradresse
 						clr.l 	V_CUR_XY.w		;Cursor nach links oben
 						clr.w 	V_CUR_OF.w		;Offset von v_bas_ad
-						move.l	#vtm_con,con_state		; standard CON output, no pending Esc sequence
-						movea.l	nvdi_bios_tab(pc),a1
-						move.l	#vtm_con,_con_vec(a1)
-						move.l	#vtm_rawcon,_rawcon_vec(a1)
+						move.l	#vtm_con,con_state.w		; standard CON output, no pending Esc sequence
 						movem.l	(sp)+,d0-d4/a0-a2
 						rts
 
@@ -881,6 +877,8 @@ clear_lp_dbf:		dbra		d3,clear_lp_loop
 ;a6.l Workstation
 ;Ausgaben:
 ;-
+
+; ESCAPE (VDI 5)
 v_escape:			movea.l	(a0),a1			;contrl
 						move.w	opcode2(a1),d0 ;Unteropcode
 ;Opcodebereich prÅfen
@@ -953,7 +951,7 @@ v_curaddress:		move.w	(a5)+,d1 		;Zeile
 v_curtext:			movem.l	d1-d3/a2-a3,-(sp)
 						movea.l	pb_intin(a0),a3 ;intin
 						move.w	n_intin(a1),d3 ;Zeichenanzahl
-						subq.w	#1,d3 			;zu wenig Zeichen ?
+						subq.w	#1,d3 			;zu wenige Zeichen ?
 						bmi.s 	v_curtext_exit
 v_curtext_loop:	move.w	(a3)+,d1 		;Zeichen
 						movea.l	con_state.w,a0	;Sprungadresse

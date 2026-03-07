@@ -16,13 +16,11 @@ VERSION				EQU $314
 
 .INCLUDE "..\..\MAGICVDI.2\INCLUDE\NVDI_WK.I"
 .INCLUDE "..\..\MAGICVDI.2\INCLUDE\VDI.I"
-PATTERN_LENGTH 	EQU (32*1)					;FÅllmusterlÑnge bei 1 Ebenen
-
 .INCLUDE "..\..\MAGICVDI.2\INCLUDE\DRIVER.I"
-
 .INCLUDE "..\..\MAGICVDI.2\INCLUDE\PIXMAP.I"
 
 
+PATTERN_LENGTH 	EQU (32*1)					;FÅllmusterlÑnge bei 1 Ebenen
 SCROLL_LINE 		EQU 320						;LÑnge eines MOVEM-Bereichs
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -69,8 +67,6 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						move.l	a0,nvdi_struct
 						move.l	a1,driver_struct
 
-						move.l	_nvdi_bios_tab(a0),nvdi_bios_tab
-
 						movea.l	nvdi_struct,a0
 						movea.l	_nvdi_load_NOD_driver(a0),a2
 						lea		organisation,a0
@@ -116,6 +112,7 @@ save_screen_vecs:	movea.l	nvdi_struct,a0
 						rts
 
 set_screen_vecs:	movea.l	nvdi_struct,a0
+
 						movea.l	_nvdi_mouse_tab(a0),a1 ;Adresse der Maustabelle
 						move.l	#mouse_len,_mouse_buffer(a1) ;Adresse des Redraw-Buffers
 						move.l	#draw_sprite,_draw_spr_vec(a1) ;Routine zum Sprite-Zeichnen
@@ -137,7 +134,7 @@ reset_screen_vecs:
 						move.l	(a2)+,(a1)+
 						ENDM
 
-						movea.l	_nvdi_bios_tab(a0),a1
+						movea.l	_nvdi_bios_tab(a0),a1	; 5 Zeiger des MVDI-Kernels, siehe DRIVER.I
 						lea		bios_tab,a2
 						REPT 5
 						move.l	(a2)+,(a1)+
@@ -150,7 +147,7 @@ reset_screen_vecs:
 ;Eingaben:
 ;a0.l Zeiger auf nvdi_struct
 ;a1.l Zeiger auf Treiberstruktur DEVICE_DRIVER
-Ausgaben:
+;Ausgaben:
 ;-
 reset:				movem.l	d0-d2/a0-a2,-(sp)
 						movea.l	_nvdi_unload_NOD_driver(a0),a2
@@ -440,6 +437,7 @@ wk_init:
 
 						move.l	res_x(a6),clip_xmax(a6) ;clip_xmax/clip_ymax
 
+						; only for drivers with VT52: all non-ST modes and monochrome
 						move.l	p_escapes(a6),escape_ptr
 						move.l	#v_escape,p_escapes(a6)
 
@@ -547,7 +545,7 @@ dev_name:			DC.B	'Mac 2 Farben',0
 						EVEN
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'Relokationsdaten'
+						; 'Relozierungs-Information'
 
 relokation:
 
@@ -555,18 +553,12 @@ relokation:
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'BSS-Segment'
+						; 'Laufzeitdaten'
+
 						BSS
 
 nvdi_struct:		DS.L 1						;Zeiger auf nvdi_struct oder 0
-driver_struct:		DS.L	1
-nvdi_bios_tab:		DS.L	1			; only for drivers with VT52 routines
-
-escape_ptr:			DS.L	1			; only for drivers with VT52 routines
-
-rgb_in_tab: 		DS.B 1002
-rgb_out_tab:		DS.W 256
-vdi_palette:		DS.W 6						;Palette zum Speichern der VDI-FarbintesitÑten
+driver_struct:		DS.L 1
 
 x_res:				DS.W 1						;adressierbare Rasterbreite (von 0 aus)
 y_res:				DS.W 1						;adressierbare Rasterhîhe (von 0 aus)
@@ -575,12 +567,17 @@ pixh: 				DS.W 1						;Pixelhîhe in Mikrometern
 line_width: 		DS.W 1						;Bytes pro Pixelzeile
 vram: 				DS.L 1						;Adresse des Video-RAMs
 
+		; only for drivers with indirect colour (2,4ip,16,16ip,256)
+rgb_in_tab: 		DS.B 1002
+rgb_out_tab:		DS.W 256
+vdi_palette:		DS.W 6						;Palette zum Speichern der VDI-FarbintesitÑten
+
 		; only for drivers with VT52
+escape_ptr:			DS.L 1
 bios_tab:			DS.L 5						;alte NVDI-Bios-Vektoren
 
 		; only for drivers with draw_sprite
 mouse_tab:			DS.L 4						;alte Vektoren in mouse_tab
-
 mouse_len:			DS.W 1
 mouse_addr: 		DS.L 1
 mouse_stat: 		DS.W 1
