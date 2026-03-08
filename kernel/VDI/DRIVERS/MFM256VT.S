@@ -201,11 +201,11 @@ vt_char_col2:		movea.l	d0,a0
 						move.w	V_FNT_WD.w,d0
 						move.w	V_CEL_HT.w,d1
 						subq.w	#1,d1 			;ZeilenzÑhler
-						lea		expand_tab,a2
+						lea		expand_tab,a2	; uint32[256][2]
 
 vt_char_cloop: 	moveq 	#0,d7
-						move.b	(a0),d7
-						lsl.w 	#3,d7
+						move.b	(a0),d7			; eine Zeile des Zeichens, 8 Pixel, 8 Bit
+						lsl.w 	#3,d7				; * 8 fÅr uint32[2]
 						move.l	0(a2,d7.w),d3
 						move.l	d3,d4
 						not.l 	d4

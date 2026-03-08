@@ -82,7 +82,7 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						moveq		#8,d1				;8 Bit GrÅn-Anteil
 						moveq		#8,d2				;8 Bit Blau-Anteil
 						bsr		init_rgb_tabs
-						bsr		build_exp		;Expandier-Tabelle erstellen
+						bsr		build_exp		;Expandier-Tabelle erstellen (modes 256 and 16p)
 						bsr		init_hardware	;Hardware initialisieren
 						bsr		init_res 		;VDI-Variablen initialisieren
 						bsr		init_vt52		;Daten fÅr VT52
@@ -415,10 +415,15 @@ init_rgbo_loop:	move.w	d3,d4			;
 						movem.l	(sp)+,d0-d6/a0-a1
 						rts
 
-build_exp:			movem.l	d0-d2/a0-a1,-(sp)
-						lea		expand_tab,a0
+		; Build VT52 character-output helper table
+		; only for modes 256 and 16-packed (function differs)
+
+build_exp:			movem.l	d0-d2/a0,-(sp)
+						lea		expand_tab,a0		; uint8[256][4]
+						; outer loop (256 entries)
 						moveq 	#0,d0 			;ZÑhler
 build_exp_bloop:	move.w	d0,d1 			;Bitmuster
+						; inner loop (4 bytes)
 						moveq 	#3,d2
 build_exp_loop:	clr.b 	(a0)
 						add.b 	d1,d1 			;Bit gesetzt?
@@ -429,10 +434,11 @@ build_exp_nib2:	add.b 	d1,d1 			;Bit gesetzt?
 						eori.b	#$0f,(a0)
 build_exp_next:	addq.l	#1,a0
 						dbra		d2,build_exp_loop
+						; end of inner loop
 						addq.w	#1,d0
 						cmp.w 	#256,d0			;alle 256 Kombinationen durch?
 						blt.s 	build_exp_bloop
-						movem.l	(sp)+,d0-d2/a0-a1
+						movem.l	(sp)+,d0-d2/a0
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -690,9 +696,8 @@ pixh: 				DS.W 1						;Pixelhîhe in Mikrometern
 line_width: 		DS.W 1						;Bytes pro Pixelzeile
 vram: 				DS.L 1						;Adresse des Video-RAMs
 
-
-expand_tab: 		DS.L 256 					;Expandiertabelle
-expand_tabo:		DS.L 256 					;Expandiertabelle fÅr movep.l
+		; VT52 runtime generated table for modes 16p and 256
+expand_tab: 		DS.L 256 					;Expandiertabelle (uint8[256][4] bzw. uint32[256])
 
 rgb_in_tab: 		DS.B 1002					;UBYTE	rgb_in_tab[1002];
 rgb_out_tab:		DS.W 256					;UWORD	rgb_out_tab[256];

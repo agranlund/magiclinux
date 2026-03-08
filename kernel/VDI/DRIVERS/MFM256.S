@@ -82,8 +82,8 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						moveq		#8,d1				;8 Bit GrÅn-Anteil
 						moveq		#8,d2				;8 Bit Blau-Anteil
 						bsr		init_rgb_tabs
-						bsr		build_exp		;Expandier-Tabelle erstellen
-						bsr		build_color_maps	;Farbcodierungstabellen erstellen
+						bsr		build_exp		;Expandier-Tabelle erstellen (modes 256 and 16p)
+						bsr		build_color_maps	; only for >16 colours: 256,32k,16M
 						bsr		init_hardware	;Hardware initialisieren
 						bsr		init_res 		;VDI-Variablen initialisieren
 						bsr		init_vt52		;Daten fÅr VT52
@@ -440,11 +440,15 @@ init_rgbo_loop:	move.w	d3,d4			;
 						movem.l	(sp)+,d0-d6/a0-a1
 						rts
 
-build_exp:			movem.l	d0-d2/a0-a1,-(sp)
-						lea		expand_tab,a0
-						lea		expand_tabo,a1
+		; Build VT52 character-output helper table
+		; only for modes 256 and 16-packed (function differs)
+
+build_exp:			movem.l	d0-d2/a0,-(sp)
+						lea		expand_tab,a0		; uint8[256][8]
+						; outer loop (256 entries)
 						moveq 	#0,d0 			;ZÑhler
 build_exp_bloop:	move.w	d0,d1 			;Bitmuster
+						; inner loop (8 bytes)
 						moveq 	#7,d2
 build_exp_loop:	clr.b 	(a0)
 						add.b 	d1,d1 			;Bit gesetzt?
@@ -452,15 +456,16 @@ build_exp_loop:	clr.b 	(a0)
 						not.b 	(a0)
 build_exp_next:	addq.l	#1,a0
 						dbra		d2,build_exp_loop
-						movep.l	-8(a0),d1
-						move.l	d1,(a1)+
-						movep.l	-7(a0),d1
-						move.l	d1,(a1)+
+						; end of inner loop
 						addq.w	#1,d0
-						cmp.w 	#256,d0			;alle 256 Farben durch?
+						cmp.w 	#256,d0			;alle 256 Kombinationen durch?
 						blt.s 	build_exp_bloop
-						movem.l	(sp)+,d0-d2/a0-a1
+						movem.l	(sp)+,d0-d2/a0
 						rts
+
+		; Initialise runtime generated colour tables
+		; only for >16 colours drivers: 256,32k,16M (identical function)
+		; (Other modes have fixed tables)
 
 build_color_maps:	movem.l	d0/a0-a2,-(sp)
 						movea.l	nvdi_struct,a2
@@ -593,7 +598,7 @@ set_color_rgb:		lea		vdi_palette(pc),a1 ;VDI-Palette
 						movea.l	sp,a0
 						addq.l	#1,a0
 
-						lea		rgb_in_tab,a1	;Tabelle ohne Kalibration
+						lea		rgb_in_tab,a1	;Tabelle ohne Kalibrierung
 
 						move.b	(a1,d0.w),(a0)+	;IntensitÑt der Grundfarbe setzen
 						move.b	(a1,d1.w),(a0)+	;IntensitÑt der Grundfarbe setzen
@@ -715,8 +720,8 @@ vram: 				DS.L 1						;Adresse des Video-RAMs
 color_map:			DS.B 256						;Farbumwandlungstabelle fÅr 256 Farben
 color_remap:		DS.B 256						;Umwandlung von Farbebenenflag zu Farbnummer
 
-expand_tab: 		DS.L 512 					;Expandiertabelle
-expand_tabo:		DS.L 512 					;Expandiertabelle fÅr movep.l
+		; VT52 runtime generated table for modes 16p and 256
+expand_tab: 		DS.L 512 					;Expandiertabelle (uint8[256][8] bzw. uint32[256][2])
 
 rgb_in_tab: 		DS.B 1002					;UBYTE	rgb_in_tab[3][1002];
 rgb_out_tab:		DS.W 256					;UWORD	rgb_out_tab[3][256];
