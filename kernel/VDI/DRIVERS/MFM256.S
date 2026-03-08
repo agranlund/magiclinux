@@ -77,14 +77,16 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						bsr		save_screen_vecs
 						bsr		set_screen_vecs
 
+						; identical for all indirect colour modes: 2,4ip,16,16ip,256
 						movem.l	d0-a6,-(sp)
 						moveq		#8,d0				;8 Bit Rot-Anteil
 						moveq		#8,d1				;8 Bit Grn-Anteil
 						moveq		#8,d2				;8 Bit Blau-Anteil
 						bsr		init_rgb_tabs
+
 						bsr		build_exp		;Expandier-Tabelle erstellen (modes 256 and 16p)
 						bsr		build_color_maps	; only for >16 colours: 256,32k,16M
-						bsr		init_hardware	;Hardware initialisieren
+						bsr		init_hardware		; for indirect colour modes: 2,4ip,16,16ip,256
 						bsr		init_res 		;VDI-Variablen initialisieren
 						bsr		init_vt52		;Daten fr VT52
 						movem.l	(sp)+,d0-a6
@@ -383,6 +385,7 @@ init_res:			movem.l	d0-d2/a0-a2,-(sp)
 						rts
 
 ;Die Felder rgb_in_tab und rgb_out_tab fr vs_color/vq_color initialisieren
+; Nur fr "indirect colour"-Modi: 2,4ip,16,16ip und 256 (identische Funktion)
 ;Vorgaben:
 ;kein Register wird ver„ndert
 ;Eingaben:
@@ -489,6 +492,7 @@ copy_remap_loop:	move.l	(a0)+,(a1)+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Setmode'
 
+; Nur fr "indirect colour"-Modi: 2,4ip,16,16ip und 256
 init_hardware:
 set_dflt_palette: movem.l	d0-d4/a0-a2/a6,-(sp)
 						lea		palette_data(pc),a0 ;Zeiger auf Palettendaten
@@ -549,6 +553,7 @@ wk_init:
 						move.l	p_escapes(a6),escape_ptr
 						move.l	#v_escape,p_escapes(a6)
 
+						; only for indirect colour modes: 2,4ip,16,16ip und 256
 						move.l	#set_color_rgb,p_set_color_rgb(a6)
 						move.l	#get_color_rgb,p_get_color_rgb(a6)
 
@@ -567,9 +572,10 @@ wk_init:
 wk_reset:			rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; '3. Attributfunktionen'
+						; '3. Attributfunktionen' (identisch fr Modi: 2,4ip,16,16ip und 256)
 
 ;RGB-Farbwert fr einen VDI-Farbindex setzen
+; Nur fr "indirect colour"-Modi: 2,4ip,16,16ip und 256 (identische Funktion)
 ;Vorgaben:
 ;Register d0-d4/a0-a1 k”nnen ver„ndert werden
 ;Eingaben:
@@ -592,7 +598,6 @@ set_color_rgb:		lea		vdi_palette(pc),a1 ;VDI-Palette
 						lea		color_map,a0
 						move.b	0(a0,d3.w),d3	;Bitbelegung
 
-
 						move.l	a2,-(sp)
 						clr.l 	-(sp)
 						movea.l	sp,a0
@@ -614,6 +619,7 @@ set_color_rgb:		lea		vdi_palette(pc),a1 ;VDI-Palette
 						rts
 
 ;RGB-Farbwert fr einen VDI-Farbindex zurckliefern
+; Nur fr "indirect colour"-Modi: 2,4ip,16,16ip und 256 (identische Funktion)
 ;Vorgaben:
 ;Register d0-d2/a0-a1 k”nnen ver„ndert werden
 ;Eingaben:

@@ -81,7 +81,7 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						bsr		set_screen_vecs
 
 						movem.l	d0-a6,-(sp)
-						bsr		build_color_maps
+						bsr		build_color_maps	; only for >16 colours: 256,32k,16M
 						bsr		init_res 		;VDI-Variablen initialisieren
 						bsr		init_vt52		;Daten fr VT52
 						movem.l	(sp)+,d0-a6
@@ -377,6 +377,9 @@ init_res:			movem.l	d0-d2/a0-a2,-(sp)
 						movem.l	(sp)+,d0-d2/a0-a2
 						rts
 
+		; Initialise runtime generated colour tables
+		; only for >16 colours drivers: 256,32k,16M (identical function)
+		; (Other modes have fixed tables)
 
 build_color_maps:	movem.l	d0/a0-a2,-(sp)
 						movea.l	nvdi_struct,a2
