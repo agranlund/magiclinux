@@ -1,0 +1,9 @@
+MFM32K.SYS
+
+.S [-D=DUMMY=0]
+
+.L [-S=0]			;Stacksize 0
+
+=
+
+MFM32K.S	(MFM32KSP.S,MFM32KVT.S)
