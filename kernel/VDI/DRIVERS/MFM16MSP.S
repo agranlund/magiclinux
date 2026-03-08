@@ -1,5 +1,5 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;LineA'
+						; 'LineA'
 
 ;Undraw Sprite ($A00C)
 ;Eingaben
@@ -171,4 +171,3 @@ draw_spr_next: 	adda.w	a3,a1 			;n„chste Zeile
 						dbra		d3,draw_spr_bloop
 
 draw_spr_exit: 	rts
-

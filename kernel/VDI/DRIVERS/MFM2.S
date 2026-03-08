@@ -2,7 +2,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;; ;;;;;;;;
 ;******************************************************************************;
 ;* 																									*;
-;* 				 2-Farb-Bildschirmtreiber fÅr den Mac									*;
+;* 		1-Bit-Bildschirmtreiber fÅr den Mac (monochrom)								*;
 ;* 																									*;
 ;******************************************************************************;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -19,8 +19,7 @@ VERSION				EQU $314
 .INCLUDE "..\INC\DRIVER.I"
 .INCLUDE "..\INC\PIXMAP.I"
 
-
-PATTERN_LENGTH 	EQU (32*1)					;FÅllmusterlÑnge bei 1 Ebenen
+PATTERN_LENGTH 	EQU (32*1)					;FÅllmusterlÑnge bei 1 Ebene
 SCROLL_LINE 		EQU 320						;LÑnge eines MOVEM-Bereichs
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -62,7 +61,6 @@ continue:			rts
 ;Ausgaben:
 ;d0.l LÑnge der Workstation oder 0L bei einem Fehler
 init: 				movem.l	d0-d2/a0-a2,-(sp)
-						bsr		make_relo		;Treiber relozieren
 
 						move.l	a0,nvdi_struct
 						move.l	a1,driver_struct
@@ -76,10 +74,9 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						beq.s		init_err
 
 						bsr		save_screen_vecs
-
-						movem.l	d0-a6,-(sp)
 						bsr		set_screen_vecs
 
+						movem.l	d0-a6,-(sp)
 						moveq		#8,d0				;8 Bit Rot-Anteil
 						moveq		#8,d1				;8 Bit GrÅn-Anteil
 						moveq		#8,d2				;8 Bit Blau-Anteil
@@ -97,6 +94,47 @@ init_err:			movem.l	(sp)+,d0-d2/a0-a2
 						moveq		#0,d0				;Fehler aufgetreten
 						rts
 
+;VT52-Emulator an die gewÑhlte Auflîsung anpassen (alle Treiber)
+;kein Register wird zerstîrt
+init_vt52:			movem.l	d0-d4/a0-a2,-(sp)
+						movea.l	nvdi_struct,a0
+						movea.l	_nvdi_sys_font_info(a0),a0	;Zeiger auf Informationen Åber den Systemfont
+
+						movem.w	x_res,d0-d1 	;xres,yres
+						addq.w	#1,d0
+						addq.w	#1,d1
+						move.w	line_width,d2
+						move.w	d0,V_REZ_HZ.w	;Sichtbare Breite in Pixeln
+						move.w	d1,V_REZ_VT.w	;Sichtbare Hîhe in Zeilen
+						movea.l	_sf_font_hdr_ptr(a0),a1	;Zeiger auf die Systemfont-Header
+						lea		88(a1),a1		;8*8-Systemzeichensatz
+						cmpi.w	#400,d1			;weniger als 400 Zeilen?
+						blt.s 	init_vt52_font
+						lea		88(a1),a1 		;8*16-Systemzeichensatz
+init_vt52_font:	move.l	dat_table(a1),V_FNT_AD.w ;Adresse des Fontimage
+						move.l	off_table(a1),V_OFF_AD.w ;Adresse der HOT
+						move.w	#256,V_FNT_WD.w ;Breite des Fontimages in Bytes
+						move.l	#$ff0000,V_FNT_ND.w ;Nummer des letzten/ersten Zeichens
+						move.w	form_height(a1),d3 ;Zeichenhîhe
+						move.w	d3,V_CEL_HT.w	;Zeichenhîhe
+						lsr.w 	#3,d0
+						subq.w	#1,d0 			;Textspaltenanzahl - 1
+						divu		d3,d1
+						subq.w	#1,d1 			;Textzeilenanzahl - 1
+						mulu		d3,d2 			;Bytes pro Textzeile
+						movem.w	d0-d2,V_CEL_MX.w ;V_CEL_MX, V_CEL_MY, V_CEL_WR
+						move.l	#1,V_COL_BG.w ;Hinter-/Vordergrundfarbe (0x204a)
+						move.w	#1,V_HID_CNT.w ;Cursor aus!
+						move.w	#256,RESERVED.w ;blinken
+						move.w	#$1e1e,V_PERIOD.w ;Blinkrate des Cursors/ZÑhler
+						move.l	v_bas_ad.w,V_CUR_AD.w ;Cursoradresse
+						clr.l 	V_CUR_XY.w		;Cursor nach links oben
+						clr.w 	V_CUR_OF.w		;Offset von v_bas_ad
+						; only for drivers with VT52
+						move.l	#vtm_con,con_state.w		; standard CON output, no pending Esc sequence
+						movem.l	(sp)+,d0-d4/a0-a2
+						rts
+
 save_screen_vecs:	movea.l	nvdi_struct,a0
 						movea.l	_nvdi_mouse_tab(a0),a1 ;Adresse der Maustabelle
 						lea		mouse_tab,a2
@@ -112,7 +150,6 @@ save_screen_vecs:	movea.l	nvdi_struct,a0
 						rts
 
 set_screen_vecs:	movea.l	nvdi_struct,a0
-
 						movea.l	_nvdi_mouse_tab(a0),a1 ;Adresse der Maustabelle
 						move.l	#mouse_len,_mouse_buffer(a1) ;Adresse des Redraw-Buffers
 						move.l	#draw_sprite,_draw_spr_vec(a1) ;Routine zum Sprite-Zeichnen
@@ -256,23 +293,6 @@ scrninfo_loop: 	move.w	d1,(a0)+
 						dbra		d0,scrninfo_loop
 
 						movem.l	(sp)+,d0-d1/a0-a1
-						rts
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'Relozierungsroutine'
-make_relo:			movem.l	d0-d2/a0-a2,-(sp)
-						DC.W $a000
-						sub.w 	#CMP_BASE,d0	;Differenz der Line-A-Adressen
-						beq.s 	relo_exit		;keine Relokation nîtig ?
-						lea		start(pc),a0	;Start des Textsegments
-						lea		relokation,a1	;Relokationsinformation
-
-relo_loop:			move.w	(a1)+,d1 		;Adress-Offset
-						beq.s 	relo_exit
-						adda.w	d1,a0
-						add.w 	d0,(a0)			;relozieren
-						bra.s 	relo_loop
-relo_exit:			movem.l	(sp)+,d0-d2/a0-a2
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -421,20 +441,21 @@ set_palette:		move.w	d3,d0
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						; '1. Kontrollfunktionen'
 
-
-;WK-Tabelle intialisieren
-;Eingaben
+;Workstation intialisieren
+;Vorgaben:
+;kein Register darf verÑndert werden
+;Eingaben:
 ;d1.l pb oder 0L
 ;a6.l Workstation
-;Ausgaben
-;Die Workstation wird initialisert
+;Ausgaben:
+;-
 wk_init:
 						move.l	x_res,res_x(a6) ;Auflîsung
 						move.w	#0,planes(a6)	;Anzahl der Bildebenen -1
 						move.w	#1,colors(a6) ;hîchste Farbnummer
 						clr.w 	res_ratio(a6)	;SeitenverhÑltnis
-
 						move.l	res_x(a6),clip_xmax(a6) ;clip_xmax/clip_ymax
 
 						; only for drivers with VT52: all non-ST modes and monochrome
@@ -446,6 +467,13 @@ wk_init:
 
 						rts
 
+;Workstation entfernen
+;Vorgaben:
+;kein Register darf verÑndert werden
+;Eingaben:
+;a6.l Workstation
+;Ausgaben:
+;-
 wk_reset:			rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -537,20 +565,14 @@ get_color_real:	move.w	(a0)+,d0			;Rot
 						movem.l	(sp)+,a2
 						rts
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 dummy:				rts
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 						DATA
+
 dev_name:			DC.B	'Mac 2 Farben',0
 						EVEN
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'Relozierungs-Information'
-
-relokation:
-
-						DC.W 0						;Ende der Daten
-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Laufzeitdaten'

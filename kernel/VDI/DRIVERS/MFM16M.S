@@ -1,7 +1,8 @@
+; tab size = 3
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;******************************************************************************;
 ;* 																									*;
-;* 					 True Color-Bildschirmtreiber fÅr den Mac							*;
+;*			32-Bit-Bildschirmtreiber fÅr den Mac (16M Farben, true colour)			*;
 ;* 																									*;
 ;******************************************************************************;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -49,7 +50,6 @@ organisation:		DC.L	16777216				;Farben
 						DC.W	0,0,0					;reserviert
 header_end:
 
-
 continue:			rts
 
 ;Treiber initialisieren
@@ -62,11 +62,11 @@ continue:			rts
 ;Ausgaben:
 ;d0.l LÑnge der Workstation oder 0L bei einem Fehler
 init: 				movem.l	d0-d2/a0-a2,-(sp)
-						bsr		make_relo		;Treiber relozieren
 
 						move.l	a0,nvdi_struct
 						move.l	a1,driver_struct
 
+						; only for non-ST mode drivers: 16,256,32k,16M
 						move.l	_nvdi_aes_wk(a0),aes_wk_ptr ;Zeiger auf die AES-Workstation
 
 						movea.l	nvdi_struct,a0
@@ -78,9 +78,9 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						beq.s		init_err
 
 						bsr		save_screen_vecs
+						bsr		set_screen_vecs
 
 						movem.l	d0-a6,-(sp)
-						bsr		set_screen_vecs
 						bsr		build_color_maps
 						bsr		init_res 		;VDI-Variablen initialisieren
 						bsr		init_vt52		;Daten fÅr VT52
@@ -92,6 +92,64 @@ init_exit:			movem.l	(sp)+,d0-d2/a0-a2
 
 init_err:			movem.l	(sp)+,d0-d2/a0-a2
 						moveq		#0,d0				;Fehler aufgetreten
+						rts
+
+;VT52-Emulator an die gewÑhlte Auflîsung anpassen (alle Treiber)
+;kein Register wird zerstîrt
+init_vt52:			movem.l	d0-d4/a0-a2,-(sp)
+						movea.l	nvdi_struct,a0
+						movea.l	_nvdi_sys_font_info(a0),a0	;Zeiger auf Informationen Åber den Systemfont
+
+						movem.w	x_res,d0-d1 	;xres,yres
+						addq.w	#1,d0
+						addq.w	#1,d1
+						move.w	line_width,d2
+						move.w	d0,V_REZ_HZ.w	;Sichtbare Breite in Pixeln
+						move.w	d1,V_REZ_VT.w	;Sichtbare Hîhe in Zeilen
+						movea.l	_sf_font_hdr_ptr(a0),a1	;Zeiger auf die Systemfont-Header
+						lea		88(a1),a1		;8*8-Systemzeichensatz
+						cmpi.w	#400,d1			;weniger als 400 Zeilen?
+						blt.s 	init_vt52_font
+						lea		88(a1),a1 		;8*16-Systemzeichensatz
+init_vt52_font:	move.l	dat_table(a1),V_FNT_AD.w ;Adresse des Fontimage
+						move.l	off_table(a1),V_OFF_AD.w ;Adresse der HOT
+						move.w	#256,V_FNT_WD.w ;Breite des Fontimages in Bytes
+						move.l	#$ff0000,V_FNT_ND.w ;Nummer des letzten/ersten Zeichens
+						move.w	form_height(a1),d3 ;Zeichenhîhe
+						move.w	d3,V_CEL_HT.w	;Zeichenhîhe
+						lsr.w 	#3,d0
+						subq.w	#1,d0 			;Textspaltenanzahl - 1
+						divu		d3,d1
+						subq.w	#1,d1 			;Textzeilenanzahl - 1
+						mulu		d3,d2 			;Bytes pro Textzeile
+						move.l	d2,v_cel_wr_LONG	;wg. öberlauf
+						movem.w	d0-d2,V_CEL_MX.w ;V_CEL_MX, V_CEL_MY, V_CEL_WR
+						move.l	#255,V_COL_BG.w ;Hinter-/Vordergrundfarbe
+						move.w	#1,V_HID_CNT.w	;Cursor aus
+						move.w	#256,RESERVED.w ;blinken
+						move.w	#$1e1e,V_PERIOD.w ;Blinkrate des Cursors/ZÑhler
+						move.l	v_bas_ad.w,V_CUR_AD.w ;Cursoradresse
+						clr.l 	V_CUR_XY.w		;Cursor nach links oben
+						clr.w 	V_CUR_OF.w		;Offset von v_bas_ad
+						; only for drivers with VT52
+						move.l	#vt_con,con_state.w
+						movem.l	(sp)+,d0-d4/a0-a2
+						rts
+
+;Treiber entfernen
+;Vorgaben:
+;kein Register wird verÑndert
+;Eingaben:
+;a0.l Zeiger auf nvdi_struct
+;a1.l Zeiger auf Treiberstruktur DEVICE_DRIVER
+;Ausgaben:
+;-
+reset:				movem.l	d0-d2/a0-a2,-(sp)
+						movea.l	_nvdi_unload_NOD_driver(a0),a2
+						movea.l	driver_offscreen(a1),a0	;Offscreen-Treiber entfernen
+						jsr		(a2)				;WORD	unload_NOD_driver( DRIVER *drv );
+						bsr		reset_screen_vecs
+						movem.l	(sp)+,d0-d2/a0-a2
 						rts
 
 save_screen_vecs:	movea.l	nvdi_struct,a0
@@ -109,14 +167,13 @@ save_screen_vecs:	movea.l	nvdi_struct,a0
 						rts
 
 set_screen_vecs:	movea.l	nvdi_struct,a0
-
 						movea.l	_nvdi_mouse_tab(a0),a1 ;Adresse der Maustabelle
 						move.l	#mouse_len,_mouse_buffer(a1) ;Adresse des Redraw-Buffers
 						move.l	#draw_sprite,_draw_spr_vec(a1) ;Routine zum Sprite-Zeichnen
 						move.l	#undraw_sprite,_undraw_spr_vec(a1) ;Routine zum Sprite-Redraw
 
 						movea.l	_nvdi_bios_tab(a0),a1
-						move.l	#V_HID_CNT,_cursor_cnt_vec(a1)	;Zeiger auf den Hide-Counter
+						move.l	#V_HID_CNT.w,_cursor_cnt_vec(a1)	;Zeiger auf den Hide-Counter
 						move.l	#vbl_cursor,_cursor_vbl_vec(a1)	;Zeiger auf Cursor-Routine im VBL
 						move.l	#con_state,_vt52_vec_vec(a1)		;eigenen VT52-Vektor eintragen
 						move.l	#vt_con,_con_vec(a1)					;Routine fÅr CON-Ausgaben
@@ -136,22 +193,6 @@ reset_screen_vecs:
 						REPT 5
 						move.l	(a2)+,(a1)+
 						ENDM
-						rts
-
-;Treiber entfernen
-;Vorgaben:
-;kein Register wird verÑndert
-;Eingaben:
-;a0.l Zeiger auf nvdi_struct
-;a1.l Zeiger auf Treiberstruktur DEVICE_DRIVER
-;Ausgaben:
-;-
-reset:				movem.l	d0-d2/a0-a2,-(sp)
-						movea.l	_nvdi_unload_NOD_driver(a0),a2
-						movea.l	driver_offscreen(a1),a0	;Offscreen-Treiber entfernen
-						jsr		(a2)				;WORD	unload_NOD_driver( DRIVER *drv );
-						bsr		reset_screen_vecs
-						movem.l	(sp)+,d0-d2/a0-a2
 						rts
 
 ;Ausgaben von v_opnwk()/v_opnvwk()/v_opnbm() zurÅckliefern
@@ -223,6 +264,7 @@ ext_out_pts:		move.w	(a2)+,(a1)+
 ;Vorgaben:
 ;
 ;Eingaben:
+;d1.l pb oder 0L
 ;a0.l intout
 ;a6.l Workstation
 ;Ausgaben:
@@ -253,7 +295,7 @@ scrninfo_loop:		move.w	(a1)+,(a0)+
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Daten fÅr vq_scrninfo()'
+						; 'Daten fÅr vq_scrninfo()'
 
 scrninfo:			DC.W 2						;Packed Pixels
 						DC.W 2						;Software-CLUT
@@ -318,33 +360,15 @@ palette_data:		DC.L $ffffff,$ff0000,$ff00,$ffff00,$ff,$ff00ff,$ffff,$d5d5d5
 						DC.L $2041,$3141,$4141,$4131,$4120,$4110,$4100,$104100
 						DC.L $204100,$314100,$414100,$413100,$412000,$411000,$00,$00
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Relozierungsroutine'
-make_relo:			movem.l	d0-d2/a0-a2,-(sp)
-						DC.W $a000
-						sub.w 	#CMP_BASE,d0	;Differenz der Line-A-Adressen
-
-						beq.s 	relo_exit		;keine Relokation nîtig ?
-						lea		start(pc),a0	;Start des Textsegments
-						lea		relokation,a1	;Relokationsinformation
-
-relo_loop:			move.w	(a1)+,d1 		;Adress-Offset
-						beq.s 	relo_exit
-						adda.w	d1,a0
-						add.w 	d0,(a0)			;relozieren
-						bra.s 	relo_loop
-relo_exit:			movem.l	(sp)+,d0-d2/a0-a2
-						rts
-
 
 	; VT52
 	INCLUDE "MFM16MVT.S"
 
 	; Sprite (mouse pointer)
 	INCLUDE "MFM16MSP.S"
-	
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Initialisierung'
+						; 'Initialisierung'
 
 ;AuflîsungsabhÑngige Daten initialisieren
 ;Eingaben
@@ -402,9 +426,8 @@ copy_remap_loop:	move.l	(a0)+,(a1)+
 						movem.l	(sp)+,d0/a0-a2
 						rts
 
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;1. Kontrollfunktionen'
+						; '1. Kontrollfunktionen'
 
 ;Workstation intialisieren
 ;Vorgaben:
@@ -422,7 +445,6 @@ wk_init_res:		move.l	x_res,res_x(a6) ;Auflîsung
 						move.w	#31,planes(a6)	;Anzahl der Bildebenen -1
 						move.w	#255,colors(a6) ;hîchste Farbnummer
 						clr.w 	res_ratio(a6)	;SeitenverhÑltnis
-
 						move.l	res_x(a6),clip_xmax(a6) ;clip_xmax/clip_ymax
 
 						; only for drivers with VT52: all non-ST modes and monochrome
@@ -485,18 +507,12 @@ bitblt_in:			movea.l	aes_wk_ptr(pc),a6
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 						DATA
+
 dev_name:			DC.B	'Mac 16M Farben',0
 						EVEN
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'Relozierungs-Information'
-relokation:
-
-						DC.W 0						;Ende der Daten
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Laufzeitdaten'
+						; 'Laufzeitdaten'
 
 						BSS
 
@@ -513,11 +529,9 @@ vram: 				DS.L 1						;Adresse des Video-RAMs
 		; only for 16M driver
 v_cel_wr_LONG:		DS.L 1						;Langwort statt V_CEL_WR
 
-		; only for drivers with direct colour (32k,16M)
-;Farbumwandlungstabelle fÅr 256 Farben
-color_map:			DS.B 256
-;Tabelle fÅr die Umwandlung von Farbebenenflag zu Farbnummer
-color_remap:		DS.B 256
+		; runtime generated colour tables for modes 256,32k,16M
+color_map:			DS.B 256						;Farbumwandlungstabelle fÅr 256 Farben
+color_remap:		DS.B 256						;Umwandlung von Farbebenenflag zu Farbnummer
 
 		; only for non-ST mode drivers: 16,256,32k,16M. Not for 2,4IP,16IP
 bitblt_ptr:			DS.L 1

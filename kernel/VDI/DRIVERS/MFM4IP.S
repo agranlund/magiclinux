@@ -1,11 +1,13 @@
+; tab size = 3
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;******************************************************************************;
 ;* 																									*;
-;* 			  2-Interleaved-Plane-Bildschirmtreiber fÅr den Mac					*;
+;* 		2-Bit-Interleaved-Plane-Bildschirmtreiber fÅr den Mac (4 Farben)		*;
 ;* 																									*;
 ;******************************************************************************;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;Labels und Konstanten
+						; 'Header'
 
 VERSION				EQU $0314
 
@@ -14,16 +16,15 @@ VERSION				EQU $0314
 
 .INCLUDE "..\INC\NVDI_WK.I"
 .INCLUDE "..\INC\VDI.I"
-.INCLUDE "..\INC\DRIVER.I"						
-.INCLUDE "..\INC\PIXMAP.I"						
+.INCLUDE "..\INC\DRIVER.I"
+.INCLUDE "..\INC\PIXMAP.I"
 
 PATTERN_LENGTH 	EQU (32*2)					;FÅllmusterlÑnge bei 2 Ebenen
-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'NVDI-Treiber initialisieren'
 						TEXT
-						
+
 start:
 header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
 						DC.B	'NVDIDRV',0			;ID des NVDI-Treibers
@@ -58,7 +59,6 @@ continue:			rts
 ;Ausgaben:
 ;d0.l LÑnge der Workstation oder 0L bei einem Fehler
 init: 				movem.l	d0-d2/a0-a2,-(sp)
-						bsr		make_relo		;Treiber relozieren
 
 						move.l	a0,nvdi_struct
 						move.l	a1,driver_struct
@@ -72,10 +72,9 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						beq.s		init_err
 
 						bsr		save_screen_vecs
-
-						movem.l	d0-a6,-(sp)
 						bsr		set_screen_vecs
 
+						movem.l	d0-a6,-(sp)
 						moveq		#8,d0				;8 Bit Rot-Anteil
 						moveq		#8,d1				;8 Bit GrÅn-Anteil
 						moveq		#8,d2				;8 Bit Blau-Anteil
@@ -93,13 +92,52 @@ init_err:			movem.l	(sp)+,d0-d2/a0-a2
 						moveq		#0,d0				;Fehler aufgetreten
 						rts
 
+;VT52-Emulator an die gewÑhlte Auflîsung anpassen (alle Treiber)
+;kein Register wird zerstîrt
+init_vt52:			movem.l	d0-d4/a0-a2,-(sp)
+						movea.l	nvdi_struct,a0
+						movea.l	_nvdi_sys_font_info(a0),a0	;Zeiger auf Informationen Åber den Systemfont
+
+						movem.w	x_res,d0-d1 	;xres,yres
+						addq.w	#1,d0
+						addq.w	#1,d1
+						move.w	line_width,d2
+						move.w	d0,V_REZ_HZ.w	;Sichtbare Breite in Pixeln
+						move.w	d1,V_REZ_VT.w	;Sichtbare Hîhe in Zeilen
+						movea.l	_sf_font_hdr_ptr(a0),a1	;Zeiger auf die Systemfont-Header
+						lea		88(a1),a1		;8*8-Systemzeichensatz
+						cmpi.w	#400,d1			;weniger als 400 Zeilen?
+						blt.s 	init_vt52_font
+						lea		88(a1),a1 		;8*16-Systemzeichensatz
+init_vt52_font:	move.l	dat_table(a1),V_FNT_AD.w ;Adresse des Fontimage
+						move.l	off_table(a1),V_OFF_AD.w ;Adresse der HOT
+						move.w	#256,V_FNT_WD.w ;Breite des Fontimages in Bytes
+						move.l	#$ff0000,V_FNT_ND.w ;Nummer des letzten/ersten Zeichens
+						move.w	form_height(a1),d3 ;Zeichenhîhe
+						move.w	d3,V_CEL_HT.w	;Zeichenhîhe
+						lsr.w 	#3,d0
+						subq.w	#1,d0 			;Textspaltenanzahl -1
+						divu		d3,d1
+						subq.w	#1,d1 			;Textzeilenanzahl -1
+						mulu		d3,d2 			;Bytes pro Textzeile
+						movem.w	d0-d2,V_CEL_MX.w ;V_CEL_MX, V_CEL_MY, V_CEL_WR
+						move.l	#3,V_COL_BG.w ;Hinter-/Vordergrundfarbe
+						move.w	#1,V_HID_CNT.w	;Cursor aus
+						move.w	#256,RESERVED.w ;blinken
+						move.w	#$1e1e,V_PERIOD.w ;Blinkrate des Cursors/ZÑhler
+						move.l	v_bas_ad.w,V_CUR_AD.w ;Cursoradresse
+						clr.l 	V_CUR_XY.w		;Cursor nach links oben
+						clr.w 	V_CUR_OF.w		;Offset von v_bas_ad
+						movem.l	(sp)+,d0-d4/a0-a2
+						rts
+
 ;Treiber entfernen
 ;Vorgaben:
 ;kein Register wird verÑndert
 ;Eingaben:
 ;a0.l Zeiger auf nvdi_struct
 ;a1.l Zeiger auf Treiberstruktur DEVICE_DRIVER
-Ausgaben:
+;Ausgaben:
 ;-
 reset:				movem.l	d0-d2/a0-a2,-(sp)
 						movea.l	_nvdi_unload_NOD_driver(a0),a2
@@ -113,7 +151,8 @@ save_screen_vecs:	rts
 
 set_screen_vecs:	rts
 
-reset_screen_vecs:	rts
+reset_screen_vecs:
+						rts
 
 ;Ausgaben von v_opnwk()/v_opnvwk()/v_opnbm() zurÅckliefern
 ;Vorgaben:
@@ -136,12 +175,12 @@ get_opnwkinfo:		movem.l	d0/a0-a2,-(sp)
 						lea		10(a2),a2		;work_out + 5
 work_out_int:		move.w	(a2)+,(a0)+
 						dbra		d0,work_out_int
-							
+
 						move.w	#4,26-90(a0)	;work_out[13]: Anzahl der Farben
 						move.w	#1,70-90(a0)	;work_out[35]: Farbe ist vorhanden
 						move.w	#0,78-90(a0)	;work_out[39]: mehr als 32767 Farbabstufungen in der Palette
 
-						moveq 	#11,d0			
+						moveq 	#11,d0
 work_out_pts:		move.w	(a2)+,(a1)+
 						dbra		d0,work_out_pts
 						movem.l	(sp)+,d0/a0-a2
@@ -170,7 +209,7 @@ ext_out_int:		move.w	(a2)+,(a0)+
 						move.w	#2200,12-90(a0)	;work_out[6]: Anzahl der Rasteroperationen
 						move.w	#1,38-90(a0)	;work_out[19]: Clipping an
 
-						moveq 	#11,d0			
+						moveq 	#11,d0
 ext_out_pts:		move.w	(a2)+,(a1)+
 						dbra		d0,ext_out_pts
 						lea		clip_xmin(a6),a2
@@ -226,24 +265,7 @@ scrninfo_loop2:	move.w	#3,(a0)+
 
 ;Farbtabelle
 palette_data:		DC.W $0fff,$0f00,$00f0,$0000
-						
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'Relozierungsroutine'
-make_relo:			movem.l	d0-d2/a0-a2,-(sp)
-						DC.W $a000
-						sub.w 	#CMP_BASE,d0	;Differenz der Line-A-Adressen
-						beq.s 	relo_exit		;keine Relokation nîtig ?
-						lea		start(pc),a0	;Start des Textsegments
-						lea		relokation,a1	;Relokationsinformation
 
-relo_loop:			move.w	(a1)+,d1 		;Adress-Offset
-						beq.s 	relo_exit
-						adda.w	d1,a0
-						add.w 	d0,(a0)			;relozieren
-						bra.s 	relo_loop
-relo_exit:			movem.l	(sp)+,d0-d2/a0-a2
-						rts
-						
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Initialisierung'
 
@@ -283,46 +305,6 @@ init_res:			movem.l	d0-d2/a0-a2,-(sp)
 						movem.l	(sp)+,d0-d2/a0-a2
 						rts
 
-;VT52-Emulator an die gewÑhlte Auflîsung anpassen
-;kein Register wird zerstîrt
-init_vt52:			movem.l	d0-d4/a0-a2,-(sp)
-						movea.l	nvdi_struct,a0
-						movea.l	_nvdi_sys_font_info(a0),a0	;Zeiger auf Informationen Åber den Systemfont
-
-						movem.w	x_res,d0-d1 	;xres,yres
-						addq.w	#1,d0
-						addq.w	#1,d1
-						move.w	line_width,d2
-						move.w	d0,V_REZ_HZ.w	;Sichbare Breite in Pixeln
-						move.w	d1,V_REZ_VT.w	;Sichbare Hîhe in Zeilen
-						move.w	d1,V_REZ_VT.w	;Sichbare Hîhe in Zeilen
-						movea.l	_sf_font_hdr_ptr(a0),a1	;Zeiger auf die Systemfont-Header
-						lea		88(a1),a1		;8*8 Systemfont 
-						cmpi.w	#400,d1			;weniger als 400 Zeilen?
-						blt.s 	init_vt52_font
-						lea		88(a1),a1 		;8*16 Systemfont
-init_vt52_font:	move.l	dat_table(a1),V_FNT_AD.w ;Adresse des Fontimage
-						move.l	off_table(a1),V_OFF_AD.w ;Adresse der HOT
-						move.w	#256,V_FNT_WD.w ;Breite des Fontimages in Bytes
-						move.l	#$ff0000,V_FNT_ND.w ;Nummer des letzten/ersten Zeichens
-						move.w	form_height(a1),d3 ;Zeichenhîhe
-						move.w	d3,V_CEL_HT.w	;Zeichenhîhe
-						lsr.w 	#3,d0
-						subq.w	#1,d0 			;Textspaltenanzahl -1
-						divu		d3,d1
-						subq.w	#1,d1 			;Textzeilenanzahl -1
-						mulu		d3,d2 			;Bytes pro Textzeile
-						movem.w	d0-d2,V_CEL_MX.w ;V_CEL_MX, V_CEL_MY, V_CEL_WR
-						move.l	#3,V_COL_BG.w ;Hinter-/Vordergrundfarbe
-						move.w	#1,V_HID_CNT.w	;Cursor aus
-						move.w	#256,RESERVED.w ;blinken
-						move.w	#$1e1e,V_PERIOD.w ;Blinkrate des Cursors/ZÑhler
-						move.l	v_bas_ad.w,V_CUR_AD.w ;Cursoradresse
-						clr.l 	V_CUR_XY.w		;Cursor nach links oben
-						clr.w 	V_CUR_OF.w		;Offset von v_bas_ad
-						movem.l	(sp)+,d0-d4/a0-a2
-						rts
-
 ;Die Felder rgb_in_tab und rgb_out_tab fÅr vs_color/vq_color initialisieren
 ;Vorgaben:
 ;kein Register wird verÑndert
@@ -356,7 +338,7 @@ init_rgbi_loop:	move.w	d3,d4
 						mulu		d0,d4			;*hîchste IntensitÑt
 						add.l 	#500,d4		;runden
 						divu		#1000,d4
-						move.b	d4,(a0)+		
+						move.b	d4,(a0)+
 						addq.w	#1,d3
 						cmp.w 	#1000,d3
 						ble.s 	init_rgbi_loop
@@ -367,7 +349,7 @@ init_rgbi_loop:	move.w	d3,d4
 
 init_rgbo_bloop:	moveq 	#0,d3
 						move.w	d0,d5			;maximale IntensitÑt der CLUT
-						lsr.w		#1,d5			
+						lsr.w		#1,d5
 						ext.l		d5				;Rundungswert
 init_rgbo_loop:	move.w	d3,d4			;
 						mulu		#1000,d4		;
@@ -380,7 +362,7 @@ init_rgbo_loop:	move.w	d3,d4			;
 
 						movem.l	(sp)+,d0-d6/a0-a1
 						rts
-						
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Setmode'
 
@@ -420,23 +402,24 @@ set_palette:		moveq 	#0,d0
 						blt.s 	set_palette
 						movem.l	(sp)+,d0-d4/a0-a2/a6
 						rts
-						
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; '1. Kontrollfunktionen'
 
-;WK-Tabelle intialisieren
-;Eingaben
+;Workstation intialisieren
+;Vorgaben:
+;kein Register darf verÑndert werden
+;Eingaben:
 ;d1.l pb oder 0L
 ;a6.l Workstation
-;Ausgaben
-;Die Workstation wird initialisert
+;Ausgaben:
+;-
 wk_init:
 
 						move.l	x_res,res_x(a6) ;Auflîsung
 						move.w	#1,planes(a6)	;Anzahl der Bildebenen -1
 						move.w	#3,colors(a6) ;hîchste Farbnummer
 						move.w	#-1,res_ratio(a6)	;vertikal stauchen
-
 						move.l	res_x(a6),clip_xmax(a6) ;clip_xmax/clip_ymax
 
 						move.l	#set_color_rgb,p_set_color_rgb(a6)
@@ -444,6 +427,13 @@ wk_init:
 
 						rts
 
+;Workstation entfernen
+;Vorgaben:
+;kein Register darf verÑndert werden
+;Eingaben:
+;a6.l Workstation
+;Ausgaben:
+;-
 wk_reset:			rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -518,7 +508,7 @@ get_color_rgb:		add.w 	d0,d0
 get_color_real:	move.w	(a0)+,d0			;Rot
 						move.w	(a0)+,d1			;GrÅn
 						move.w	(a0)+,d2			;Blau
-						
+
 						move.l	a2,-(sp)
 						lea		rgb_in_tab,a1
 						lea		rgb_out_tab,a2
@@ -537,28 +527,23 @@ get_color_real:	move.w	(a0)+,d0			;Rot
 						move.w	0(a2,d2.w),d2	;
 						movem.l	(sp)+,a2
 						rts
-						
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						DATA
-						; 'Relozierungs-Information'
-relokation:
 
-						DC.W 0
-						
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+						DATA
+
+dev_name:			DC.B	'Mac 4 Farben interleaved',0
+						EVEN
+
 						; 'Farbtabellen'
 
+	; fixed colour tables for modes 4ip,16,16ip
 color_map:			DC.B 0,3,1,2
 color_remap:		DC.B 0,2,3,1
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-dev_name:			DC.B	'Mac 4 Farben interleaved',0
-
-						EVEN
-						
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Laufzeitdaten'
+
 						BSS
 
 nvdi_struct:		DS.L 1						;Zeiger auf nvdi_struct oder 0
@@ -571,10 +556,10 @@ pixh: 				DS.W 1						;Pixelhîhe in Mikrometern
 line_width: 		DS.W 1						;Bytes pro Pixelzeile
 vram: 				DS.L 1						;Adresse des Video-RAMs
 
-rgb_in_tab: 		DS.B	1002					;UBYTE	rgb_in_tab[1002];
-rgb_out_tab:		DS.W	256					;UWORD	rgb_out_tab[256];
+rgb_in_tab: 		DS.B 1002					;UBYTE	rgb_in_tab[1002];
+rgb_out_tab:		DS.W 256						;UWORD	rgb_out_tab[256];
 vdi_palette:		DS.W 48						;Palette zum Speichern der VDI-FarbintesitÑten
-						
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 						END

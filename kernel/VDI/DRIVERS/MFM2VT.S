@@ -1,44 +1,5 @@
-;VT52-Emulator an die gewÑhlte Auflîsung anpassen
-;kein Register wird zerstîrt
-init_vt52:			movem.l	d0-d4/a0-a2,-(sp)
-						movea.l	nvdi_struct,a0
-						movea.l	_nvdi_sys_font_info(a0),a0	;Zeiger auf Informationen Åber den Systemfont
-
-						movem.w	x_res,d0-d1 	;xres,yres
-						addq.w	#1,d0
-						addq.w	#1,d1
-						move.w	line_width,d2
-						move.w	d0,V_REZ_HZ.w	;Sichbare Breite in Pixeln
-						move.w	d1,V_REZ_VT.w	;Sichbare Hîhe in Zeilen
-						movea.l	_sf_font_hdr_ptr(a0),a1	;Zeiger auf die Systemfont-Header
-						lea		88(a1),a1		;8*8-Systemzeichensatz
-						cmpi.w	#400,d1			;weniger als 400 Zeilen?
-						blt.s 	init_vt52_font
-						lea		88(a1),a1 		;8*16-Systemzeichensatz
-init_vt52_font:	move.l	dat_table(a1),V_FNT_AD.w ;Adresse des Fontimage
-						move.l	off_table(a1),V_OFF_AD.w ;Adresse der HOT
-						move.w	#256,V_FNT_WD.w ;Breite des Fontimages in Bytes
-						move.l	#$ff0000,V_FNT_ND.w ;Nummer des letzten/ersten Zeichens
-						move.w	form_height(a1),d3 ;Zeichenhîhe
-						move.w	d3,V_CEL_HT.w	;Zeichenhîhe
-						lsr.w 	#3,d0
-						subq.w	#1,d0 			;Textspaltenanzahl - 1
-						divu		d3,d1
-						subq.w	#1,d1 			;Textzeilenanzahl - 1
-						mulu		d3,d2 			;Bytes pro Textzeile
-						movem.w	d0-d2,V_CEL_MX.w ;V_CEL_MX, V_CEL_MY, V_CEL_WR
-						move.l	#1,V_COL_BG.w ;Hinter-/Vordergrundfarbe (0x204a)
-						move.w	#1,V_HID_CNT.w ;Cursor aus!
-						move.w	#256,RESERVED.w ;blinken
-						move.w	#$1e1e,V_PERIOD.w ;Blinkrate des Cursors/ZÑhler
-						move.l	v_bas_ad.w,V_CUR_AD.w ;Cursoradresse
-						clr.l 	V_CUR_XY.w		;Cursor nach links oben
-						clr.w 	V_CUR_OF.w		;Offset von v_bas_ad
-						move.l	#vtm_con,con_state.w		; standard CON output, no pending Esc sequence
-						movem.l	(sp)+,d0-d4/a0-a2
-						rts
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						; 'GEMDOS\BIOS\XBIOS'
 
 ;Cursor positionieren
 ;Eingabe
@@ -867,6 +828,9 @@ clear_lp_dbf:		dbra		d3,clear_lp_loop
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						; '7. Escapes'
+
+; ESCAPE (VDI 5)
 
 ;VDI-Escapes abarbeiten
 ;Vorgaben:
@@ -877,8 +841,6 @@ clear_lp_dbf:		dbra		d3,clear_lp_loop
 ;a6.l Workstation
 ;Ausgaben:
 ;-
-
-; ESCAPE (VDI 5)
 v_escape:			movea.l	(a0),a1			;contrl
 						move.w	opcode2(a1),d0 ;Unteropcode
 ;Opcodebereich prÅfen

@@ -1,47 +1,5 @@
-;VT52-Emulator an die gewÑhlte Auflîsung anpassen
-;kein Register wird zerstîrt
-init_vt52:			movem.l	d0-d4/a0-a2,-(sp)
-						movea.l	nvdi_struct,a0
-						movea.l	_nvdi_sys_font_info(a0),a0	;Zeiger auf Informationen Åber den Systemfont
-
-						movem.w	x_res,d0-d1 	;xres,yres
-						addq.w	#1,d0
-						addq.w	#1,d1
-						move.w	line_width,d2
-						move.w	d0,V_REZ_HZ.w	;Sichbare Breite in Pixeln
-						move.w	d1,V_REZ_VT.w	;Sichbare Hîhe in Zeilen
-						movea.l	_sf_font_hdr_ptr(a0),a1	;Zeiger auf die Systemfont-Header
-						lea		88(a1),a1		;8*8-Systemzeichensatz
-						cmpi.w	#400,d1			;weniger als 400 Zeilen?
-						blt.s 	init_vt52_font
-						lea		88(a1),a1 		;8*16-Systemzeichensatz
-init_vt52_font:	move.l	dat_table(a1),V_FNT_AD.w ;Adresse des Fontimage
-						move.l	off_table(a1),V_OFF_AD.w ;Adresse der HOT
-						move.w	#256,V_FNT_WD.w ;Breite des Fontimages in Bytes
-						move.l	#$ff0000,V_FNT_ND.w ;Nummer des letzten/ersten Zeichens
-						move.w	form_height(a1),d3 ;Zeichenhîhe
-						move.w	d3,V_CEL_HT.w	;Zeichenhîhe
-						lsr.w 	#3,d0
-						subq.w	#1,d0 			;Textspaltenanzahl - 1
-						divu		d3,d1
-						subq.w	#1,d1 			;Textzeilenanzahl - 1
-						mulu		d3,d2 			;Bytes pro Textzeile
-						move.l	d2,v_cel_wr_LONG	;wg. öberlauf
-						movem.w	d0-d2,V_CEL_MX.w ;V_CEL_MX, V_CEL_MY, V_CEL_WR
-						move.l	#255,V_COL_BG.w ;Hinter-/Vordergrundfarbe
-						move.w	#1,V_HID_CNT.w	;Cursor aus
-						move.w	#256,RESERVED.w ;blinken
-						move.w	#$1e1e,V_PERIOD.w ;Blinkrate des Cursors/ZÑhler
-						move.l	v_bas_ad.w,V_CUR_AD.w ;Cursoradresse
-						clr.l 	V_CUR_XY.w		;Cursor nach links oben
-						clr.w 	V_CUR_OF.w		;Offset von v_bas_ad
-						move.l	#vt_con,con_state.w
-						movem.l	(sp)+,d0-d4/a0-a2
-						rts
-
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;GEMDOS\BIOS\XBIOS'
+						; 'GEMDOS\BIOS\XBIOS'
 
 ;Cursor positionieren
 ;Eingabe
@@ -146,11 +104,6 @@ vt_bel:				btst		#2,conterm.w	;Glocke an ?
 						beq.s 	cursor_exit
 						movea.l	bell_hook.w,a0
 						jmp		(a0)
-
-						DC.L 'XBRA'
-						DC.L 'NVDI'
-						DC.L 0
-
 
 ;BACKSPACE, ein Zeichen zurÅck
 ;d0 Textspalte
@@ -295,6 +248,7 @@ vt_l_column2:		ext.l 	d0
 						addq.w	#1,V_CUR_XY1.w
 vt_con_exit2:		subq.w	#1,V_HID_CNT.w	;Cursor zulassen
 vt_con_exit:		rts
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;
 ;ESC SEQUENZ abarbeiten
@@ -584,7 +538,6 @@ vt_seq_q:			bclr		#INVERSE,RESERVED.w
 						rts
 ;Wrap at end of line (VT52 ESC v)
 vt_seq_v:			bset		#WRAP,RESERVED.w
-
 						rts
 ;Discard end of line (VT52 ESC w)
 vt_seq_w:			bclr		#WRAP,RESERVED.w
@@ -638,8 +591,6 @@ scroll_down_page: movem.l	d2-d7/a1-a6,-(sp)
 						bra.s 	clear_line2
 
 clear_line: 		movem.l	d2-d7/a1-a6,-(sp)
-
-
 ;Eingabe
 ;a1.l
 clear_line2:		move.w	V_CEL_HT.w,d7
@@ -695,7 +646,6 @@ clear_lw_loop: 	REPT 8
 						rts
 
 ;Bildschirm lîschen
-
 ;Eingaben
 ; -
 ;Ausgaben
@@ -742,11 +692,20 @@ clear_lpart_loop: REPT 8
 						move.l	(sp)+,d3
 						rts
 
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;7. Escapes'
+						; '7. Escapes'
 
 ; ESCAPE (VDI 5)
+
+;VDI-Escapes abarbeiten
+;Vorgaben:
+;Register d0/a0-a1 kînnen verÑndert werden
+;Eingaben:
+;d1.l pb
+;a0.l pb
+;a6.l Workstation
+;Ausgaben:
+;-
 v_escape:			movea.l	(a0),a1			;contrl
 						move.w	opcode2(a1),d0 ;Unteropcode
 ;Opcodebereich prÅfen

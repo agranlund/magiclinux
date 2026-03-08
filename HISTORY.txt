@@ -202,3 +202,8 @@ Updated MCMD, minor corrections.
 2026-03-07
 
 Graphics drivers for 2 and 16M colours overhauled. VT52 colour malfunction in monochrome driver solved.
+
+2026-03-08
+
+All Graphics drivers tidied-up, harmonised, commented and unused parts removed
+
