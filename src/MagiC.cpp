@@ -2529,10 +2529,22 @@ uint32_t CMagiC::AtariVsetRGB(uint32_t params, uint8_t *addrOffset68k)
  * @return always zero
  *
  * @note Retrieves subsequent colour palette entries at once, up to 256.
+ * @note Hack to retrieve current video mode from emulator.
  *
  ************************************************************************************************/
 uint32_t CMagiC::AtariVgetRGB(uint32_t params, uint8_t *addrOffset68k)
 {
+    struct MagiCVideoMode
+    {
+        uint16_t length;		/* length of this struct, for forward compatibility */
+        uint32_t magic;			/* 0x14534711, if valid */
+        uint32_t ncolours;		/* 2,4,16,256,32768,65536,2^24 */
+        uint16_t bits;			/* 1,2,4,8,16,32 */
+        uint16_t flags;			/* Bit 0: packed, Bit 1: direct colour */
+        uint16_t width;			/* screen width */
+        uint16_t height;		/* screen height */
+    } __attribute__((packed));
+
     struct VgetRGBParm
     {
         uint16_t index;     // palette table index 0..255
@@ -2547,6 +2559,69 @@ uint32_t CMagiC::AtariVgetRGB(uint32_t params, uint8_t *addrOffset68k)
     uint16_t cnt = be16toh(theVgetRGBParm->cnt);
      // number of entries to read
     DebugInfo2("(index=%u, cnt=%u)", index, cnt);
+
+    if ((index == 0xf000) && (cnt == 0))
+    {
+        // inquire screen mode from emulator
+        struct MagiCVideoMode *pVideoMode = (struct MagiCVideoMode *) pValues;
+        if (be16toh(pVideoMode->length) >= sizeof(struct MagiCVideoMode))
+        {
+            pVideoMode->length = htobe16(sizeof(struct MagiCVideoMode));
+            pVideoMode->magic = htobe32(0x14534711);
+            pVideoMode->width = htobe16(Preferences::AtariScreenWidth);
+            pVideoMode->height = htobe16(Preferences::AtariScreenHeight);
+            switch(Preferences::atariScreenColourMode)
+            {
+                case atariScreenMode16M:
+                    pVideoMode->ncolours = htobe32(16 * 1024 * 1024);
+                    pVideoMode->bits = htobe16(32);
+                    pVideoMode->flags = htobe16(1 + 2);
+                    break;
+
+                case atariScreenModeHC:
+                    pVideoMode->ncolours = htobe32(32 * 1024);
+                    pVideoMode->bits = htobe16(16);
+                    pVideoMode->flags = htobe16(1 + 2);
+                    break;
+
+                case atariScreenMode256:
+                    pVideoMode->ncolours = htobe32(256);
+                    pVideoMode->bits = htobe16(8);
+                    pVideoMode->flags = htobe16(1);     // packed
+                    break;
+
+                case atariScreenMode16:
+                    pVideoMode->ncolours = htobe32(16);
+                    pVideoMode->bits = htobe16(4);
+                    pVideoMode->flags = htobe16(1);     // packed
+                    break;
+
+                case atariScreenMode16ip:
+                    pVideoMode->ncolours = htobe32(16);
+                    pVideoMode->bits = htobe16(4);
+                    pVideoMode->flags = htobe16(0);
+                    break;
+
+                case atariScreenMode4ip:
+                    pVideoMode->ncolours = htobe32(4);
+                    pVideoMode->bits = htobe16(2);
+                    pVideoMode->flags = htobe16(0);
+                    break;
+
+                case atariScreenMode2:
+                    pVideoMode->ncolours = htobe32(2);
+                    pVideoMode->bits = htobe16(1);
+                    pVideoMode->flags = htobe16(0);
+                    break;
+            }
+
+            return E_OK;
+        }
+        else
+        {
+            return EINVAL;
+        }
+    }
 
     //
     // loop over all colours in the palette that shall be read

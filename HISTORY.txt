@@ -207,3 +207,6 @@ Graphics drivers for 2 and 16M colours overhauled. VT52 colour malfunction in mo
 
 All Graphics drivers tidied-up, harmonised, commented and unused parts removed
 
+2026-03-14
+
+Preparations for video mode change.
