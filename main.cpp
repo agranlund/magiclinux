@@ -910,26 +910,36 @@ int main(int argc, char * const argv[])
     m68k_init();
     //CAudio::init("assets/820351_17769113-lq.mp3", "assets/638638_433684-lq.mp3");
     CAudio::init(nullptr, nullptr);
-    CMagiCScreen::init();
     if (Preferences::eth[0].type != 0)
     {
-       CNetwork::init();
+        CNetwork::init();
     }
-    if (EmulationRunner::init())
+
+    /*
+    * resolution change loop
+    */
+
+    Preferences::chgresValid = false;
+    do
     {
-        return -1;
-    }
-    if (EmulationRunner::OpenWindow())
-    {
-        return -1;
-    }
-    EmulationRunner::StartEmulatorThread();
-    EmulationRunner::EventLoop();
+        CMagiCScreen::init();
+        if (EmulationRunner::init())
+        {
+            return -1;
+        }
+        if (EmulationRunner::OpenWindow())
+        {
+            return -1;
+        }
+        EmulationRunner::StartEmulatorThread();
+        EmulationRunner::EventLoop();
+        CMagiCScreen::exit();
+    } while (Preferences::chgresValid);
+
     if (Preferences::eth[0].type != 0)
     {
-       CNetwork::exit();
+        CNetwork::exit();
     }
-    CMagiCScreen::exit();
     CAudio::exit();
     CMagiCPrint::exit();
     CMagiCSerial::exit();

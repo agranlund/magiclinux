@@ -136,6 +136,12 @@ class Preferences
         return (drv < NDRIVES) ? drvPath[drv] : nullptr;
     }
 
+    // resolution change attributes, set from CHGRES
+    static bool chgresValid;
+    static unsigned chgresAtariScreenWidth;
+    static unsigned chgresAtariScreenHeight;
+    static enAtariScreenColourMode chgresAtariScreenColourMode;
+
     // drive paths are dynamically allocated
     static void setDrvPath(unsigned drv, const char *path)
     {

@@ -159,6 +159,12 @@ struct ethernet_options Preferences::eth[MAX_ETH] =
     { ETH_TYPE_NONE, "", "", "", "", "", "", 3 }
 };
 
+// resolution change attributes, set from CHGRES
+bool Preferences::chgresValid;
+unsigned Preferences::chgresAtariScreenWidth;
+unsigned Preferences::chgresAtariScreenHeight;
+enAtariScreenColourMode Preferences::chgresAtariScreenColourMode;
+
 // derived
 char Preferences::AtariScrapFileUnixPath[1024];
 

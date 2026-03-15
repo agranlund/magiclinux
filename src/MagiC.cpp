@@ -2451,10 +2451,22 @@ uint32_t CMagiC::AtariSetcolor(uint32_t params, uint8_t *addrOffset68k)
  *
  * @note Changes subsequent colour palette entries at once, up to 256.
  *       Also called by VDI during intialisation.
+ * @note Hack to set next video mode to emulator.
  *
  ************************************************************************************************/
 uint32_t CMagiC::AtariVsetRGB(uint32_t params, uint8_t *addrOffset68k)
 {
+    struct MagiCVideoMode
+    {
+        uint16_t length;		/* length of this struct, for forward compatibility */
+        uint32_t magic;			/* 0x14534711, if valid */
+        uint32_t ncolours;		/* 2,4,16,256,32768,65536,2^24 */
+        uint16_t bits;			/* 1,2,4,8,16,32 */
+        uint16_t flags;			/* Bit 0: packed, Bit 1: direct colour */
+        uint16_t width;			/* screen width */
+        uint16_t height;		/* screen height */
+    } __attribute__((packed));
+
     struct VsetRGBParm
     {
         uint16_t index;     // palette table index 0..255
@@ -2468,6 +2480,91 @@ uint32_t CMagiC::AtariVsetRGB(uint32_t params, uint8_t *addrOffset68k)
     uint16_t index = be16toh(theVsetRGBParm->index);
     // number of entries to change
     uint16_t cnt = be16toh(theVsetRGBParm->cnt);
+
+    if ((index == 0xf000) && (cnt == 0))
+    {
+        // set screen mode for next warm boot
+        struct MagiCVideoMode *pVideoMode = (struct MagiCVideoMode *) pValues;
+        if (be16toh(pVideoMode->length) >= sizeof(struct MagiCVideoMode) &&
+            (pVideoMode->magic == htobe32(0x14534711)))
+        {
+            int mode = -1;
+            switch(htobe32(pVideoMode->ncolours))
+            {
+                case 16 * 1024 * 1024:
+                    if ((htobe16(pVideoMode->bits) == 32) && (htobe16(pVideoMode->flags) == 3))
+                    {
+                        mode = atariScreenMode16M;
+                    }
+                    break;
+
+                case 32 * 1024:
+                    if ((htobe16(pVideoMode->bits) == 16) && (htobe16(pVideoMode->flags) == 3))
+                    {
+                        mode = atariScreenModeHC;
+                    }
+                    break;
+
+                case 256:
+                    if ((htobe16(pVideoMode->bits) == 8) && (htobe16(pVideoMode->flags) == 1))
+                    {
+                        mode = atariScreenMode256;
+                    }
+                    break;
+
+                case 16:
+                    if (htobe16(pVideoMode->bits) == 4)
+                    {
+                        if (htobe16(pVideoMode->flags) == 1)
+                        {
+                            mode = atariScreenMode16;
+                        }
+                        else
+                        if (htobe16(pVideoMode->flags) == 0)
+                        {
+                            mode = atariScreenMode16ip;
+                        }
+                    }
+                    break;
+
+                case 4:
+                    if ((htobe16(pVideoMode->bits) == 2) && (htobe16(pVideoMode->flags) == 0))
+                    {
+                        mode = atariScreenMode4ip;
+                    }
+                    break;
+
+                case 2:
+                    if ((htobe16(pVideoMode->bits) == 1) && (htobe16(pVideoMode->flags) == 0))
+                    {
+                        mode = atariScreenMode2;
+                    }
+                    break;
+            }
+
+            if (mode >= 0)
+            {
+                Preferences::chgresAtariScreenWidth = htobe16(pVideoMode->width);
+                Preferences::chgresAtariScreenHeight = htobe16(pVideoMode->height);
+                Preferences::chgresAtariScreenColourMode = (enAtariScreenColourMode) mode;
+                Preferences::chgresValid = true;
+                return E_OK;
+            }
+            else
+            {
+                DebugError2("() -- unsupported video mode: %u colours, %u bits, flags %u",
+                                htobe32(pVideoMode->ncolours),
+                                htobe16(pVideoMode->bits),
+                                htobe16(pVideoMode->flags));
+                return EINVAL;
+            }
+        }
+        else
+        {
+            return EINVAL;
+        }
+    }
+
     DebugInfo2("(index=%u, cnt=%u, 0x%02x%02x%02x%02x)",
               (unsigned) index, (unsigned) cnt,
               (unsigned) pValues[0], (unsigned) pValues[1], (unsigned) pValues[2], (unsigned) pValues[3]);
