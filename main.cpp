@@ -922,6 +922,14 @@ int main(int argc, char * const argv[])
     Preferences::chgresValid = false;
     do
     {
+        if (Preferences::chgresValid)
+        {
+            Preferences::AtariScreenWidth = Preferences::chgresAtariScreenWidth;
+            Preferences::AtariScreenHeight = Preferences::chgresAtariScreenHeight;
+            Preferences::atariScreenColourMode = Preferences::chgresAtariScreenColourMode;
+            Preferences::chgresValid = false;
+        }
+
         CMagiCScreen::init();
         if (EmulationRunner::init())
         {
@@ -933,6 +941,7 @@ int main(int argc, char * const argv[])
         }
         EmulationRunner::StartEmulatorThread();
         EmulationRunner::EventLoop();
+        EmulationRunner::exit();
         CMagiCScreen::exit();
     } while (Preferences::chgresValid);
 

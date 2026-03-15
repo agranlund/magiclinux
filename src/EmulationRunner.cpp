@@ -64,7 +64,7 @@ char EmulationRunner::m_window_title[256];
 uint32_t EmulationRunner::m_counter;
 bool EmulationRunner::m_visible;
 
-SDL_Window  *EmulationRunner::m_sdl_window;
+SDL_Window *EmulationRunner::m_sdl_window;
 SDL_Renderer *EmulationRunner::m_sdl_renderer;
 SDL_Texture *EmulationRunner::m_sdl_texture;
 CXCmd EmulationRunner::m_EmulatorXcmd;
@@ -88,6 +88,9 @@ int EmulationRunner::init(void)
 {
     DebugInfo("%s()", __func__);
     m_counter = 0;
+    m_bQuitLoop = false;
+    m_EmulatorRunning = false;
+    sExitImmediately = 0;
 
     // we do not want SDL to catch events like SIGSEGV
     int ret = SDL_Init(SDL_INIT_TIMER | SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_NOPARACHUTE);
@@ -108,6 +111,38 @@ int EmulationRunner::init(void)
     }
 
     return ret;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Cleanup, removes SDL timer and quits SDL
+ *
+ ************************************************************************************************/
+void EmulationRunner::exit(void)
+{
+    (void) SDL_RemoveTimer(m_timer);
+    m_timer = 0;
+
+    if (m_sdl_texture != nullptr)
+    {
+        (void) SDL_DestroyTexture(m_sdl_texture);
+        m_sdl_texture = nullptr;
+    }
+
+    if (m_sdl_renderer != nullptr)
+    {
+        (void) SDL_DestroyRenderer(m_sdl_renderer);
+        m_sdl_renderer = nullptr;
+    }
+
+    if (m_sdl_window != nullptr)
+    {
+        (void) SDL_DestroyWindow(m_sdl_window);
+        m_sdl_window = nullptr;
+    }
+
+    SDL_Quit();
 }
 
 
@@ -400,18 +435,6 @@ uint32_t EmulationRunner::LoopTimer(Uint32 interval, void *param)
     }
 
     return interval;
-}
-
-
-/** **********************************************************************************************
- *
- * @brief Cleanup, removes SDL timer and quits SDL
- *
- ************************************************************************************************/
-void EmulationRunner::Cleanup(void)
-{
-    (void) SDL_RemoveTimer(m_timer);
-    SDL_Quit();
 }
 
 
@@ -904,6 +927,7 @@ int EmulationRunner::EmulatorThread(void *param)
         }
 
         m_bQuitLoop = true;     // leave main loop
+        m_EmulatorThread = nullptr;
         return 0;
     }
 
@@ -912,6 +936,7 @@ int EmulationRunner::EmulatorThread(void *param)
     {
         DebugError2("() - m_Emulator.CreateThread() => %d", err);
         m_bQuitLoop = true;     // leave main loop
+        m_EmulatorThread = nullptr;
         return 0;
     }
 
@@ -919,6 +944,7 @@ int EmulationRunner::EmulatorThread(void *param)
 
     m_Emulator.startExec();
 
+    m_EmulatorThread = nullptr;
     DebugInfo2("() =>");
     return 0;
 }

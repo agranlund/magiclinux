@@ -34,7 +34,7 @@
 #define MAX_REG_MODELS  32
 
 static CRegisterModel *models[MAX_REG_MODELS];
-static unsigned num_models = 0;
+static unsigned num_models;
 
 
 class CTosRom512k : public CRegisterModel
@@ -604,6 +604,8 @@ class CAcia : public CRegisterModel
 
 int CRegisterModel::init()
 {
+    num_models = 0;
+
     // modules
     models[num_models++] = new CTtMmuConf;
     models[num_models++] = new CStMmuConf;

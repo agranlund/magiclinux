@@ -41,7 +41,7 @@ class EmulationRunner
     static void EventLoop(void);
     static int init(void);
     static int OpenWindow(void);
-    static void Cleanup(void);
+    static void exit(void);
     static void ChangeAtariDrive(unsigned drvnr, const char *path);
 
   private:
