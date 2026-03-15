@@ -58,6 +58,7 @@ class HostHandles
 {
   public:
     static void init();
+    static void exit();
 
     static HostFD *getFreeHostFD();
     static uint16_t allocHostFD(HostFD **pfd, uint32_t mode);

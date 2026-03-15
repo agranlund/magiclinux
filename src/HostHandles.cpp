@@ -402,3 +402,15 @@ void HostHandles::ptermOpendir(uint32_t term_pd)
 void HostHandles::init(void)
 {
 }
+
+
+/** **********************************************************************************************
+*
+* @brief De-Initialisation
+*
+ ************************************************************************************************/
+void HostHandles::exit(void)
+{
+    // TODO: check for open files
+    memset(fdTab, 0, sizeof(fdTab));
+}

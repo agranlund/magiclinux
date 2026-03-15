@@ -1603,8 +1603,8 @@ void m68k_init(void)
 	static uint emulation_initialized = 0;
 
 	/* The first call to this function initializes the opcode handler jump table */
-	if(!emulation_initialized)
-		{
+	if (!emulation_initialized)
+	{
 		m68ki_build_opcode_table();
 		emulation_initialized = 1;
 	}

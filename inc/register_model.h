@@ -33,6 +33,7 @@ class CRegisterModel
 {
   public:
     static int init();
+    static void exit();
     static uint32_t read_reg(uint32_t addr, unsigned len, bool *p_success);
     static void write_reg(uint32_t addr, unsigned len, uint32_t datum, bool *p_success);
     static const char *name_addr(uint32_t addr);

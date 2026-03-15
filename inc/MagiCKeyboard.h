@@ -28,7 +28,8 @@
 class CMagiCKeyboard
 {
    public:
-    static int init(void);
+    static void init(void);
+    static void exit(void);
     static uint8_t SdlScanCode2AtariScanCode(int s);
 };
 

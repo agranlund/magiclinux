@@ -271,37 +271,10 @@ void setCHostXFSHostCallback(PTR32x4_HOST *dest, tpfCHostXFS_HostCallback callba
  ************************************************************************************************/
 CMagiC::CMagiC()
 {
-    m_CurrModifierKeys = 0;
-    mem68k = nullptr;
-    mem68kSize = 0;
-    m_BasePage = nullptr;
-    memset(&m_EmuTaskID, 0, sizeof(m_EmuTaskID));
-
-    m_EventId = 0;
-    m_InterruptEventsId = 0;
-
     //if static, then see comments in MagiC.h
     pthread_mutex_init(&m_KbCriticalRegionId, nullptr);
     // pthread_mutex_init(&m_AECriticalRegionId, nullptr);    // remnant from MagicMac(X) and AtariX
     pthread_mutex_init(&m_ScrCriticalRegionId, nullptr);
-
-    //m_iNoOfAtariFiles = 0;  // remnant from MagicMac(X) and AtariX
-    m_pKbWrite = m_pKbRead = m_cKeyboardOrMouseData;
-    m_bShutdown = false;
-    m_bBusErrorPending = false;
-    m_bInterrupt200HzPending = false;
-    m_bInterruptVBLPending = false;
-    m_bInterruptMouseKeyboardPending = false;
-    m_bInterruptMouseButton[0] = m_bInterruptMouseButton[1] = false;
-    m_InterruptMouseWhereY = m_InterruptMouseWhereX = 0;
-    m_InterruptMouseMoveRelX = m_InterruptMouseMoveRelY = 0.0;
-    m_bInterruptPending = false;
-    m_LineAVars = nullptr;
-//    m_PrintFileRefNum = 0;
-    pTheMagiC = this;
-    m_bEmulatorHasEnded = false;
-    m_bScreenBufferChanged = false;
-    m_bEmulatorIsRunning = false;
 
     // inter-thread synchronisation (if static, then see comments in MagiC.h)
     pthread_mutex_init(&m_EventMutex, nullptr);
@@ -319,28 +292,12 @@ CMagiC::CMagiC()
  ************************************************************************************************/
 CMagiC::~CMagiC()
 {
-    if (m_EmuTaskID)
-    {
-        // kill thread
-        pthread_cancel(m_EmuTaskID);
-        // wait for thread termination
-        pthread_join(m_EmuTaskID, nullptr);
-        m_bEmulatorIsRunning = false;
-    }
-
-    if (mem68k != nullptr)
-    {
-        free(mem68k);
-    }
-
     pthread_mutex_destroy(&m_KbCriticalRegionId);
     // pthread_mutex_destroy(&m_AECriticalRegionId);    // remnant from MagicMac(X) and AtariX
     pthread_mutex_destroy(&m_ScrCriticalRegionId);
     pthread_mutex_destroy(&m_EventMutex);
     pthread_mutex_destroy(&m_ConditionMutex);
     pthread_cond_destroy(&m_Cond);
-
-    CVolumeImages::exit();
 }
 
 
@@ -886,11 +843,40 @@ int CMagiC::init(CXCmd *pXCmd)
 #endif
     //DebugInfo2("() - Autostart %s", (Preferences::bAutoStartMagiC) ? "ON" : "OFF");
 
+    m_CurrModifierKeys = 0;
+    mem68k = nullptr;
+    mem68kSize = 0;
+    m_BasePage = nullptr;
+    memset(&m_EmuTaskID, 0, sizeof(m_EmuTaskID));
+
+    m_EventId = 0;
+    m_InterruptEventsId = 0;
+
+
+    //m_iNoOfAtariFiles = 0;  // remnant from MagicMac(X) and AtariX
+    m_pKbWrite = m_pKbRead = m_cKeyboardOrMouseData;
+    m_bShutdown = false;
+    m_bBusErrorPending = false;
+    m_bInterrupt200HzPending = false;
+    m_bInterruptVBLPending = false;
+    m_bInterruptMouseKeyboardPending = false;
+    m_bInterruptMouseButton[0] = m_bInterruptMouseButton[1] = false;
+    m_InterruptMouseWhereY = m_InterruptMouseWhereX = 0;
+    m_InterruptMouseMoveRelX = m_InterruptMouseMoveRelY = 0.0;
+    m_bInterruptPending = false;
+    m_LineAVars = nullptr;
+//    m_PrintFileRefNum = 0;
+    pTheMagiC = this;
+    m_bEmulatorHasEnded = false;
+    m_bScreenBufferChanged = false;
+    m_bEmulatorIsRunning = false;
+
     /*
     * Shall read the keyboard table, but currently unused
     */
 
-    (void) CMagiCKeyboard::init();
+    CMagiCKeyboard::init();
+    m_HostXFS.init();
 
     /*
     * Allocate memory for virtual machine
@@ -1109,6 +1095,43 @@ int CMagiC::init(CXCmd *pXCmd)
     */
 
     return 0;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief De-initialise the virtual MagiC machine
+ *
+ * @note This function should be tolerant in case of multiple calls.
+ *
+ ************************************************************************************************/
+void CMagiC::exit()
+{
+    CRegisterModel::exit();
+    addrOpcodeROM = nullptr;
+    addr68kVideoEnd = 0;
+    CVolumeImages::exit();
+    m_HostXFS.exit();
+    CMagiCKeyboard::exit();
+    if (mem68k != nullptr)
+    {
+        free(mem68k);
+        mem68k = nullptr;
+    }
+    mem68kSize = 0;
+    memVideo68kSizeVisible = 0;
+    addr68kVideo = 0;
+    addrOsRomStart = 0;
+    addrOsRomEnd = 0;
+
+    if (m_EmuTaskID)
+    {
+        // kill thread
+        pthread_cancel(m_EmuTaskID);
+        // wait for thread termination
+        pthread_join(m_EmuTaskID, nullptr);
+        m_bEmulatorIsRunning = false;
+    }
 }
 
 
@@ -2667,51 +2690,24 @@ uint32_t CMagiC::AtariVgetRGB(uint32_t params, uint8_t *addrOffset68k)
             pVideoMode->magic = htobe32(0x14534711);
             pVideoMode->width = htobe16(Preferences::AtariScreenWidth);
             pVideoMode->height = htobe16(Preferences::AtariScreenHeight);
-            switch(Preferences::atariScreenColourMode)
+
+            unsigned bits, colours;
+            bool direct, packed;
+            Preferences::videoModeToBits(Preferences::atariScreenColourMode,
+                                        &bits, &colours, &direct, &packed);
+
+            uint16_t flags = 0;
+            if (packed)
             {
-                case atariScreenMode16M:
-                    pVideoMode->ncolours = htobe32(16 * 1024 * 1024);
-                    pVideoMode->bits = htobe16(32);
-                    pVideoMode->flags = htobe16(1 + 2);
-                    break;
-
-                case atariScreenModeHC:
-                    pVideoMode->ncolours = htobe32(32 * 1024);
-                    pVideoMode->bits = htobe16(16);
-                    pVideoMode->flags = htobe16(1 + 2);
-                    break;
-
-                case atariScreenMode256:
-                    pVideoMode->ncolours = htobe32(256);
-                    pVideoMode->bits = htobe16(8);
-                    pVideoMode->flags = htobe16(1);     // packed
-                    break;
-
-                case atariScreenMode16:
-                    pVideoMode->ncolours = htobe32(16);
-                    pVideoMode->bits = htobe16(4);
-                    pVideoMode->flags = htobe16(1);     // packed
-                    break;
-
-                case atariScreenMode16ip:
-                    pVideoMode->ncolours = htobe32(16);
-                    pVideoMode->bits = htobe16(4);
-                    pVideoMode->flags = htobe16(0);
-                    break;
-
-                case atariScreenMode4ip:
-                    pVideoMode->ncolours = htobe32(4);
-                    pVideoMode->bits = htobe16(2);
-                    pVideoMode->flags = htobe16(0);
-                    break;
-
-                case atariScreenMode2:
-                    pVideoMode->ncolours = htobe32(2);
-                    pVideoMode->bits = htobe16(1);
-                    pVideoMode->flags = htobe16(0);
-                    break;
+                flags += 1;
             }
-
+            if (direct)
+            {
+                flags += 2;
+            }
+            pVideoMode->ncolours = htobe32(colours);
+            pVideoMode->bits = htobe16((uint16_t) bits);
+            pVideoMode->flags = htobe16(flags);
             return E_OK;
         }
         else

@@ -602,8 +602,17 @@ class CAcia : public CRegisterModel
     CAcia() : CRegisterModel("6850 ACIA I/O Chips", 0xfffffc00, 0xfffffc06) { }
 };
 
+
+/** **********************************************************************************************
+ *
+ * @brief Initialise register model
+ *
+ ************************************************************************************************/
 int CRegisterModel::init()
 {
+    // dependencies
+    assert(addr68kVideoEnd != 0);
+
     num_models = 0;
 
     // modules
@@ -638,6 +647,20 @@ int CRegisterModel::init()
     models[num_models++] = new CStShadow;
 
     return 0;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief De-Initialise register model
+ *
+ ************************************************************************************************/
+void CRegisterModel::exit()
+{
+    while(num_models)
+    {
+        delete models[--num_models];
+    }
 }
 
 

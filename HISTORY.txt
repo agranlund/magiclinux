@@ -210,3 +210,13 @@ All Graphics drivers tidied-up, harmonised, commented and unused parts removed
 2026-03-14
 
 Preparations for video mode change.
+
+2026-03-15
+
+New CHGRES, adapted for emulator use.
+
+Invalid screen widths, e.g. 720 in monochrome, are now avoided.
+(MVDI demands the pitch to be dividable by four)
+
+Video mode and screen size can be changed by CHGRES on Atari side, but currently a warm boot
+must be triggered via host key combination Ctrl-Cmd-Alt-Del.

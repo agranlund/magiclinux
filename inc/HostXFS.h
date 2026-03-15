@@ -66,6 +66,8 @@ class CHostXFS
     CHostXFS();
     ~CHostXFS();
 
+    int init();
+    void exit();
     INT32 XFSFunctions(uint32_t params, uint8_t *addrOffset68k);
     INT32 XFSFunctions_NG(uint32_t params, uint8_t *addrOffset68k);     // new version, experimental
     INT32 XFSDevFunctions(uint32_t params, uint8_t *addrOffset68k);

@@ -93,8 +93,12 @@ class Preferences
                     const char *kernel_override,
                     bool rewrite_conf);
     static void exit();
+    static void justifyScreenSize();
     static const char *videoModeToString(enAtariScreenColourMode mode);
     static const char *videoModeToShortString(enAtariScreenColourMode mode);
+    static void videoModeToBits(enAtariScreenColourMode mode,
+                         unsigned *pBits, unsigned *pColours,
+                         bool *pDirectColour, bool *pPacked);
     static enAtariScreenColourMode getVideoModeFromString(const char *mode_str);
 
     static unsigned AtariMemSize;

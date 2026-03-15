@@ -323,36 +323,7 @@ int Preferences::init
         strcat(AtariKernelPath, "/MAGICLIN.OS");
     }
 
-    //
-    // Screen parameters consistency.
-    // There are bugs in the MVDI and NVDI VT52 emulator
-    // causing graphics artifacts with unaligned sizes.
-    //
-    // For 4IP mode, ST medium graphics mode, we assume that
-    // the 8x8 system font is used instead of 8x16.
-    //
-
-    if (AtariScreenWidth & 7)
-    {
-        AtariScreenWidth &= ~7;
-        fprintf(stderr, "Atari screen width justified to %u (multiple of 8)\n", AtariScreenWidth);
-    }
-    if ((atariScreenColourMode == atariScreenMode4ip) || (atariScreenColourMode == atariScreenMode16ip))
-    {
-        if (AtariScreenHeight & 7)
-        {
-            AtariScreenHeight &= ~7;
-            fprintf(stderr, "Atari screen height justified to %u (multiple of 8)\n", AtariScreenHeight);
-        }
-    }
-    else
-    {
-        if (AtariScreenHeight & 15)
-        {
-            AtariScreenHeight &= ~15;
-            fprintf(stderr, "Atari screen height justified to %u (multiple of 16)\n", AtariScreenHeight);
-        }
-    }
+    justifyScreenSize();
 
     if (AtariMemSize & 4095)
     {
@@ -404,6 +375,57 @@ void Preferences::exit()
 
 /** **********************************************************************************************
  *
+ * @brief Justify invalid screen sizes
+ *
+ * There are bugs in the MVDI and NVDI VT52 emulator causing graphics artifacts with
+ * unaligned sizes.
+ * Further, the pitch must be dividable by four.
+ * For 4IP mode, ST medium graphics mode, we assume that the 8x8 system font is used
+ *  instead of 8x16.
+ *
+ ************************************************************************************************/
+void Preferences::justifyScreenSize()
+{
+    if (AtariScreenWidth & 7)
+    {
+        AtariScreenWidth &= ~7;
+        fprintf(stderr, "Atari screen width justified to %u (multiple of 8)\n", AtariScreenWidth);
+    }
+    if ((atariScreenColourMode == atariScreenMode4ip) || (atariScreenColourMode == atariScreenMode16ip))
+    {
+        if (AtariScreenHeight & 7)
+        {
+            AtariScreenHeight &= ~7;
+            fprintf(stderr, "Atari screen height justified to %u (multiple of 8)\n", AtariScreenHeight);
+        }
+    }
+    else
+    {
+        if (AtariScreenHeight & 15)
+        {
+            AtariScreenHeight &= ~15;
+            fprintf(stderr, "Atari screen height justified to %u (multiple of 16)\n", AtariScreenHeight);
+        }
+    }
+
+    //
+    // Screen parameters consistency:
+    // The pitch must be dividable by four.
+    //
+
+    unsigned bits;
+    videoModeToBits(atariScreenColourMode, &bits, nullptr, nullptr, nullptr);
+    unsigned pitch = (AtariScreenWidth * bits) >> 3;    // bits -> bytes
+    if (pitch & 3)
+    {
+        AtariScreenWidth = ((pitch & ~3) << 3) / bits;
+        fprintf(stderr, "Atari screen width justified to %u (multiple of 4 bytes)\n", AtariScreenWidth);
+    }
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Get text description of video mode
  *
  * @param[in]  mode     video mode
@@ -448,6 +470,107 @@ const char *Preferences::videoModeToShortString(enAtariScreenColourMode mode)
         case atariScreenMode4ip:    return ", 4 colours interleaved";
         case atariScreenMode2:      return " monochrome";
         default:                    return "== UNKNOWN ==";
+    }
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Get technical parameters from video mode
+ *
+ * @param[in]   mode            video mode
+ * @param[out]  pBits           number of bits or nullptr
+ * @param[out]  pColours        number of colours or nullptr
+ * @param[out]  pDirectColour   flag or nullptr
+ * @param[out]  pPacked         flag or nullptr
+ *
+ ************************************************************************************************/
+void Preferences::videoModeToBits
+(
+    enAtariScreenColourMode mode,
+    unsigned *pBits,
+    unsigned *pColours,
+    bool *pDirectColour,
+    bool *pPacked
+)
+{
+    unsigned bits, colours;
+    bool direct, packed;
+
+    switch(mode)
+    {
+        case atariScreenMode16M:
+            bits = 32;
+            colours = 16 * 1024 * 1024;
+            direct = true;
+            packed = true;
+            break;
+
+        case atariScreenModeHC:
+            bits = 16;
+            colours = 32 * 1024;
+            direct = true;
+            packed = true;
+            break;
+
+        case atariScreenMode256:
+            bits = 8;
+            colours = 256;
+            direct = true;
+            packed = true;
+            break;
+
+        case atariScreenMode16:
+            bits = 4;
+            colours = 16;
+            direct = false;
+            packed = true;
+            break;
+
+        case atariScreenMode16ip:
+            bits = 4;
+            colours = 16;
+            direct = false;
+            packed = false;
+            break;
+
+        case atariScreenMode4ip:
+            bits = 2;
+            colours = 4;
+            direct = false;
+            packed = false;
+            break;
+
+        case atariScreenMode2:
+            bits = 1;
+            colours = 2;
+            direct = false;
+            packed = false;
+            break;
+
+        default:
+            bits = 0;
+            colours = 0;
+            direct = false;
+            packed = false;
+            break;
+    }
+
+    if (pBits != nullptr)
+    {
+        *pBits = bits;
+    }
+    if (pColours != nullptr)
+    {
+        *pColours = colours;
+    }
+    if (pDirectColour != nullptr)
+    {
+        *pDirectColour = direct;
+    }
+    if (pPacked != nullptr)
+    {
+        *pPacked = packed;
     }
 }
 

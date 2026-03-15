@@ -33,11 +33,11 @@
 
 // debug output for debug configuration
 #if !defined(NDEBUG)
-#define _DEBUG_MAGIC
+//#define _DEBUG_MAGIC
 //#define _DEBUG_BASEPAGE
 //#define _DEBUG_KBD_AND_MOUSE
 //#define _DEBUG_KB_CRITICAL_REGION
-#define _DEBUG_EVENTS
+//#define _DEBUG_EVENTS
 //#define _DEBUG_XFS
 #define _DEBUG_VOLUME_IMAGES
 //#define _DEBUG_HOST_HANDLES

@@ -123,13 +123,6 @@ CHostXFS::CHostXFS()
     // check, if host descriptor fits internal MagiC memory block of 100 bytes
     assert(sizeof(IMB) == 100);
     assert(sizeof(HOST_DIRHANDLE) <= sizeof(IMB));
-
-    xfs_drvbits = 0;
-    for (int i = 0; i < NDRIVES; i++)
-    {
-        drv_host_path[i] = nullptr;    // invalid
-    }
-    HostHandles::init();
 }
 
 
@@ -168,6 +161,34 @@ static void __dump(const unsigned char *p, int len)
     }
 }
 #endif
+
+
+/** **********************************************************************************************
+ *
+ * @brief Initialisation
+ *
+ ************************************************************************************************/
+int CHostXFS::init()
+{
+    xfs_drvbits = 0;
+    for (int i = 0; i < NDRIVES; i++)
+    {
+        drv_host_path[i] = nullptr;    // invalid
+    }
+    HostHandles::init();
+    return 0;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief De-Initialisation
+ *
+ ************************************************************************************************/
+void CHostXFS::exit()
+{
+    HostHandles::exit();
+}
 
 
 /** **********************************************************************************************

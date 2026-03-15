@@ -142,6 +142,8 @@ void EmulationRunner::exit(void)
         m_sdl_window = nullptr;
     }
 
+    hostVideoAddr = nullptr;
+
     SDL_Quit();
 }
 
@@ -785,6 +787,8 @@ void EmulationRunner::EventLoop(void)
         }   // end switch
 
     }   // end while
+
+    m_Emulator.exit();
 
     DebugInfo2("() =>");
 }

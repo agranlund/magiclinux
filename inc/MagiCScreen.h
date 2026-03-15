@@ -56,4 +56,3 @@ class CMagiCScreen
 };
 
 #endif
-

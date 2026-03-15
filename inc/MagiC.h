@@ -51,6 +51,7 @@ class CMagiC
 
     // initialisation
     int init(CXCmd *pXCmd);
+    void exit();
     int createThread(void);         // create emulator thread
     void startExec(void);           // ... let it run
     void stopExec(void);            // ... pause it
