@@ -2712,6 +2712,10 @@ uint32_t CMagiC::AtariVgetRGB(uint32_t params, uint8_t *addrOffset68k)
             {
                 flags += 2;
             }
+            if (Preferences::AtariScreenStretchY == 2 * Preferences::AtariScreenStretchX)
+            {
+                flags |= 4; // double y
+            }
             pVideoMode->ncolours = htobe32(colours);
             pVideoMode->bits = htobe16((uint16_t) bits);
             pVideoMode->flags = htobe16(flags);
