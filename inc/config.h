@@ -20,9 +20,9 @@
 #define _CONFIG_H_
 
 #define PROGRAM_NAME "MagicOnLinux"
-#define VERSION_STRING "0.93"
+#define VERSION_STRING "0.95"
 #define PROGRAM_VERSION_MAJOR 0
-#define PROGRAM_VERSION_MINOR 93
+#define PROGRAM_VERSION_MINOR 95
 #define MAGIC_KERNEL_API_VERSION  3         // must match the API of the loaded kernel file
 #define MAGIC_KERNEL_API_VERSION_ALT  4     // alternative version, also supported
 

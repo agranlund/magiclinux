@@ -933,6 +933,7 @@ int main(int argc, char * const argv[])
             Preferences::AtariScreenWidth = Preferences::chgresAtariScreenWidth;
             Preferences::AtariScreenHeight = Preferences::chgresAtariScreenHeight;
             Preferences::atariScreenColourMode = Preferences::chgresAtariScreenColourMode;
+            Preferences::AtariScreenStretchY = Preferences::AtariScreenStretchX;
             Preferences::justifyScreenSize(Preferences::chgresAtariScreenDoubleVert);
             Preferences::chgresValid = false;
         }
