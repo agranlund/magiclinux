@@ -168,7 +168,7 @@ static inline void OS_CreateEvent(uint32_t *eventId)
 // 68k emulator callback jump table
 #define JUMP_TABLE_LEN 256
 void *jump_table[256];    // pointers to functions
-unsigned jump_table_len = 0;
+unsigned jump_table_len;
 #define SELF_TABLE_LEN 32
 void *self_table[32];    // pointers to objects
 unsigned self_table_len = 0;
@@ -735,6 +735,8 @@ void CMagiC::initHostCallbacks(struct MacXSysHdr *pMacXSysHdr, CXCmd *pXCmd)
 #endif
 
     assert(sizeof(CMagiC_CPPCCallback) == 16);
+    jump_table_len = 0;
+
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Waddress-of-packed-member"

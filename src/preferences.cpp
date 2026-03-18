@@ -521,7 +521,7 @@ void Preferences::videoModeToBits
         case atariScreenMode256:
             bits = 8;
             colours = 256;
-            direct = true;
+            direct = false;
             packed = true;
             break;
 
