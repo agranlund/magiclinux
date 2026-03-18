@@ -161,9 +161,11 @@ struct ethernet_options Preferences::eth[MAX_ETH] =
 
 // resolution change attributes, set from CHGRES
 bool Preferences::chgresValid;
+bool Preferences::coldbootValid;
 unsigned Preferences::chgresAtariScreenWidth;
 unsigned Preferences::chgresAtariScreenHeight;
 enAtariScreenColourMode Preferences::chgresAtariScreenColourMode;
+bool Preferences::chgresAtariScreenDoubleVert;
 
 // derived
 char Preferences::AtariScrapFileUnixPath[1024];
@@ -269,11 +271,6 @@ int Preferences::init
     {
         AtariScreenStretchY = stretch_y_override;
     }
-    if (double_vert)
-    {
-        // 2:1 stretch for ST-MID
-        AtariScreenStretchY = 2 * AtariScreenStretchX;
-    }
     if (relative_mouse_override >= 0)
     {
         bRelativeMouse = (relative_mouse_override) ? true : false;
@@ -323,7 +320,7 @@ int Preferences::init
         strcat(AtariKernelPath, "/MAGICLIN.OS");
     }
 
-    justifyScreenSize();
+    justifyScreenSize(double_vert);
 
     if (AtariMemSize & 4095)
     {
@@ -384,7 +381,7 @@ void Preferences::exit()
  *  instead of 8x16.
  *
  ************************************************************************************************/
-void Preferences::justifyScreenSize()
+void Preferences::justifyScreenSize(bool doubleVert)
 {
     if (AtariScreenWidth & 7)
     {
@@ -420,6 +417,14 @@ void Preferences::justifyScreenSize()
     {
         AtariScreenWidth = ((pitch & ~3) << 3) / bits;
         fprintf(stderr, "Atari screen width justified to %u (multiple of 4 bytes)\n", AtariScreenWidth);
+    }
+
+    // double vertical size for ST-MID
+
+    if (doubleVert)
+    {
+        // 2:1 stretch for ST-MID
+        AtariScreenStretchY = 2 * AtariScreenStretchX;
     }
 }
 

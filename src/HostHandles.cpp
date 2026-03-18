@@ -411,6 +411,13 @@ void HostHandles::init(void)
  ************************************************************************************************/
 void HostHandles::exit(void)
 {
-    // TODO: check for open files
-    memset(fdTab, 0, sizeof(fdTab));
+    HostFD *p = fdTab;
+    for (unsigned n = 0; n < HOST_HANDLE_NUM; n++, p++)
+    {
+        if (p->ref_cnt != 0)
+        {
+            close(p->fd);
+            p->ref_cnt = 0;
+        }
+    }
 }

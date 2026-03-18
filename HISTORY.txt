@@ -220,3 +220,8 @@ Invalid screen widths, e.g. 720 in monochrome, are now avoided.
 
 Video mode and screen size can be changed by CHGRES on Atari side, but currently a warm boot
 must be triggered via host key combination Ctrl-Cmd-Alt-Del.
+
+2026-03-18
+
+Resolution change implementation complete.
+Keep emulation window open during coldboot or resolution change.

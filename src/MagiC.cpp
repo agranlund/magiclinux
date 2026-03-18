@@ -2485,7 +2485,7 @@ uint32_t CMagiC::AtariVsetRGB(uint32_t params, uint8_t *addrOffset68k)
         uint32_t magic;			/* 0x14534711, if valid */
         uint32_t ncolours;		/* 2,4,16,256,32768,65536,2^24 */
         uint16_t bits;			/* 1,2,4,8,16,32 */
-        uint16_t flags;			/* Bit 0: packed, Bit 1: direct colour */
+        uint16_t flags;			/* Bit 0: packed, Bit 1: direct colour, Bit 2: double vertical size */
         uint16_t width;			/* screen width */
         uint16_t height;		/* screen height */
     } __attribute__((packed));
@@ -2512,24 +2512,28 @@ uint32_t CMagiC::AtariVsetRGB(uint32_t params, uint8_t *addrOffset68k)
             (pVideoMode->magic == htobe32(0x14534711)))
         {
             int mode = -1;
+            uint16_t flags = htobe16(pVideoMode->flags);
+            bool bDoubleVert = (flags & 4);
+            flags &= 3;
+
             switch(htobe32(pVideoMode->ncolours))
             {
                 case 16 * 1024 * 1024:
-                    if ((htobe16(pVideoMode->bits) == 32) && (htobe16(pVideoMode->flags) == 3))
+                    if ((htobe16(pVideoMode->bits) == 32) && (flags == 3))
                     {
                         mode = atariScreenMode16M;
                     }
                     break;
 
                 case 32 * 1024:
-                    if ((htobe16(pVideoMode->bits) == 16) && (htobe16(pVideoMode->flags) == 3))
+                    if ((htobe16(pVideoMode->bits) == 16) && (flags == 3))
                     {
                         mode = atariScreenModeHC;
                     }
                     break;
 
                 case 256:
-                    if ((htobe16(pVideoMode->bits) == 8) && (htobe16(pVideoMode->flags) == 1))
+                    if ((htobe16(pVideoMode->bits) == 8) && (flags == 1))
                     {
                         mode = atariScreenMode256;
                     }
@@ -2538,12 +2542,12 @@ uint32_t CMagiC::AtariVsetRGB(uint32_t params, uint8_t *addrOffset68k)
                 case 16:
                     if (htobe16(pVideoMode->bits) == 4)
                     {
-                        if (htobe16(pVideoMode->flags) == 1)
+                        if (flags == 1)
                         {
                             mode = atariScreenMode16;
                         }
                         else
-                        if (htobe16(pVideoMode->flags) == 0)
+                        if (flags == 0)
                         {
                             mode = atariScreenMode16ip;
                         }
@@ -2551,14 +2555,14 @@ uint32_t CMagiC::AtariVsetRGB(uint32_t params, uint8_t *addrOffset68k)
                     break;
 
                 case 4:
-                    if ((htobe16(pVideoMode->bits) == 2) && (htobe16(pVideoMode->flags) == 0))
+                    if ((htobe16(pVideoMode->bits) == 2) && (flags == 0))
                     {
                         mode = atariScreenMode4ip;
                     }
                     break;
 
                 case 2:
-                    if ((htobe16(pVideoMode->bits) == 1) && (htobe16(pVideoMode->flags) == 0))
+                    if ((htobe16(pVideoMode->bits) == 1) && (flags == 0))
                     {
                         mode = atariScreenMode2;
                     }
@@ -2570,6 +2574,7 @@ uint32_t CMagiC::AtariVsetRGB(uint32_t params, uint8_t *addrOffset68k)
                 Preferences::chgresAtariScreenWidth = htobe16(pVideoMode->width);
                 Preferences::chgresAtariScreenHeight = htobe16(pVideoMode->height);
                 Preferences::chgresAtariScreenColourMode = (enAtariScreenColourMode) mode;
+                Preferences::chgresAtariScreenDoubleVert = bDoubleVert;
                 Preferences::chgresValid = true;
                 return E_OK;
             }
@@ -2660,7 +2665,7 @@ uint32_t CMagiC::AtariVgetRGB(uint32_t params, uint8_t *addrOffset68k)
         uint32_t magic;			/* 0x14534711, if valid */
         uint32_t ncolours;		/* 2,4,16,256,32768,65536,2^24 */
         uint16_t bits;			/* 1,2,4,8,16,32 */
-        uint16_t flags;			/* Bit 0: packed, Bit 1: direct colour */
+        uint16_t flags;			/* Bit 0: packed, Bit 1: direct colour, Bit 2: double vertical size */
         uint16_t width;			/* screen width */
         uint16_t height;		/* screen height */
     } __attribute__((packed));
@@ -3384,15 +3389,14 @@ uint32_t CMagiC::AtariSysErr(uint32_t params, uint8_t *addrOffset68k)
  *
  * @return (irrelevant)
  *
- * @note Not implemnted, yet
- *
  ************************************************************************************************/
 uint32_t CMagiC::AtariColdBoot(uint32_t params, uint8_t *addrOffset68k)
 {
     (void) params;
     (void) addrOffset68k;
-    DebugError2("() - yet to be implemented. Instead exit application.");
-    return AtariExit(params, addrOffset68k);
+    DebugInfo("()");
+    Preferences::coldbootValid = true;
+    return AtariExit(params, addrOffset68k);      // terminate emulator
 }
 
 

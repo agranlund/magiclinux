@@ -93,7 +93,7 @@ class Preferences
                     const char *kernel_override,
                     bool rewrite_conf);
     static void exit();
-    static void justifyScreenSize();
+    static void justifyScreenSize(bool doubleVert);
     static const char *videoModeToString(enAtariScreenColourMode mode);
     static const char *videoModeToShortString(enAtariScreenColourMode mode);
     static void videoModeToBits(enAtariScreenColourMode mode,
@@ -142,9 +142,11 @@ class Preferences
 
     // resolution change attributes, set from CHGRES
     static bool chgresValid;
+    static bool coldbootValid;
     static unsigned chgresAtariScreenWidth;
     static unsigned chgresAtariScreenHeight;
     static enAtariScreenColourMode chgresAtariScreenColourMode;
+    static bool chgresAtariScreenDoubleVert;
 
     // drive paths are dynamically allocated
     static void setDrvPath(unsigned drv, const char *path)

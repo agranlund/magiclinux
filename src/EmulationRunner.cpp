@@ -64,8 +64,10 @@ char EmulationRunner::m_window_title[256];
 uint32_t EmulationRunner::m_counter;
 bool EmulationRunner::m_visible;
 
+bool EmulationRunner::m_windowInitialised;
 SDL_Window *EmulationRunner::m_sdl_window;
 SDL_Renderer *EmulationRunner::m_sdl_renderer;
+
 SDL_Texture *EmulationRunner::m_sdl_texture;
 CXCmd EmulationRunner::m_EmulatorXcmd;
 CMagiC EmulationRunner::m_Emulator;
@@ -91,22 +93,27 @@ int EmulationRunner::init(void)
     m_bQuitLoop = false;
     m_EmulatorRunning = false;
     sExitImmediately = 0;
+    m_windowInitialised = false;
 
-    // we do not want SDL to catch events like SIGSEGV
-    int ret = SDL_Init(SDL_INIT_TIMER | SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_NOPARACHUTE);
-    if (ret != 0)
+    int ret = 0;
+    if (m_sdl_window == nullptr)
     {
-        const char *errmsg = SDL_GetError();
-        fprintf(stderr, "SDL error \"%s\"\n", errmsg);
-    }
-    else
-    {
-        assert(!ret);
-        // For whatever reason we need this to make non-US-keys working in X11.
-        SDL_StopTextInput();
-        if (Preferences::bRelativeMouse)
+        // we do not want SDL to catch events like SIGSEGV
+        ret = SDL_Init(SDL_INIT_TIMER | SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_NOPARACHUTE);
+        if (ret != 0)
         {
-            SDL_SetRelativeMouseMode(SDL_TRUE);
+            const char *errmsg = SDL_GetError();
+            fprintf(stderr, "SDL error \"%s\"\n", errmsg);
+        }
+        else
+        {
+            assert(!ret);
+            // For whatever reason we need this to make non-US-keys working in X11.
+            SDL_StopTextInput();
+            if (Preferences::bRelativeMouse)
+            {
+                SDL_SetRelativeMouseMode(SDL_TRUE);
+            }
         }
     }
 
@@ -119,7 +126,7 @@ int EmulationRunner::init(void)
  * @brief Cleanup, removes SDL timer and quits SDL
  *
  ************************************************************************************************/
-void EmulationRunner::exit(void)
+void EmulationRunner::exit(bool bCloseWindow)
 {
     (void) SDL_RemoveTimer(m_timer);
     m_timer = 0;
@@ -130,21 +137,24 @@ void EmulationRunner::exit(void)
         m_sdl_texture = nullptr;
     }
 
-    if (m_sdl_renderer != nullptr)
+    if (bCloseWindow)
     {
-        (void) SDL_DestroyRenderer(m_sdl_renderer);
-        m_sdl_renderer = nullptr;
-    }
+        if (m_sdl_renderer != nullptr)
+        {
+            SDL_DestroyRenderer(m_sdl_renderer);
+            m_sdl_renderer = nullptr;
+        }
 
-    if (m_sdl_window != nullptr)
-    {
-        (void) SDL_DestroyWindow(m_sdl_window);
-        m_sdl_window = nullptr;
+        if (m_sdl_window != nullptr)
+        {
+            SDL_DestroyWindow(m_sdl_window);
+            m_sdl_window = nullptr;
+        }
+
+        SDL_Quit();
     }
 
     hostVideoAddr = nullptr;
-
-    SDL_Quit();
 }
 
 
@@ -224,7 +234,7 @@ int EmulationRunner::StartEmulatorThread(void)
 int EmulationRunner::OpenWindow(void)
 {
     DebugInfo2("()\n");
-    if (!m_sdl_window)
+    if (!m_windowInitialised)
     {
         // Send user event to event loop
         SDL_Event event;
@@ -326,16 +336,25 @@ void EmulationRunner::_OpenWindow(void)
         pos_y = SDL_WINDOWPOS_UNDEFINED;
     }
 
-    m_sdl_window = SDL_CreateWindow(
+    if (m_sdl_window != nullptr)
+    {
+        SDL_SetWindowTitle(m_sdl_window, m_window_title);
+        SDL_SetWindowSize(m_sdl_window, m_hostScreenW, m_hostScreenH);
+        m_visible = true;
+    }
+    else
+    {
+        m_sdl_window = SDL_CreateWindow(
                                     m_window_title,
                                     pos_x,
                                     pos_y,
                                     m_hostScreenW,
                                     m_hostScreenH,
                                     SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
-    assert(m_sdl_window);
+        m_sdl_renderer = SDL_CreateRenderer(m_sdl_window, -1, SDL_RENDERER_ACCELERATED);
+    }
 
-    m_sdl_renderer = SDL_CreateRenderer(m_sdl_window, -1, SDL_RENDERER_ACCELERATED);
+    assert(m_sdl_window);
     assert(m_sdl_renderer);
     if (m_sdl_renderer == nullptr)
     {
@@ -382,6 +401,8 @@ void EmulationRunner::_OpenWindow(void)
     // to the guest's video memory, the real access, read or write, will be done
     // via this pointer.
     hostVideoAddr = (uint8_t *) CMagiCScreen::m_sdl_atari_surface->pixels;
+
+    m_windowInitialised = true;
 }
 
 
@@ -432,7 +453,10 @@ uint32_t EmulationRunner::LoopTimer(Uint32 interval, void *param)
 
     if ((p->m_Emulator.m_bEmulatorHasEnded) && !p->m_bQuitLoop)
     {
-        (void) showAlert("The virtual machine has ended", "The application window will be closed");
+        if (!Preferences::chgresValid && !Preferences::coldbootValid)
+        {
+            (void) showAlert("The virtual machine has ended", "The application window will be closed");
+        }
         p->m_bQuitLoop = true;
     }
 
@@ -808,7 +832,7 @@ void EmulationRunner::HandleUserEvents(SDL_Event* event)
     switch (event->user.code)
     {
         case USEREVENT_OPEN_EMULATOR_WINDOW:
-            if (m_sdl_window == nullptr)
+            if (!m_windowInitialised)
             {
                 _OpenWindow();
             }
@@ -822,7 +846,7 @@ void EmulationRunner::HandleUserEvents(SDL_Event* event)
             break;
 
         case USEREVENT_RUN_EMULATOR_WINDOW_UPDATE:
-            if (m_sdl_window != nullptr)
+            if (m_windowInitialised)
             {
                 EmulatorWindowUpdate();
             }

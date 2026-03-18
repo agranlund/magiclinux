@@ -920,14 +920,20 @@ int main(int argc, char * const argv[])
     */
 
     Preferences::chgresValid = false;
+    Preferences::coldbootValid = false;
     do
     {
+        if (Preferences::coldbootValid)
+        {
+            Preferences::coldbootValid = false;
+        }
+
         if (Preferences::chgresValid)
         {
             Preferences::AtariScreenWidth = Preferences::chgresAtariScreenWidth;
             Preferences::AtariScreenHeight = Preferences::chgresAtariScreenHeight;
             Preferences::atariScreenColourMode = Preferences::chgresAtariScreenColourMode;
-            Preferences::justifyScreenSize();
+            Preferences::justifyScreenSize(Preferences::chgresAtariScreenDoubleVert);
             Preferences::chgresValid = false;
         }
 
@@ -942,9 +948,11 @@ int main(int argc, char * const argv[])
         }
         EmulationRunner::StartEmulatorThread();
         EmulationRunner::EventLoop();
-        EmulationRunner::exit();
+        EmulationRunner::exit(false);       // leave window open
         CMagiCScreen::exit();
-    } while (Preferences::chgresValid);
+    } while (Preferences::chgresValid || Preferences::coldbootValid);
+
+    EmulationRunner::exit(true);            // close window
 
     if (Preferences::eth[0].type != 0)
     {

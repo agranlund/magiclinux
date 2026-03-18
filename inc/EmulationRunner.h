@@ -41,7 +41,7 @@ class EmulationRunner
     static void EventLoop(void);
     static int init(void);
     static int OpenWindow(void);
-    static void exit(void);
+    static void exit(bool bCloseWindow);
     static void ChangeAtariDrive(unsigned drvnr, const char *path);
 
   private:
@@ -63,6 +63,7 @@ class EmulationRunner
     static uint32_t m_counter;
     static bool m_visible;
 
+    static bool m_windowInitialised;
     static SDL_Window  *m_sdl_window;
     static SDL_Renderer *m_sdl_renderer;
     static SDL_Texture *m_sdl_texture;
