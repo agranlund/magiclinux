@@ -133,7 +133,7 @@ void getActAtariPrg(const char **pName, uint32_t *pact_pd)
 
 /**********************************************************************
  *
- * retro stuff
+ * Wrappers from macOS multi-processing (MP) library to Linux
  *
  **********************************************************************/
 
@@ -171,7 +171,7 @@ void *jump_table[256];    // pointers to functions
 unsigned jump_table_len;
 #define SELF_TABLE_LEN 32
 void *self_table[32];    // pointers to objects
-unsigned self_table_len = 0;
+unsigned self_table_len;
 
 void setHostCallback(PTR32_HOST *dest, tfHostCallback callback)
 {
@@ -661,11 +661,13 @@ int CMagiC::LoadReloc
 }
 
 
-/**********************************************************************
-*
-* (INTERN) Initialisierung von Atari68kData.m_VDISetupData
-*
-**********************************************************************/
+/** **********************************************************************************************
+ *
+ * @brief Initialise the MagicMacX cookie
+ *
+ * @param[out]  pCookieData       pointer to cookie
+ *
+ ************************************************************************************************/
 void CMagiC::initCookieData(MgMxCookieData *pCookieData)
 {
     pCookieData->mgmx_magic     = htobe32('MgMx');
@@ -678,12 +680,14 @@ void CMagiC::initCookieData(MgMxCookieData *pCookieData)
 }
 
 
-/**********************************************************************
-*
-* Pixmap ggf. nach big endian wandeln
-*
-**********************************************************************/
 #if !defined(__BIG_ENDIAN__)
+/** **********************************************************************************************
+ *
+ * @brief Convert, if necessary, Pixmap to Atari big-endian
+ *
+ * @param[out]  thePixMap       pointer to Pixmap
+ *
+ ************************************************************************************************/
 static void PixmapToBigEndian(MXVDI_PIXMAP *thePixMap)
 {
     DebugInfo2("() -- Convert Pixmap to big-endian");
@@ -707,13 +711,6 @@ static void PixmapToBigEndian(MXVDI_PIXMAP *thePixMap)
     thePixMap->cmpCount      = htobe16(thePixMap->cmpCount);
     thePixMap->cmpSize       = htobe16(thePixMap->cmpSize);
     thePixMap->planeBytes    = htobe32(thePixMap->planeBytes);
-/*
-    if (thePixMap->pixelFormat == k32BGRAPixelFormat)
-    {
-        DebugInfo2("() -- k32BGRAPixelFormat => k32ARGBPixelFormat");
-        thePixMap->pixelFormat = htobe32(k32ARGBPixelFormat);
-    }
-*/
 }
 #endif
 
@@ -736,6 +733,7 @@ void CMagiC::initHostCallbacks(struct MacXSysHdr *pMacXSysHdr, CXCmd *pXCmd)
 
     assert(sizeof(CMagiC_CPPCCallback) == 16);
     jump_table_len = 0;
+    self_table_len = 0;
 
 
 #pragma GCC diagnostic push
@@ -1137,29 +1135,14 @@ void CMagiC::exit()
 }
 
 
-/**********************************************************************
-*
-* (STATISCH) gibt drvbits zurück
-*
-**********************************************************************/
-/*
-uint32_t CMagiC::GetAtariDrvBits(void)
-{
-    *((uint32_t *)(pTheMagiC->m_RAM68k + _drvbits)) = htobe32(0);        // noch keine Laufwerke
-
-    newbits |= (1L << ('m'-'a'));    // virtuelles Laufwerk M: immer präsent
-    *(long*)(&addrOffset68k[_drvbits]) &= -1L-xfs_drvbits;        // alte löschen
-    *(long*)(&addrOffset68k[_drvbits]) |= newbits;            // neue setzen
-    xfs_drvbits = newbits;
-}
-*/
-
-/**********************************************************************
-*
-* (STATISCH) gibt Namen und PD des aktuellen Atari-Programms zurück
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief (static) Getr name and Process Descriptor of running Atari process
+ *
+ * @param[out] pName        name of process
+ * @param[out] pact_pd      its descriptor
+ *
+ ************************************************************************************************/
 void CMagiC::GetActAtariPrg(const char **pName, uint32_t *pact_pd)
 {
     uint32_t pprocdata;
@@ -1178,91 +1161,36 @@ void CMagiC::GetActAtariPrg(const char **pName, uint32_t *pact_pd)
             *pName = pMagiCProcInfo->pr_fname;    // array, not pointer!
         }
         else
-            *pName = NULL;
-    }
-    else
-        *pName = NULL;
-
-#if 0
-    MagiC_APP *pMagiCApp;
-    uint32_t pact_appl = be32toh(*pTheMagiC->m_pAtariActAppl);
-    if ((pact_appl != 0) && (pact_appl < pTheMagiC->m_RAM68ksize))
-    {
-        pMagiCApp = (MagiC_APP *) (OpcodeROM + pact_appl);
-    }
-#endif
-}
-
-
-#if 0
-/**********************************************************************
-*
-* Atari-Laufwerk hat sich geändert
-*
-**********************************************************************/
-
-void CMagiC::ChangeXFSDrive(short drvNr)
-{
-    CHostXFS::HostXFSDrvType NewType;
-
-    if (drvNr == 'U' - 'A')
-        return;                    // C:, M:, U:  sind nicht änderbar
-
-    if ((drvNr == 'C' - 'A') || (drvNr == 'M' - 'A'))
-    {
-        m_HostXFS.ChangeXFSDriveFlags(
-                    drvNr,                // Laufwerknummer
-                    (Preferences::drvFlags[drvNr] & 2) ? false : true,    // lange Dateinamen
-                    (Preferences::drvFlags[drvNr] & 1) ? true : false    // umgekehrte Verzeichnis-Reihenfolge (Problem bei OS X 10.2!)
-                    );
+            *pName = nullptr;
     }
     else
     {
-        NewType = (Preferences::drvPath[drvNr] == NULL) ? CHostXFS::eNoHostXFS : CHostXFS::eHostDir;
-
-        m_HostXFS.SetXFSDrive(
-                    drvNr,                // Laufwerknummer
-                    NewType,            // Laufwerktyp: Mac-Verzeichnis oder nichts
-                    Preferences::drvPath[drvNr],
-                    (Preferences::drvFlags[drvNr] & 2) ? false : true,    // lange Dateinamen
-                    (Preferences::drvFlags[drvNr] & 1) ? true : false,    // umgekehrte Verzeichnis-Reihenfolge (Problem bei OS X 10.2!)
-                    m_RAM68k);
-        }
+        *pName = nullptr;
+    }
 }
-#endif
 
 
-/**********************************************************************
-*
-* Ausführungs-Thread starten
-* => 0 = OK, sonst = Fehler
-*
-* Erstellt und startet den MP-Thread, der den Atari ausführt.
-*
-**********************************************************************/
-
-int CMagiC::createThread( void )
+/** **********************************************************************************************
+ *
+ * @brief Create the thread that will run the 68k emulator and the virtual Atari machine
+ *
+ * @return zero on success
+ *
+ ************************************************************************************************/
+int CMagiC::createThread(void)
 {
     if (m_BasePage == nullptr)
     {
         return(-1);
     }
 
-    m_bCanRun = false;        // nicht gestartet
+    m_bCanRun = false;        // may not start, yet
 
-    // Event für Start/Stop erstellen
+    OS_CreateEvent(&m_EventId);                         // for start and stop the the thread
+    OS_CreateEvent(&m_InterruptEventsId);               // for interrupts, wake up idle loop
 
-    OS_CreateEvent(&m_EventId);
-
-    // Event für Interrupts erstellen (idle loop aufwecken)
-
-    OS_CreateEvent(&m_InterruptEventsId);
-
-    // CriticalRegion für Tastaturpuffer und Bildschirmpufferadressen erstellen
-
-    OS_CreateCriticalRegion(&m_KbCriticalRegionId);
-    //OS_CreateCriticalRegion(&m_AECriticalRegionId);// remnant from MagicMac(X) and AtariX
-    OS_CreateCriticalRegion(&m_ScrCriticalRegionId);
+    OS_CreateCriticalRegion(&m_KbCriticalRegionId);     // for keyboard access
+    OS_CreateCriticalRegion(&m_ScrCriticalRegionId);    // for screen buffer address access
 
     // create emulation thread
     if (pthread_create(
@@ -1280,45 +1208,39 @@ int CMagiC::createThread( void )
 }
 
 
-/**********************************************************************
-*
-* Läßt den Ausführungs-Thread loslaufen
-* => 0 = OK, sonst = Fehler
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief Release the break, let the 68k emulator thread run
+ *
+ ************************************************************************************************/
 void CMagiC::startExec( void )
 {
-    m_bCanRun = true;        // darf laufen
-    m_AtariKbData[0] = 0;        // kbshift löschen
-    m_AtariKbData[1] = 0;        // kbrepeat löschen
-    OS_SetEvent(            // aufwecken
+    m_bCanRun = true;        // may run
+    m_AtariKbData[0] = 0;    // clear kbshift
+    m_AtariKbData[1] = 0;    // clear kbrepeat
+    OS_SetEvent(                // wake up
             &m_EventId,
             EMU_EVNT_RUN);
 }
 
 
-/**********************************************************************
-*
-* Hält den Ausführungs-Thread an
-* => 0 = OK, sonst = Fehler
-*
-**********************************************************************/
-
-void CMagiC::stopExec( void )
+/** **********************************************************************************************
+ *
+ * @brief Tell the 68k emulator thread to stop as soon as possible, and wait for start event
+ *
+ ************************************************************************************************/
+void CMagiC::stopExec(void)
 {
-    m68k_StopExecution();   // leave inner emulation loop
-    m_bCanRun = false;        // darf nicht laufen
+    m68k_StopExecution();       // leave inner emulation loop
+    m_bCanRun = false;          // may not run
 }
 
 
-/**********************************************************************
-*
-* Terminiert den Ausführungs-Thread bei Programm-Ende
-* Wird nicht aufgerufen, wenn SHUTDOWN.PRG das erledigt.
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief Terminates the 68k emulator thread - if not already done by SHUTDOWN.PRG on Atari side
+ *
+ ************************************************************************************************/
 void CMagiC::terminateThread(void)
 {
     DebugInfo2("()");
@@ -1326,7 +1248,7 @@ void CMagiC::terminateThread(void)
     #if 0 //defined(M68K_TRACE)
         DebugWarning(" == FINAL TRACE ==");
         m68k_trace_print();
-        dumpAtariMem();
+        //dumpAtariMem();
     #endif
     OS_SetEvent(
             &m_EventId,
@@ -1335,19 +1257,25 @@ void CMagiC::terminateThread(void)
 }
 
 
-/**********************************************************************
-*
-* This is the worker thread
-* TODO: what is the meaning of the return pointer?
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief The 68k emulator thread (static helper function)
+ *
+ * TODO: What is the meaning of the return pointer?
+ *
+ ************************************************************************************************/
 void *CMagiC::_EmuThread(void *param)
 {
     return (void *) (uint64_t) (((CMagiC *) param)->EmuThread());
 }
 
-int CMagiC::EmuThread( void )
+
+/** **********************************************************************************************
+ *
+ * @brief The 68k emulator thread
+ *
+ ************************************************************************************************/
+int CMagiC::EmuThread(void)
 {
     uint32_t EventFlags;
     bool bNewBstate[2];
@@ -1363,7 +1291,7 @@ int CMagiC::EmuThread( void )
 
         while (!m_bCanRun)
         {
-            // wir warten darauf, daß wir laufen dürfen
+            // waiting for run permission
 
             DebugInfo2("() -- MPWaitForEvent");
             OS_WaitForEvent(
@@ -1372,21 +1300,21 @@ int CMagiC::EmuThread( void )
 
             DebugInfo2("() -- MPWaitForEvent done");
 
-            // wir prüfen, ob wir zum Beenden aufgefordert wurden
+            // are we told to stop?
 
             if (EventFlags & EMU_EVNT_TERM)
             {
                 DebugInfo2("() -- normal break");
-                goto end_of_thread;    // normaler Abbruch, Thread-Ende
+                goto end_of_thread;    // normal break
             }
         }
 
-        // längere Ausführungsphase
+        // run until interrupt or other critical event
 
         m_bWaitEmulatorForIRQCallback = false;
         m68k_execute();
 
-        // Bildschirmadressen geändert
+        // The screen buffer address has changed?
         if (m_bScreenBufferChanged)
         {
             OS_EnterCriticalRegion(&m_ScrCriticalRegionId);
@@ -1410,32 +1338,32 @@ int CMagiC::EmuThread( void )
         }
 #endif
 
-        // ausstehende Busfehler bearbeiten
+        // handle bus error
         if (m_bBusErrorPending)
         {
             m68k_exception_bus_error();
             m_bBusErrorPending = false;
         }
 
-        // ausstehende Interrupts bearbeiten
+        // handle interrupts
         if (m_bInterruptPending)
         {
             m_bWaitEmulatorForIRQCallback = true;
             do
             {
-                m68k_execute();        // warte bis IRQ-Callback
+                m68k_execute();        // wait until IRQ callback
             }
             while(m_bInterruptPending && !OS_AskEvent(&m_EventId, EMU_EVNT_TERM));
         }
 
-        // aufgelaufene Maus-Interrupts bearbeiten
+        // handle deferred mouse events
 
         if (m_bInterruptMouseKeyboardPending)
         {
             OS_EnterCriticalRegion(&m_KbCriticalRegionId);
             if (GetKbBufferFree() < 3)
             {
-                DebugError2("() --- Tastenpuffer ist voll");
+                DebugError2("() --- Keyboard buffer overflow");
             }
             else
             {
@@ -1484,7 +1412,7 @@ int CMagiC::EmuThread( void )
             m_bInterruptMouseKeyboardPending = false;
 
 /*
-            errl = MPResetEvent(            // kein "pending kb interrupt"
+            errl = MPResetEvent(            // no "pending kb interrupt"
                     m_InterruptEventsId,
                     EMU_INTPENDING_KBMOUSE);
 */
@@ -1492,49 +1420,39 @@ int CMagiC::EmuThread( void )
             m_bWaitEmulatorForIRQCallback = true;
             while(m_bInterruptPending && !OS_AskEvent(&m_EventId, EMU_EVNT_TERM))
             {
-                m68k_execute();        // warte bis IRQ-Callback
+                m68k_execute();        // wait until IRQ callback
             }
         }
 
-        // aufgelaufene 200Hz-Interrupts bearbeiten
+        // process pending 200Hz interrupts
 
         if (m_bInterrupt200HzPending)
         {
             m_bInterrupt200HzPending = false;
-/*
-            errl = MPResetEvent(            // kein "pending kb interrupt"
-                    m_InterruptEventsId,
-                    EMU_INTPENDING_200HZ);
-*/
             m_bInterruptPending = true;
             m_bWaitEmulatorForIRQCallback = true;
             m68k_set_irq(M68K_IRQ_5);        // autovector interrupt 69
             while(m_bInterruptPending && !OS_AskEvent(&m_EventId, EMU_EVNT_TERM))
             {
-                m68k_execute();        // warte bis IRQ-Callback
+                m68k_execute();        // wait until IRQ callback
             }
         }
 
-        // aufgelaufene VBL-Interrupts bearbeiten
+        // process pending VBL interrupts
 
         if (m_bInterruptVBLPending)
         {
             m_bInterruptVBLPending = false;
-/*
-            errl = MPResetEvent(            // kein "pending kb interrupt"
-                    m_InterruptEventsId,
-                    EMU_INTPENDING_VBL);
-*/
             m_bInterruptPending = true;
             m_bWaitEmulatorForIRQCallback = true;
             m68k_set_irq(M68K_IRQ_4);
             while(m_bInterruptPending && !OS_AskEvent(&m_EventId, EMU_EVNT_TERM))
             {
-                m68k_execute();        // warte bis IRQ-Callback
+                m68k_execute();        // wait until IRQ callback
             }
         }
 
-        // ggf. Druckdatei abschließen
+        // close printer output file, if necessary
 
         if (*((uint32_t *)(mem68k +_hz_200)) - CMagiCPrint::s_LastPrinterAccess > 200 * 10)
         {
@@ -1545,7 +1463,13 @@ int CMagiC::EmuThread( void )
 
   end_of_thread:
 
-    // Main Task mitteilen, daß der Emulator-Thread beendet wurde
+    #if defined(M68K_TRACE)
+        DebugWarning(" == FINAL TRACE ==");
+        m68k_trace_print();
+        //dumpAtariMem();
+    #endif
+
+    // Tell main (GUI) task that emulator thread ended
     pTheMagiC->m_bEmulatorHasEnded = true;
 
     m_bEmulatorIsRunning = false;
@@ -1553,19 +1477,17 @@ int CMagiC::EmuThread( void )
 }
 
 
-/**********************************************************************
-*
-* (statisch) IRQ-Callback.
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief (static) IRQ callback
+ *
+ ************************************************************************************************/
 int CMagiC::IRQCallback(int IRQLine)
 {
     CMagiC *cm = (CMagiC *) pTheMagiC;
-    // Interrupt-Leitungen zurücksetzen
+    // reset interrupt lines
     m68k_clear_irq(IRQLine);
-    //Asgard68000SetIRQLine(IRQLine, k68000IRQStateClear);
-    // Verarbeitung bestätigen
+    // confirm interrupt done
     cm->m_bInterruptPending = false;
     if (cm->m_bWaitEmulatorForIRQCallback)
         m68k_StopExecution();
@@ -1577,18 +1499,17 @@ int CMagiC::IRQCallback(int IRQLine)
         return 70;        // autovector
     else
 
-    // dieser Rückgabewert sollte die Interrupt-Anforderung löschen
+    // This return code shall clear the interrupt request
     return M68K_INT_ACK_AUTOVECTOR;
 }
 
 
-/**********************************************************************
-*
-* privat: Freien Platz in Tastaturpuffer ermitteln
-*
-**********************************************************************/
-
-int CMagiC::GetKbBufferFree( void )
+/** **********************************************************************************************
+ *
+ * @brief Get size of free space in keyboard buffer
+ *
+ ************************************************************************************************/
+int CMagiC::GetKbBufferFree(void)
 {
     int nCharsInBuffer;
 
@@ -1599,18 +1520,17 @@ int CMagiC::GetKbBufferFree( void )
 }
 
 
-/**********************************************************************
-*
-* Called from both SDL event loop thread and emulation thread.
-* Make sure to before call OS_EnterCriticalRegion(&m_KbCriticalRegionId);
-* and afterwards OS_ExitCriticalRegion(&m_KbCriticalRegionId);
-*
-* privat: Zeichen in Tastaturpuffer einfügen.
-*
-* Es muß VORHER sichergestellt werden, daß genügend Platz ist.
-*
-**********************************************************************/
-
+/** **********************************************************************************************
+ *
+ * @brief Write key to keyboard buffer
+ *
+ * @param[out] key          keycode
+ *
+ * @note Called from both SDL event loop thread and emulation thread.
+ *       Make sure to before call OS_EnterCriticalRegion(&m_KbCriticalRegionId);
+ *       and afterwards OS_ExitCriticalRegion(&m_KbCriticalRegionId);
+ *
+ ************************************************************************************************/
 void CMagiC::PutKeyToBuffer(uint8_t key)
 {
     *m_pKbWrite++ = key;
@@ -1621,20 +1541,24 @@ void CMagiC::PutKeyToBuffer(uint8_t key)
 }
 
 
-/**********************************************************************
-*
-* Busfehler melden (wird im Emulator-Thread aufgerufen).
-*
-* <addr> ist im Host-Format, d.h. "little endian" auf x86
-*
-**********************************************************************/
-
-void CMagiC::sendBusError(uint32_t addr, const char *AccessMode)
+/** **********************************************************************************************
+ *
+ * @brief The emulator thread encounteres bus error, i.e. called in 68k emulator thread
+ *
+ * @param[in] addr          Atari address in host-endian format
+ * @param[in] accessMode    textual description of access mode, e.g. "read byte"
+ *
+ * @note Called from both SDL event loop thread and emulation thread.
+ *       Make sure to before call OS_EnterCriticalRegion(&m_KbCriticalRegionId);
+ *       and afterwards OS_ExitCriticalRegion(&m_KbCriticalRegionId);
+ *
+ ************************************************************************************************/
+void CMagiC::sendBusError(uint32_t addr, const char *accessMode)
 {
     m68k_StopExecution();
     m_bBusErrorPending = true;
     m_BusErrorAddress = addr;
-    strcpy(m_BusErrorAccessMode, AccessMode);
+    strcpy(m_BusErrorAccessMode, accessMode);
 }
 
 
@@ -3408,7 +3332,7 @@ uint32_t CMagiC::AtariColdBoot(uint32_t params, uint8_t *addrOffset68k)
 
 /** **********************************************************************************************
  *
- * @brief Emulator callback: Atari has shut down itself
+ * @brief Emulator callback: Atari has shut down itself, via Puntaes() or Ctrl-Alt-Del
  *
  * @param[in] params            68k address of parameter structure
  * @param[in] addrOffset68k     host address of 68k memory
@@ -3420,6 +3344,9 @@ uint32_t CMagiC::AtariColdBoot(uint32_t params, uint8_t *addrOffset68k)
  *       calls [v_clswk()] to close the VDI. Then it calls the emulator. Without VDI the
  *       emulated system may not continue, so we make sure that the 68k instruction
  *       loop is left, and then emulator thread can end.
+ *
+ * @note Ctrl-Alt-Del in MagiC usually calls the warmboot vector (warmbvec), but this vector is
+ *       redirected by AES to run SHUTDOWN.PRG instead.
  *
  ************************************************************************************************/
 uint32_t CMagiC::AtariExit(uint32_t params, uint8_t *addrOffset68k)

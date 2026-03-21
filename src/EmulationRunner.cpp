@@ -71,12 +71,12 @@ SDL_Renderer *EmulationRunner::m_sdl_renderer;
 SDL_Texture *EmulationRunner::m_sdl_texture;
 CXCmd EmulationRunner::m_EmulatorXcmd;
 CMagiC EmulationRunner::m_Emulator;
-SDL_Thread *EmulationRunner::m_EmulatorThread = nullptr;
-bool EmulationRunner::m_EmulatorRunning = false;
+SDL_Thread *EmulationRunner::m_EmulatorThread;
+bool EmulationRunner::m_EmulatorRunning;
 
 SDL_TimerID EmulationRunner::m_timer;
-bool EmulationRunner::m_bQuitLoop = false;
-unsigned EmulationRunner::m_200HzCnt = 0;
+bool EmulationRunner::m_bQuitLoop;
+unsigned EmulationRunner::m_200HzCnt;
 
 
 /** **********************************************************************************************
@@ -93,7 +93,9 @@ int EmulationRunner::init(void)
     m_bQuitLoop = false;
     m_EmulatorRunning = false;
     sExitImmediately = 0;
+    m_200HzCnt = 0;
     m_windowInitialised = false;
+    m_EmulatorThread = nullptr;
 
     int ret = 0;
     if (m_sdl_window == nullptr)

@@ -225,3 +225,8 @@ must be triggered via host key combination Ctrl-Cmd-Alt-Del.
 
 Resolution change implementation complete.
 Keep emulation window open during coldboot or resolution change.
+
+2026-03-21
+
+Stabilitiy improvements
+Various comments tidied up and translated to English.

@@ -1093,7 +1093,7 @@ struct MacXSysHdr
     PTR32_HOST   MacSysX_syshalt;           // SysHalt( char *str ) "System halted"
     PTR32_HOST   MacSysX_syserr;            // SysErr( long val ) "a1 = 0 => bombs"
     PTR32_HOST   MacSysX_coldboot;          // ColdBoot(void) perform cold boot
-    PTR32_HOST   MacSysX_exit;              // Exit(void) end program
+    PTR32_HOST   MacSysX_exit;              // Called by Puntaes(), which is called by SHUTDOWN.PRG
     PTR32_HOST   MacSysX_debugout;          // MacPuts( char *str ) for debugging
     PTR32_HOST   MacSysX_error;             // d0 = -1: no graphics driver
     PTR32_HOST   MacSysX_resb8;
