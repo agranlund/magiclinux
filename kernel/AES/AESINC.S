@@ -9,7 +9,7 @@
      INCLUDE "DOS.INC"
 
 
-MACOS_SUPPORT  EQU  0
+MACOS_SUPPORT  EQU  1
 VT52_TIMEOUT   EQU  3         ; Sekunden, war urprÅnglich 10
 NEU_SUBMEN     EQU  1
 SUBMEN         EQU  1
