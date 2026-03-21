@@ -230,3 +230,5 @@ Keep emulation window open during coldboot or resolution change.
 
 Stabilitiy improvements
 Various comments tidied up and translated to English.
+VT52 timeout reduced from 10s auf 3s.
+MacOS menu support removed from AES

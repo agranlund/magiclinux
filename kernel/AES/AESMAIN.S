@@ -1034,6 +1034,10 @@ eapl_ende:
 *
 * darf a2 nicht Ñndern, weil von check_kb aufgerufen
 *
+* Eigentlich sollte in der Escape-Sequenz noch auf Schwarz auf Weiû
+* umgeschaltet werden, das wÑre Esc-'b1'-Esc-'c0', aber bei
+* 16M Farben mÅûte es Esc-'b9' sein. Leider gibt es auch kein "Reset".
+*
 
 info_init_s:
  DC.B     $1b,'E',$1b,'Y',22+32,2+32         ; CLS;Pos(2,22)
@@ -10099,7 +10103,7 @@ apbr_no_xbra:
 
 wait_vt52:
  move.l   timer_cnt,d1
- add.l    #50*10,d1                ; warte max. 10 s
+ add.l    #50*VT52_TIMEOUT,d1      ; warte max. 10s oder 3s
 wvt_loop:
  move.l   act_appl,a0
  cmpi.b   #$47,ap_isgr(a0)         ; Programm vom VT52 gebremst ?
@@ -11500,7 +11504,7 @@ gem_magics:
  DC.L     aes_start                ; $08: Start von AES/DESKTOP
 
  DC.L     'MAGX'                   ; $0c: bei KAOS : 'KAOS'
- DC.L     $25122025                ; $10: Erstelldatum
+ DC.L     $21032026                ; $10: Erstelldatum
  DC.L     change_resolution        ; $14: d0=dev/d1=txt/d2=xdv
  DC.L     shel_vector              ; $18: ROM- Desktop
  DC.L     aes_bootdrv              ; $1c: char *, hierhin kommt DESKTOP.INF
