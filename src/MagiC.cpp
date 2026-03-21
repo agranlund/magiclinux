@@ -1107,6 +1107,7 @@ int CMagiC::init(CXCmd *pXCmd)
  ************************************************************************************************/
 void CMagiC::exit()
 {
+    CMagiCMouse::exit();
     CRegisterModel::exit();
     addrOpcodeROM = nullptr;
     addr68kVideoEnd = 0;
@@ -1470,7 +1471,7 @@ int CMagiC::EmuThread(void)
     #endif
 
     // Tell main (GUI) task that emulator thread ended
-    pTheMagiC->m_bEmulatorHasEnded = true;
+   pTheMagiC->m_bEmulatorHasEnded = true;
 
     m_bEmulatorIsRunning = false;
     return 0;

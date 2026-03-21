@@ -55,10 +55,8 @@ bool CMagiCMouse::m_bActHostMouseButton[2];     // desired state
  * @param[in]  pLineAVars       host pointer to emulated LineA variables
  * @param[in]  PtPos            initial host mouse postion
  *
- * @return currently returns always zero
- *
  ************************************************************************************************/
-int CMagiCMouse::init(uint8_t *pLineAVars, int posX, int posY)
+void CMagiCMouse::init(uint8_t *pLineAVars, int posX, int posY)
 {
     m_bActAtariMouseButton[0] = m_bActAtariMouseButton[1] = false;
     m_bActHostMouseButton[0] = m_bActHostMouseButton[1] = false;
@@ -66,8 +64,17 @@ int CMagiCMouse::init(uint8_t *pLineAVars, int posX, int posY)
     m_pLineAVars = pLineAVars;
     m_actAtariPosX = posX;
     m_actAtariPosY = posY;
+}
 
-    return 0;
+
+/** **********************************************************************************************
+ *
+ * @brief De-Initialisation
+ *
+ ************************************************************************************************/
+void CMagiCMouse::exit()
+{
+    m_pLineAVars = nullptr;
 }
 
 

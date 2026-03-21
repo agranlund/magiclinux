@@ -29,7 +29,8 @@
 class CMagiCMouse
 {
    public:
-    static int init(uint8_t *pLineAVars, int posX, int posY);
+    static void init(uint8_t *pLineAVars, int posX, int posY);
+    static void exit();
     static bool setNewPosition(int posX, int posY);
     static bool setNewMovement(double vx, double vy);
     static bool setNewButtonState(unsigned int NumOfButton, bool bIsDown);

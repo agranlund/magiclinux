@@ -231,3 +231,7 @@ Keep emulation window open during coldboot or resolution change.
 Stabilitiy improvements
 Various comments tidied up and translated to English.
 VT52 timeout reduced from 10s to 3s.
+How to get core dumps in Ubuntu 24.04:
+    ulimit -c unlimited
+    .. wait for crash ..
+    gdb build/magic-on-linux /var/lib/apport/coredump/core.******
