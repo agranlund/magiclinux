@@ -77,7 +77,7 @@ cursor:				movem.l	d0-d1/a1/a4-a5,-(sp)
 						add.w 	BYTES_LIN.w,d1 ;Bytes pro Zeile
 						jmp		cursor_jmp(pc,d0.w)
 cursor_jmp: 		REPT 15
-						not.l 	(a1)+				; 9 CPU-Befehle, also 18 Byte pro Zeile
+						not.l 	(a1)+				; 9 CPU-Befehle, also 18 Bytes pro Zeile
 						not.l 	(a1)+
 						not.l 	(a1)+
 						not.l 	(a1)+

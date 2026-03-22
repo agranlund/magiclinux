@@ -64,16 +64,17 @@ cursor:				movem.l	d0-d1/a1,-(sp)
 						moveq 	#16,d0
 						sub.w 	V_CEL_HT.w,d0
 						add.w 	d0,d0
-						move.w	d0,d1
-						add.w 	d0,d0 			;(16 - Zeichenh”he) * 6
-						add.w 	d1,d0
+						move.w	d0,d1				; d1 = (16 - Zeichenh”he) * 2
+						add.w		d0,d0
+						add.w 	d0,d0 			; d0 = (16 - Zeichenh”he) * 8
+						add.w 	d1,d0				; (16 - Zeichenh”he) * 10
 
 						movea.l	V_CUR_AD.w,a1	;Cursoradresse
 						moveq 	#-16,d1
 						add.w 	BYTES_LIN.w,d1 ;Bytes pro Zeile
 						jmp		cursor_jmp(pc,d0.w)
 cursor_jmp: 		REPT 15
-						not.l 	(a1)+
+						not.l 	(a1)+				; 5 CPU-Befehle, also 10 Bytes pro Zeile
 						not.l 	(a1)+
 						not.l 	(a1)+
 						not.l 	(a1)+
