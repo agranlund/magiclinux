@@ -239,4 +239,6 @@ How to get core dumps in Ubuntu 24.04:
 2026-03-22
 
 Obsolete macOS menu support removed from AES
+All VDI drivers overhauled, removed unused stuff
+The four-colours-interleaved driver stretches pixels vertically only when in 640x200 (ST-MID) screen size.
 

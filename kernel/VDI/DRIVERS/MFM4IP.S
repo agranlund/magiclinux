@@ -9,7 +9,7 @@
 ;Labels und Konstanten
 						; 'Header'
 
-VERSION				EQU $0314
+VERSION				EQU $0315
 
 .INCLUDE "..\INC\LINEA.I"
 .INCLUDE "..\INC\TOS.I"
@@ -167,10 +167,10 @@ reset_screen_vecs:
 ;Ausgaben:
 ;-
 get_opnwkinfo:		movem.l	d0/a0-a2,-(sp)
-						move.w	x_res,(a0)+ 	;adressierbare Rasterbreite
-						move.w	y_res,(a0)+ 	;adressierbare Rasterhîhe
-						clr.w 	(a0)+ 			;genaue Skalierung mîglich !
-						move.l	pixw,(a0)+		;Pixelbreite/Pixelhîhe
+						move.w	x_res,(a0)+ 	;[0]: adressierbare Rasterbreite
+						move.w	y_res,(a0)+ 	;[1]: adressierbare Rasterhîhe
+						clr.w 	(a0)+ 			;[2]: genaue Skalierung mîglich
+						move.l	pixw,(a0)+		;[3] und [4]: Pixelbreite/Pixelhîhe in Êm
 						moveq 	#39,d0			;40 Elemente kopieren
 						movea.l	nvdi_struct(pc),a2
 						movea.l	_nvdi_opnwk_work_out(a2),a2
@@ -276,7 +276,7 @@ palette_data:		DC.W $0fff,$0f00,$00f0,$0000
 ;xres, yres, line_width, pixw, pixh, fonts
 ;Ausgaben
 ;kein Register wird zerstîrt
-init_res:			movem.l	d0-d2/a0-a2,-(sp)
+init_res:			movem.l	d0-d2/a0,-(sp)
 						movea.l	nvdi_struct(pc),a0
 						movea.l	_nvdi_vdi_setup_ptr(a0),a0
 
@@ -287,24 +287,31 @@ init_res:			movem.l	d0-d2/a0-a2,-(sp)
 						move.w	PM_bounds+R_right(a0),d0
 						sub.w		PM_bounds+R_left(a0),d0
 						subq.w	#1,d0
-						move.w	d0,x_res
-						move.w	PM_bounds+R_bottom(a0),d0
-						sub.w		PM_bounds+R_top(a0),d0
-						subq.w	#1,d0
-						move.w	d0,y_res
+						move.w	d0,x_res			; d0 = xres
+						move.w	PM_bounds+R_bottom(a0),d1
+						sub.w		PM_bounds+R_top(a0),d1
+						subq.w	#1,d1
+						move.w	d1,y_res			; d1 = yres
 
-						move.w	#278,pixw
-						move.w	#556,pixh
-
-						movem.w	x_res,d0-d1 	;xres,yres
-						move.w	line_width,d2	;Bytes pro Zeile
+						; Bei 4 Farben wird ein vertikal gestrecker Pixel angenommen,
+						; wenn die Bildschirmgrîûe genau 640x200 ist.
+						move.w	#278,d2
+						move.w	d2,pixw			; Pixel-Breite in Êm
+						cmpi.w	#640,d0
+						bne.s		init_res_not_st_mid
+						cmpi.w	#200,d1
+						bne.s		init_res_not_st_mid
+						add.w		d2,d2				; ST-MID: Pixel hat doppelte Hîhe (2 * 278)
+init_res_not_st_mid:
+						move.w	d2,pixh			; Pixel-Hîhe in Êm
 
 						move.l	vram,v_bas_ad.w ;Bildadresse
 						move.w	#2,PLANES.w 	;Anzahl der Bildebenen
+						move.w	line_width,d2	;Bytes pro Zeile
 						move.w	d2,WIDTH.w		;Bytes pro Zeile
 						move.w	d2,BYTES_LIN.w ;Bytes pro Zeile
 
-						movem.l	(sp)+,d0-d2/a0-a2
+						movem.l	(sp)+,d0-d2/a0
 						rts
 
 ;Die Felder rgb_in_tab und rgb_out_tab fÅr vs_color/vq_color initialisieren

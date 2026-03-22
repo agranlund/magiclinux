@@ -9,7 +9,7 @@
 ;Labels und Konstanten
 						; 'Header'
 
-VERSION				EQU $0314
+VERSION				EQU $0315
 
 .INCLUDE "..\INC\LINEA.I"
 .INCLUDE "..\INC\TOS.I"
@@ -205,10 +205,10 @@ reset_screen_vecs:
 ;Ausgaben:
 ;-
 get_opnwkinfo:		movem.l	d0/a0-a2,-(sp)
-						move.w	x_res,(a0)+ 	;adressierbare Rasterbreite
-						move.w	y_res,(a0)+ 	;adressierbare Rasterh”he
-						clr.w 	(a0)+ 			;genaue Skalierung m”glich !
-						move.l	pixw,(a0)+		;Pixelbreite/Pixelh”he
+						move.w	x_res,(a0)+ 	;[0]: adressierbare Rasterbreite
+						move.w	y_res,(a0)+ 	;[1]: adressierbare Rasterh”he
+						clr.w 	(a0)+ 			;[2]: genaue Skalierung m”glich!
+						move.l	pixw,(a0)+		;[3] und [4]: Pixelbreite/Pixelh”he in æm
 						moveq 	#39,d0			;40 Elemente kopieren
 						movea.l	nvdi_struct(pc),a2
 						movea.l	_nvdi_opnwk_work_out(a2),a2
@@ -346,7 +346,7 @@ palette_data:     DC.W $7fff,$7c00,$03e0,$7fe0,$001f,$7c1f,$03ff,$6b5a
 ;xres, yres, line_width, pixw, pixh, fonts
 ;Ausgaben
 ;kein Register wird zerst”rt
-init_res:			movem.l	d0-d2/a0-a2,-(sp)
+init_res:			movem.l	d0-d2/a0,-(sp)
 						movea.l	nvdi_struct(pc),a0
 						movea.l	_nvdi_vdi_setup_ptr(a0),a0
 
@@ -363,18 +363,17 @@ init_res:			movem.l	d0-d2/a0-a2,-(sp)
 						subq.w	#1,d0
 						move.w	d0,y_res
 
-						move.w	#278,pixw
-						move.w	#278,pixh
-
-						movem.w	x_res,d0-d1 	;xres,yres
-						move.w	line_width,d2	;Bytes pro Zeile
+						; Bei 32k Farben wird ein "normal" grožer Pixel angenommen
+						move.w	#278,pixw		; Pixel-Breite in æm
+						move.w	#278,pixh		; Pixel-H”he in æm
 
 						move.l	vram,v_bas_ad.w ;Bildadresse
 						move.w	#16,PLANES.w	;Anzahl der Bildebenen
+						move.w	line_width,d2	;Bytes pro Zeile
 						move.w	d2,WIDTH.w		;Bytes pro Zeile
 						move.w	d2,BYTES_LIN.w ;Bytes pro Zeile
 
-						movem.l	(sp)+,d0-d2/a0-a2
+						movem.l	(sp)+,d0-d2/a0
 						rts
 
 		; Initialise runtime generated colour tables
