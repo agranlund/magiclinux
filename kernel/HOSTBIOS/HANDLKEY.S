@@ -7,9 +7,9 @@
 ;MakeCode:  $2a	| $36 	| $1d   | $38   | $3a   | $37
 ;		  Bit 1   | Bit 0	| Bit 2 | Bit 3 | Bit 4 | Bit 5 toggeln
 ;
-knvkey:  dc.b 4,0,0,0,0,0,0,0,0,0,0,0,0   ;Code $1d (Ctrl) - $29
-	    dc.b 2,0,0,0,0,0,0,0,0,0,0,0	  ;Code $2a (LShift) - $35
-	    dc.b 1,32,8,0,$80			  ;Code $36 (Rshift) - $3a
+knvkey:  dc.b 4,0,0,0,0,0,0,0,0,0,0,0,0   ;Code $1d (Ctrl)   .. $29
+	    dc.b 2,0,0,0,0,0,0,0,0,0,0,0	  ;Code $2a (LShift) .. $35
+	    dc.b 1,32,8,0,$80			  ;Code $36 (Rshift) .. $3a
 
 _handlekey:
  moveq	#0,d1			; Bits 8-15 sÑubern
@@ -190,7 +190,7 @@ keyctab:
    dc.w	  ShRCtrlKey-keyctab	 ;5, Shift-R+Ctrl
    dc.w	  ShLCtrlKey-keyctab	 ;6, Shift-L+Ctrl
    dc.w	  ShRLCtrlKey-keyctab	 ;7, Shift-R+Shift-L+Ctrl
-   dc.w	  AltKey-keyctab		 ;8
+   dc.w	  AltKey-keyctab		 ;8, Alt
    dc.w	  ShRAltKey-keyctab 	 ;9
    dc.w	  ShLAltKey-keyctab 	 ;10
    dc.w	  ShRLAltKey-keyctab	 ;11
@@ -301,20 +301,20 @@ ctrl_no_altgr:
 hndk_noret:
  cmpi.b	#$47,d1		  ;HOME
  bne.b	hndk_nohome2
- addi.w	#$30,d1		  ;CTRL-Home
+ addi.w	#$30,d1		  ;CTRL-Home gibt Scancode $77
  bra 	put_key_to_buf
 
 hndk_nohome2:
  cmpi.b	#$4b,d1		  ;CursL
  bne.b	hndk_w1
- moveq	#$73,d1		  ;CTRL-CursL
+ moveq	#$73,d1		  ;CTRL-CursL gibt Scancode $73
  moveq	#0,d0
  bra 	put_key_to_buf
 
 hndk_w1:
  cmpi.b	#$4d,d1		  ;CursR
  bne.b	hndk_w2
- moveq	#$74,d1		  ;CTRL-CursR
+ moveq	#$74,d1		  ;CTRL-CursR gibt Scancode $74
  moveq	#0,d0
  bra 	put_key_to_buf
 
@@ -349,7 +349,7 @@ AltKey:
    lea	  keytblx,a0			 ;a0 = Standard- Tastaturtabelle
    andi.w   #$7f,d0 			 ;d0 = Offset fÅr Tabellenzugriff
    btst	  #4,kbshift.w 		 ;CapsLock aktiv ?
-   beq.b	  alt_tst_altgr
+   beq.b	  alt_tst_altgr		; nein
    lea	  keytblx+8,a0 		 ;Tabelle Caps
 alt_tst_altgr:
    tst.b	  altgr_status
@@ -697,7 +697,8 @@ ShRLKey:
 ;  bra	  put_key_to_buf
 
 
-
+; d0 = ASCII-Code
+; d1 = scan code
 put_key_to_buf:
 	IF	DEADKEYS
  move.b	deadkey_asc,d2

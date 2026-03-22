@@ -588,7 +588,7 @@ struct SYSHDR
 #define ATARI_KBD_SCANCODE_LEFTBRACKET  26                // de: 'ü' us: '['
 #define ATARI_KBD_SCANCODE_RIGHTBRACKET 27                // de: '+' us: ']'
 #define ATARI_KBD_SCANCODE_RETURN       28
-#define ATARI_KBD_SCANCODE_CONTROL      29
+#define ATARI_KBD_SCANCODE_CONTROL      29      // 0x1d
 #define ATARI_KBD_SCANCODE_A            30
 #define ATARI_KBD_SCANCODE_S            31
 #define ATARI_KBD_SCANCODE_D            32
@@ -601,7 +601,7 @@ struct SYSHDR
 #define ATARI_KBD_SCANCODE_SEMICOLON    39                // de: 'ö'  us: ';'
 #define ATARI_KBD_SCANCODE_APOSTROPHE   40                // de: 'ä'  us: '''
 #define ATARI_KBD_SCANCODE_NUMBER       41                // de: '#'
-#define ATARI_KBD_SCANCODE_LSHIFT       42
+#define ATARI_KBD_SCANCODE_LSHIFT       42      // 0x2a
 #define ATARI_KBD_SCANCODE_BACKSLASH    43                // de: --   us: '\'
 #define ATARI_KBD_SCANCODE_Z            44                // de: 'Y'  us: 'Z'
 #define ATARI_KBD_SCANCODE_X            45
@@ -613,11 +613,11 @@ struct SYSHDR
 #define ATARI_KBD_SCANCODE_COMMA        51
 #define ATARI_KBD_SCANCODE_PERIOD       52
 #define ATARI_KBD_SCANCODE_SLASH        53                // de: '-'  us: '/'
-#define ATARI_KBD_SCANCODE_RSHIFT       54
-// 55
-#define ATARI_KBD_SCANCODE_ALT          56
+#define ATARI_KBD_SCANCODE_RSHIFT       54      // 0x36
+#define ATARI_KBD_SCANCODE_CMD          55      // 0x37      not on Atari keyboard
+#define ATARI_KBD_SCANCODE_ALT          56      // 0x38
 #define ATARI_KBD_SCANCODE_SPACE        57
-#define ATARI_KBD_SCANCODE_CAPSLOCK     58
+#define ATARI_KBD_SCANCODE_CAPSLOCK     58      // 0x3a
 #define ATARI_KBD_SCANCODE_F1           59
 #define ATARI_KBD_SCANCODE_F2           60
 #define ATARI_KBD_SCANCODE_F3           61
@@ -631,7 +631,7 @@ struct SYSHDR
 // 69
 // 70
 #define ATARI_KBD_SCANCODE_CLRHOME      71
-#define ATARI_KBD_SCANCODE_UP           72
+#define ATARI_KBD_SCANCODE_UP           72      // 0x48
 #define ATARI_KBD_SCANCODE_PAGEUP       73                // not on Atari keyboard
 #define ATARI_KBD_SCANCODE_KP_MINUS     74
 #define ATARI_KBD_SCANCODE_LEFT         75
@@ -643,7 +643,7 @@ struct SYSHDR
 #define ATARI_KBD_SCANCODE_PAGEDOWN     81                // not on Atari keyboard
 #define ATARI_KBD_SCANCODE_INSERT       82
 #define ATARI_KBD_SCANCODE_DELETE       83
-#define ATARI_KBD_SCANCODE_SHIFT_F1     84
+#define ATARI_KBD_SCANCODE_SHIFT_F1     84      // (84..93 are generated in HANDLKEY.S)
 #define ATARI_KBD_SCANCODE_SHIFT_F2     85
 #define ATARI_KBD_SCANCODE_SHIFT_F3     86
 #define ATARI_KBD_SCANCODE_SHIFT_F4     87
@@ -652,9 +652,9 @@ struct SYSHDR
 #define ATARI_KBD_SCANCODE_SHIFT_F7     90
 #define ATARI_KBD_SCANCODE_SHIFT_F8     91
 #define ATARI_KBD_SCANCODE_SHIFT_F9     92
-#define ATARI_KBD_SCANCODE_SHIFT_F10    93
+#define ATARI_KBD_SCANCODE_SHIFT_F10    93      // 0x5d
 // 94
-// 95
+#define ATARI_KBD_SCANCODE_INTERNAL     95      // 0x5f (generated in HANDLKEY.S)
 #define ATARI_KBD_SCANCODE_LTGT         96                // de: '<>'
 #define ATARI_KBD_SCANCODE_UNDO         97
 #define ATARI_KBD_SCANCODE_HELP         98
@@ -673,24 +673,24 @@ struct SYSHDR
 #define ATARI_KBD_SCANCODE_KP_3         111
 #define ATARI_KBD_SCANCODE_KP_0         112
 #define ATARI_KBD_SCANCODE_KP_PERIOD    113
-#define ATARI_KBD_SCANCODE_KP_ENTER     114
-// 115
-// 116
+#define ATARI_KBD_SCANCODE_KP_ENTER     114     // 0x72 (highest "real" scan code sent from IKBD)
+#define ATARI_KBD_SCANCODE_CTRL_LEFT    115     // 0x73 (generated in HANDLKEY.S)
+#define ATARI_KBD_SCANCODE_CTRL_RIGHT   116     // 0x74 (generated in HANDLKEY.S)
 // 117
 // 118
-// 119
-#define ATARI_KBD_SCANCODE_ALT_1        120
+#define ATARI_KBD_SCANCODE_CTRL_CLRHOME 119     // 0x77 (generated in HANDLKEY.S)
+#define ATARI_KBD_SCANCODE_ALT_1        120     // 0x78 (120..131 are generated at label "tst_AltNum" in HANDLKEY.S)
 #define ATARI_KBD_SCANCODE_ALT_2        121
 #define ATARI_KBD_SCANCODE_ALT_3        122
-#define ATARI_KBD_SCANCODE_ALT_4        123
+#define ATARI_KBD_SCANCODE_ALT_4        123     // 0x7b
 #define ATARI_KBD_SCANCODE_ALT_5        124
 #define ATARI_KBD_SCANCODE_ALT_6        125
 #define ATARI_KBD_SCANCODE_ALT_7        126
-#define ATARI_KBD_SCANCODE_ALT_8        127
-#define ATARI_KBD_SCANCODE_ALT_9        128
-#define ATARI_KBD_SCANCODE_ALT_0        129
-#define ATARI_KBD_SCANCODE_ALT_MINUS    130
-#define ATARI_KBD_SCANCODE_ALT_EQUAL    131
+#define ATARI_KBD_SCANCODE_ALT_8        127     // 0x7f
+#define ATARI_KBD_SCANCODE_ALT_9        128     // 0x80
+#define ATARI_KBD_SCANCODE_ALT_0        129     // 0x81
+#define ATARI_KBD_SCANCODE_ALT_MINUS    130     // 0x82, de: 'ß'
+#define ATARI_KBD_SCANCODE_ALT_EQUAL    131     // 0x82, Atari-DE: '#', ISO-DE: acute/gravis
 // 132
 
 
