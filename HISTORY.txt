@@ -242,4 +242,4 @@ Obsolete macOS menu support removed from AES
 All VDI drivers overhauled, removed unused stuff
 The four-colours-interleaved driver stretches pixels vertically only when in 640x200 (ST-MID) screen size.
 CHGRES.PRG now correctly handles 32k colour mode.
-
+16M Video driver correctly shows cursor in VT52 with character height 8.
