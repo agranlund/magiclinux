@@ -576,17 +576,20 @@ aes_start:
 * Grîûe der Objekte des Desktophintergrunds festlegen
 
  lea      shelw_startpic,a0
- move.w   scr_w,ob_width(a0)
- move.w   scr_h,ob_height(a0)      ; Hîhe des Hintergrunds
- move.w   scr_w,24+ob_width(a0)
+ move.w   scr_w,ob_width(a0)       ; tree[0].ob_width			
+ move.w   scr_h,ob_height(a0)      ; tree[0].ob_height: Hîhe des Hintergrunds
+ move.w   scr_w,24+ob_width(a0)    ; tree[1].ob_width
  move.w   big_hchar,d0
  addq.w   #2,d0
- move.w   d0,24+ob_height(a0)      ; Hîhe des weiûen Textbalkens
-     IF   MACOS_SUPPORT
- tst.w    shelw_startpic+ob_spec+2
+ move.w   d0,24+ob_height(a0)      ; tree[1].ob_height: Hîhe des weiûen Textbalkens
+
+* Wenn der folgende Block weggelassen wird, erzeugen SHUTDOWN.PRG und
+* CHGRES.PRG einen leeren weiûen Bildschirm. Die Ursache ist unklar.
+     IF   1
+ tst.w    shelw_startpic+ob_spec+2 ; untere 16 Bit des 32-Bit-Wertes
  bne.b    swsp_set
- move.w   #G_IBOX,ob_type+shelw_startpic
- move.w   #G_IBOX,ob_type+24+shelw_startpic
+ move.w   #G_IBOX,ob_type+shelw_startpic     ; tree[0].ob_type = G_IBOX
+ move.w   #G_IBOX,ob_type+24+shelw_startpic  ; tree[1].ob_type = G_IBOX
 swsp_set:
      ENDIF
 
@@ -4036,7 +4039,7 @@ screnmgr_button:
 *
  tst.l    menutree                 ; ist Åberhaupt ein MenÅ angemeldet ?
  beq.b    scbt_select              ; nein, APP selektieren
-     IF   MACOS_SUPPORT
+     IF   MACOS_MENU_SUPPORT
  move.l   menutree,a0
  cmpi.w   #G_IBOX,24+ob_type(a0)
  beq.b    scbt_select              ; Mac-MenÅ ignorieren
@@ -4081,7 +4084,7 @@ scbt_wakeup:
 screnmgr_mouse:
  tst.l    menutree                 ; ist ein MenÅ angemeldet ?
  beq      scmm_ende2               ; nein, Ende
-     IF   MACOS_SUPPORT
+     IF   MACOS_MENU_SUPPORT
  move.l   menutree,a0
  cmpi.w   #G_IBOX,24+ob_type(a0)
  beq      scmm_ende2               ; Mac-MenÅ ignorieren
@@ -4239,7 +4242,7 @@ scrmg_mainloop:
  pea      scmgr_mm                 ; MGRECT *mm1
  move.w   #EV_KEY+EV_BUT+EV_MG1+EV_MSG,-(sp)
 
-     IF   MACOS_SUPPORT
+     IF   MACOS_MENU_SUPPORT
  move.l   menutree,d0
  beq.b    scrmg_mennor
  move.l   d0,a0
@@ -11494,22 +11497,22 @@ ss_kaos:
  DC.L     $21071965
  DC.L     $21071965
  DC.W     0,0,0,0                  ; unbenutzt
- DC.W     4                        ; Default- Druckeranpassung: Epson
- DC.B     13                       ; Default- Verzîgerung fÅr Tastatur
- DC.B     2                        ; Default- Rate fÅr Tastatur
- DC.L     0                        ; Defaultwert fÅr KAOS- Konfigurationsbits
+ DC.W     4                        ; Default-Druckeranpassung: Epson
+ DC.B     13                       ; Default-Verzîgerung fÅr Tastatur
+ DC.B     2                        ; Default-Rate fÅr Tastatur
+ DC.L     0                        ; Defaultwert fÅr KAOS-Konfigurationsbits
 gem_magics:
  DC.L     $87654321                ; $00: AES- magic
- DC.L     endofvars                ; $04: Ende der  AES- Variablen
+ DC.L     endofvars                ; $04: Ende der  AES-Variablen
  DC.L     aes_start                ; $08: Start von AES/DESKTOP
 
  DC.L     'MAGX'                   ; $0c: bei KAOS : 'KAOS'
- DC.L     $21032026                ; $10: Erstelldatum
+ DC.L     $22032026                ; $10: Erstelldatum
  DC.L     change_resolution        ; $14: d0=dev/d1=txt/d2=xdv
- DC.L     shel_vector              ; $18: ROM- Desktop
+ DC.L     shel_vector              ; $18: ROM-Desktop
  DC.L     aes_bootdrv              ; $1c: char *, hierhin kommt DESKTOP.INF
  DC.L     vdi_device               ; $20: int, aktueller GerÑtetreiber
- DC.L     nvdi_workstn             ; $24: void *, NVDI- Workstationpointer
+ DC.L     nvdi_workstn             ; $24: void *, NVDI-Workstation-Pointer
 
  DC.L     0    ;DC.L     app0+ap_doex             ; $28
  DC.L     0    ;DC.L     app0+ap_isgr             ; $2c

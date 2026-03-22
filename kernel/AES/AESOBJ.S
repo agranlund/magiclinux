@@ -2563,7 +2563,7 @@ ivv_setinw:
 
  clr.l    full_g              ; x,y = 0, w ist scr_w, h ist scr_h
 
-     IF   MACOS_SUPPORT
+     IF   MACOS_MENU_SUPPORT
 
  move.l   #'MgMc',-(sp)
  move.w   #4,-(sp)            ; get cookie

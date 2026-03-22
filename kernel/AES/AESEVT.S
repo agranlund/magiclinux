@@ -1725,7 +1725,7 @@ handle_but:
 * Mausklick in der MenÅzeile ?
 
 hdb_notop:
-     IF   MACOS_SUPPORT
+     IF   MACOS_MENU_SUPPORT
  lea      menubar_grect,a0
  move.w   gr_mkmy,d1
  move.w   gr_mkmx,d0
@@ -1987,7 +1987,7 @@ hm_no_aptp:
  beq.b    hm_send                  ; nein, weiter
  btst     #2,config_status+2.w     ; Bit 10, pulldown menus
  bne.b    hm_send                  ; ja, weiter
-     IF   MACOS_SUPPORT
+     IF   MACOS_MENU_SUPPORT
  move.l   menutree,a0
  cmpi.w   #G_IBOX,24+ob_type(a0)
  beq.b    hm_send                  ; Mac-MenÅ!

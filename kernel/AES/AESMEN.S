@@ -593,7 +593,7 @@ menu_draw:
  addq.l   #8,sp
 
  move.l   (sp)+,a0                 ; MenÅbaum
-     IF   MACOS_SUPPORT
+     IF   MACOS_MENU_SUPPORT
  cmpi.w   #G_IBOX,24+ob_type(a0)
  beq.b    mdr_ende                 ; kein MagiC-Logo ins Mac-MenÅ
      ENDIF

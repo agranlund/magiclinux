@@ -235,3 +235,8 @@ How to get core dumps in Ubuntu 24.04:
     ulimit -c unlimited
     .. wait for crash ..
     gdb build/magic-on-linux /var/lib/apport/coredump/core.******
+
+2026-03-22
+
+Obsolete macOS menu support removed from AES
+
