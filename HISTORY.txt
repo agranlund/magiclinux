@@ -241,4 +241,5 @@ How to get core dumps in Ubuntu 24.04:
 Obsolete macOS menu support removed from AES
 All VDI drivers overhauled, removed unused stuff
 The four-colours-interleaved driver stretches pixels vertically only when in 640x200 (ST-MID) screen size.
+CHGRES.PRG now correctly handles 32k colour mode.
 
