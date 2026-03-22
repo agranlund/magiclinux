@@ -91,7 +91,7 @@ To also remove the configuration file, root filesystem and the application itsel
 # Supported
 
 * Emulates MC68020 processor
-* Arbitrary screen sizes and colour depths
+* Arbitrary screen sizes and colour depths, switchable via config file, command line or in MagiC.
 * Atari languages EN, DE and FR (emulator EN only).
 * Zoom, helpful for original 640x400 or 640x200 resolution
 * Basic, limited hardware emulation for video registers
@@ -104,12 +104,27 @@ To also remove the configuration file, root filesystem and the application itsel
 * Command line option to convert Atari text files to UTF-8 and vice-versa, including line endings between CR/LF and LF.
 * Some command line switches are provided to override config file settings.
 
+# MagiC Key Combinations
+
+Many of the key combinations used by MagiC are intercepted by Linux' window manager. However, they can be used in combination with the Cmd key:
+
+* The MagiC task manager is activated via Ctrl-Cmd-Alt-Esc (Cmd is the "Windows" key).
+* Alternatively use Ctrl-Alt-^ (the key below Esc) on German keyboards. This is the same as in MagicPC.
+* The MagiC application switcher is activated with Ctrl-Cmd-Alt-Tab.
+* MagiC warmboot is activated with Ctrl-Cmd-Alt-Del. This is usually handled by AES and initiates a regular shutdown.
+* MagiC coldboot is activated with Ctrl-Cmd-Alt-ShiftR-Del. This restarts the emulator.
+
+For other keys, consult the original MagiC 6 documentation, e.g.
+
+* Alt-Num0/../9 enters a decimal character code.
+* Ctrl-Alt-'<': unhide all applications
+* Ctrl-Alt-',': hide other applications
+* Ctrl-Alt-'-': hide current application
+* Ctrl-Alt-Clr: tidy-up screen
+* ...
+
 # Remarks
 
-* The MagiC task manager is activated via Ctrl-Alt-^ (the key below Esc) on German keyboards, because Ctrl-Alt-Esc is reserved in Linux.
-* Alternatively use Cmd-Ctrl-Alt-Esc (Cmd is the "Windows" key).
-* The MagiC application switcher is activated with Cmd-Alt-Ctrl-Tab.
-* MagiC warmboot/coldboot are activated with Cmd-Alt-Ctrl-Del resp. Cmd-Alt-Ctrl-ShiftR-Del (causing end of emulation).
 * To mount disk image partitions via configuration file, specify the same disk image file multiple times.
 
 # Bugs and Agenda

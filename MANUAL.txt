@@ -120,6 +120,16 @@ because their colour representation is suitable for the 68k emulation.
 The -IP formats are impractical and thus are relatively slow. However, they are compatible
 with the ST graphics modes and useful for some old software (see below).
 
+The 4IP mode is needed for "ST medium" resolution. Here the pixels are stretched
+vertically by factor two. This is accomplished by a doubled pixel height in the
+VDI driver, combined with a vertical stretch factor of the emulator window.
+Note that the VDI driver was lately changed, so that this stretching is only
+done in 640x200 screen size!
+
+The graphics mode and sceen size can be changed in the config file, via command line
+or inside MagiC, by starting the "Change Resolution" program (CHGRES). Note that the latter
+method is not persistent, i.e. does not write to the emulator's config file.
+
 
 Workarounds and Flaws
 =====================
@@ -128,9 +138,6 @@ Due to a bug in MVDI and NVDI, the VT52 emulator draws graphics artifacts e.g. w
 visible in the MagiC task manager or if VT52.PRG is missing, when the screen width and
 height are not dividable by the system character size (8x8 or 8x16).
 To avoid this effect, the geometry is adjusted accordingly.
-
-With no VT52.PRG, if starting a TOS program like MCMD, it takes a long time until program start.
-This results from the MagiC kernel which used to work with slow floppy disk drives.
 
 Contrary to other emulators, MagicOnLinux synchronises the mouse pointer positions of host and
 emulated Atari. Unfortunately at least Signum 3 and 4 move the mouse pointer inside the Atari,
