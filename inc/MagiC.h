@@ -57,6 +57,7 @@ class CMagiC
     void stopExec(void);            // ... pause it
     void terminateThread(void);     // terminate it
 
+    int sendAtariKeyboard(uint8_t atariCode);
     int sendSdlKeyboard(int sdlScanCode, bool KeyUp);
     void sendKbshift(uint8_t atari_kbshift);
     unsigned getKbshift();

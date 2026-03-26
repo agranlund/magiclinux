@@ -107,6 +107,7 @@ class Preferences
     static enAtariScreenColourMode atariScreenColourMode;
     static bool bHideHostMouse;
     static bool bRelativeMouse;
+    static bool bMouseWheelCursor;                  // send cursor up/down on mouse wheel
     static bool bAutoStartMagiC;
 	static char AtariKernelPath[1024];              // "MAGICLIN.OS" file
 	static char AtariRootfsPath[PATH_MAX];          // Atari C:

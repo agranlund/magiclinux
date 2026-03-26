@@ -723,10 +723,24 @@ void EmulationRunner::EventLoop(void)
                             ev->type == SDL_MOUSEBUTTONUP ? "up" : "down", ev->x, ev->y, ev->button);
                     int atariMouseButton = -1;
                     if (ev->button == 1)
-                        atariMouseButton = 0;
+                    {
+                        atariMouseButton = 0;   // left mouse button
+                    }
+                    else
+                    if (ev->button == 2)
+                    {
+                        if (ev->type == SDL_MOUSEBUTTONUP)
+                        {
+                            // toggle mouse wheel mode between wheel and cursor
+                            Preferences::bMouseWheelCursor = !Preferences::bMouseWheelCursor;   // middle mouse button
+                        }
+                    }
                     else
                     if (ev->button == 3)
-                        atariMouseButton = 1;
+                    {
+                        atariMouseButton = 1;   // right mouse button
+                    }
+
                     if (atariMouseButton >= 0)
                     {
                         // left button is 0, right button is 1
@@ -740,6 +754,32 @@ void EmulationRunner::EventLoop(void)
                     const SDL_MouseWheelEvent *ev = &event.wheel;
                     (void) ev;
                     DebugInfo2("() - mouse wheel: x = %d, y = %d", ev->x, ev->y);
+                    if (Preferences::bMouseWheelCursor)
+                    {
+                        if (ev->y > 0)
+                        {
+                            (void) m_Emulator.sendSdlKeyboard(SDL_SCANCODE_UP, false);
+                            (void) m_Emulator.sendSdlKeyboard(SDL_SCANCODE_UP, true);
+                        }
+                        else
+                        if (ev->y < 0)
+                        {
+                            (void) m_Emulator.sendSdlKeyboard(SDL_SCANCODE_DOWN, false);
+                            (void) m_Emulator.sendSdlKeyboard(SDL_SCANCODE_DOWN, true);
+                        }
+                    }
+                    else
+                    {
+                        if (ev->y > 0)
+                        {
+                            (void) m_Emulator.sendAtariKeyboard(ATARI_MOUSE_WHEEL_UP);
+                        }
+                        else
+                        if (ev->y < 0)
+                        {
+                            (void) m_Emulator.sendAtariKeyboard(ATARI_MOUSE_WHEEL_DOWN);
+                        }
+                    }
                 }
                 break;
 

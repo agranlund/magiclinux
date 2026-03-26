@@ -675,7 +675,9 @@ struct SYSHDR
 #define ATARI_KBD_SCANCODE_KP_PERIOD    113
 #define ATARI_KBD_SCANCODE_KP_ENTER     114     // 0x72 (highest "real" scan code sent from IKBD)
 #define ATARI_KBD_SCANCODE_CTRL_LEFT    115     // 0x73 (generated in HANDLKEY.S)
+#define ATARI_MOUSE_WHEEL_UP            0xf3    // MagiC specific, sent by emulator
 #define ATARI_KBD_SCANCODE_CTRL_RIGHT   116     // 0x74 (generated in HANDLKEY.S)
+#define ATARI_MOUSE_WHEEL_DOWN          0xf4    // MagiC specific, sent by emulator
 // 117
 // 118
 #define ATARI_KBD_SCANCODE_CTRL_CLRHOME 119     // 0x77 (generated in HANDLKEY.S)

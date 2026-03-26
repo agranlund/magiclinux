@@ -73,6 +73,7 @@ COMMAND		EQU	$37			; "Apple"-Taste fÅr Calamus-UnterstÅtzung
 	XDEF 	kbshift			; nach VDI,XAES
 	XDEF 	altcode_asc		; nach XAES
 	XDEF 	iorec_kb			; nach DOS,XAES
+	XDEF		wheel_cnt			; nach AES (fÅr Mausrad, ein Byte)
 	XDEF 	ctrl_status		; nach DOS
 	XDEF 	cpu_typ			; nach DOS,AES
 	XDEF 	is_fpu			; nach XAES
@@ -188,10 +189,10 @@ COMMAND		EQU	$37			; "Apple"-Taste fÅr Calamus-UnterstÅtzung
 	INCLUDE "DEBUG.INC"
 
 
-D_DAY	EQU	21
-D_MONTH	EQU	2
+D_DAY	EQU	26
+D_MONTH	EQU	3
 D_YEAR	EQU	2026
-D_BCD	EQU	$02212026			; mmttjj
+D_BCD	EQU	$03262026			; mmttjj
 
 NCOOKIES	EQU	21
 
@@ -285,6 +286,7 @@ keyrepeat:		DS.B 3			/* char keyrepeat[3]		*/
 								/* keyrepeat[1]: Verzîg		*/
 								/* keyrepeat[2]: unben.		*/
 altgr_status:		DS.B 1			/* char altgr_status		*/
+wheel_cnt:		DS.B	1			/* int8 mouse wheel accum     */
 	IF	ALT_NUMKEY
 alt_numkey:		DS.B	1			/* FÅr Alt-Num0..Num9		*/
 	ENDIF
@@ -3006,18 +3008,46 @@ midisys:
 ;
 
 ikbdsys:
-; Taste/Mausnachricht holen
+; Taste/Mausnachricht vom Emulator holen
  suba.l	a1,a1
  lea		MSysX+MacSysX_GetKbOrMous(pc),a0
  MACPPCE
 
  move.b	kbdvecs+$24,d1			; ikbd_state
- bne.b	handle_package			; bin gerade beim Empfangen eines Pakets!
+ bne		handle_package			; bin gerade beim Empfangen eines Pakets!
 ; Es ist kein Paket oder der Anfang eines solchen
  cmpi.b	#$f6,d0				; Tastendruck ?
  bcc.b	no_key
  tst.b	d0					; The emulator sometimes sets interrupt, but does not have data
  beq.b	subr_dummy			; ignore NUL bytes from emulator
+ cmpi.b	#$f3,d0				; mouse wheel up
+ bne.b	ids_no_wheel_up
+ moveq	#1,d1				; increment mouse wheel accumulator
+ bra.b	ids_wheel
+ids_no_wheel_up:
+ cmpi.b	#$f4,d0				; mouse wheel down
+ bne.b	ids_no_wheel
+
+* Mausrad
+
+ moveq	#-1,d1
+ids_wheel:
+ move.w	sr,d2				; sr retten
+ ori.w	#$700,sr				; Interrupts sperren
+ add.b	wheel_cnt,d1
+ cmpi.b	#8,d1
+ bgt		ids_wheel_ov			; more than 8 wheel-ups
+ cmpi.b	#-8,d1
+ blt		ids_wheel_ov			; more than 8 wheel-downs
+ move.b	d1,wheel_cnt			; store new value
+ids_wheel_ov:
+ move.w	d2,sr				; sr restaurieren
+ rts
+ 
+
+* nicht das Mausrad
+
+ids_no_wheel:
  lea		iorec_kb,a0			; Tastatur-IOREC
  move.l	kbdvecs-4,a1			; i.a. handle_key
  jmp		(a1)

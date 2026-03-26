@@ -243,3 +243,9 @@ All VDI drivers overhauled, removed unused stuff
 The four-colours-interleaved driver stretches pixels vertically only when in 640x200 (ST-MID) screen size.
 CHGRES.PRG now correctly handles 32k colour mode.
 16M, 32k and 16 (packed) colour video drivers correctly draw VT52 cursor with character height 8.
+
+2026-03-26
+
+Started implementation of mouse wheel support:
+IKBD 0xf3 is wheel up, 0xf4 is wheel down. Middle mouse button toggles cursor mode.
+TODO: Add AES support.

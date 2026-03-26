@@ -1642,6 +1642,47 @@ int CMagiC::sendSdlKeyboard(int sdlScanCode, bool keyUp)
 
 /** **********************************************************************************************
  *
+ * @brief main thread: Send key press from event loop to the emulated machine
+ *
+ * @param[in]  atariCode        Atari scan code
+ *
+ * @return non-zero, if keyboard buffer is full
+ *
+ ************************************************************************************************/
+int CMagiC::sendAtariKeyboard(uint8_t atariCode)
+{
+    if (m_bEmulatorIsRunning)
+    {
+        //    CDebug::DebugInfo2("() --- message == %08x, keyUp == %d", message, (int) keyUp);
+
+        OS_EnterCriticalRegion(&m_KbCriticalRegionId);
+        if (GetKbBufferFree() < 1)
+        {
+            OS_ExitCriticalRegion(&m_KbCriticalRegionId);
+            DebugError2("() -- keyboard buffer full. Ignore key press");
+            return 1;
+        }
+
+        PutKeyToBuffer(atariCode);
+
+        // interrupt vector 70 for keyboard/MIDI
+
+        m_bInterruptMouseKeyboardPending = true;
+        m68k_StopExecution();
+
+        OS_SetEvent(            // wake up if idle
+                    &m_InterruptEventsId,
+                    EMU_INTPENDING_KBMOUSE);
+
+        OS_ExitCriticalRegion(&m_KbCriticalRegionId);
+    }
+
+    return 0;    // OK
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Get Atari kbshift system variable
  *
  * @return Atari kbshift value
@@ -3528,6 +3569,7 @@ uint32_t CMagiC::AtariGetKeyboardOrMouseData(uint32_t params, uint8_t *addrOffse
         m_pKbRead = m_cKeyboardOrMouseData;
     }
     OS_ExitCriticalRegion(&m_KbCriticalRegionId);
+    //printf("key 0x%08x to Atari\n", ret);
     return ret;
 }
 
