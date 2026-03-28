@@ -163,8 +163,6 @@ static inline void OS_CreateEvent(uint32_t *eventId)
 }
 
 
-#if __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
-
 // 68k emulator callback jump table
 #define JUMP_TABLE_LEN 256
 void *jump_table[256];    // pointers to functions
@@ -172,6 +170,9 @@ unsigned jump_table_len;
 #define SELF_TABLE_LEN 32
 void *self_table[32];    // pointers to objects
 unsigned self_table_len;
+
+
+#if __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
 
 void setHostCallback(PTR32_HOST *dest, tfHostCallback callback)
 {
@@ -237,8 +238,6 @@ void setCHostXFSHostCallback(PTR32x4_HOST *dest4, tpfCHostXFS_HostCallback callb
     u.mfp = callback;
     setMethodCallback(dest4, u.vp, (void *) pthis);
 }
-#pragma GCC diagnostic pop
-
 
 #else
 
@@ -262,6 +261,7 @@ void setCHostXFSHostCallback(PTR32x4_HOST *dest, tpfCHostXFS_HostCallback callba
     dest[2] = pThis;
 }
 #endif
+#pragma GCC diagnostic pop
 
 
 /** **********************************************************************************************
