@@ -1266,11 +1266,25 @@ void m68k_execute(void)
 
         // 68k passpoints from host, for debugging 68k code
         #if defined(M68K_PASSPOINTS)
-        for (unsigned i = 0; i < M68K_PASSPOINTS; i++)
+        static unsigned max_passpoints_msg = 100;
+        for (unsigned i = 0; max_passpoints_msg && (i < M68K_PASSPOINTS); i++)
         {
             if ((REG_PC >= m68k_passpoints[i][0]) && (REG_PC <= m68k_passpoints[i][0] + m68k_passpoints[i][1]))
             {
-                printf("68k passpoint 0x%08x\n", REG_PC);
+                if (REG_PC >= addrOsRomStart)
+                {
+                    printf("68k passpoint 0x%08x (OS 0x%08x)\n", REG_PC, REG_PC - addrOsRomStart);
+                }
+                else
+                {
+                    printf("68k passpoint 0x%08x\n", REG_PC);
+                }
+
+                max_passpoints_msg--;
+                if (max_passpoints_msg == 0)
+                {
+                    printf("68k passpoint: maximum number of messages reached!\n");
+                }
             }
         }
         #endif  // M68K_PASSPOINTS

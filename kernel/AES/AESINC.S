@@ -14,6 +14,8 @@ MACOS_SUPPORT  EQU  1
 VT52_TIMEOUT   EQU  3         ; Sekunden, war urprÅnglich 10
 NEU_SUBMEN     EQU  1
 SUBMEN         EQU  1
+WHEEL_SUPPORT	EQU  1		; Mausrad wird unterstÅtzt
+
 N_WINOBJS EQU  16             ; Anzahl der Objekte
 
 __a_aes   EQU  $3300
@@ -430,6 +432,10 @@ CH_EXIT        EQU  90             ; laut Doku 80, aber MultiTOS hat 90
 SM_M_SPECIAL   EQU  101            ; Meldung an SCRENMGR
 WM_SHADED      EQU  $5758          ; WINX 2.3x
 WM_UNSHADED    EQU  $5759          ; WINX 2.3x
+
+; msg[4] for WM_ARROWED message
+WA_UPLINE		EQU	2			; Zeile nach oben
+WA_DNLINE		EQU	3			; Zeile nach unten
 
 /* SRENMGR messages */
 

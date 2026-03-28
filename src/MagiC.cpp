@@ -2089,8 +2089,10 @@ uint32_t CMagiC::AtariBIOSInit(uint32_t params, uint8_t *addrOffset68k)
     //m68k_breakpoints[0][1] = m68k_breakpoints[0][0] + 4;   // range
 #endif
 #if defined(M68K_PASSPOINTS)
-    m68k_passpoints[0][0] = 0x18d12;       // MFM16M.SYS: char output
-    m68k_passpoints[0][1] = 1;   // range
+    m68k_passpoints[0][0] = addrOsRomStart + 0x1EC24 + 10;       // check_wheel
+    m68k_passpoints[0][1] = 0x1ec8c - 0x1EC24 - 10;   // range
+//    m68k_passpoints[0][0] = 0x18d12;       // MFM16M.SYS: char output
+//    m68k_passpoints[0][1] = 1;   // range
 //  m68k_passpoints[0][0] = 0x1818c + 0x10;       // MFM16M.SYS
 //  m68k_passpoints[0][1] = 0x1b14 - 0x10;   // range
 #endif

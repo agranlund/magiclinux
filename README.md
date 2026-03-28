@@ -92,15 +92,16 @@ To also remove the configuration file, root filesystem and the application itsel
 
 * Emulates MC68020 processor
 * Arbitrary screen sizes and colour depths, switchable via config file, command line or in MagiC.
+* Copy/paste clipboard text between host and emulated system.
+* Mouse wheel support (middle button toggles cursor and scroll modes).
 * Atari languages EN, DE and FR (emulator EN only).
 * Zoom, helpful for original 640x400 or 640x200 resolution
-* Basic, limited hardware emulation for video registers
-* Basic sound, key click and bell only.
-* Full access to host file system, up to root
+* Basic, limited hardware emulation for video registers.
+* Basic sound (key click and bell).
+* Full access to host file system, up to root.
 * Mounts Atari volume or floppy disk images and primary partions of MBR partitioned disk images.
 * Mount file systems, folder or image, via Drag&Drop, readable or read-only.
 * ROM cartridge files.
-* Copy/paste clipboard text between host and emulated system.
 * Command line option to convert Atari text files to UTF-8 and vice-versa, including line endings between CR/LF and LF.
 * Some command line switches are provided to override config file settings.
 

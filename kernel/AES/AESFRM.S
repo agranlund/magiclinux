@@ -2904,8 +2904,8 @@ __fm_xdial:
  subq.w   #1,d0
  bne.b    fmd_ende
 * FMD_FINISH
- move.l   a5,d0
- beq      fmd_finish
+ move.l   a5,d0				; flydial?
+ beq      fmd_finish			; nein
  bmi      fmd_xfinish              ; -1 Åbergeben
  move.l   (a5),d0
  bgt      fmd_xfinish
@@ -2914,11 +2914,21 @@ fmd_finish:
  jsr      wind0_draw
  move.l   a4,a0                    ; GRECT *big
  jsr      send_all_redraws
+	IF WHEEL_SUPPORT
+ clr.b	wheel_cnt				; eventuelle Scrollrad-Nachricht entfernen
+ sf.b	wheel_off				; Scrollrad-Nachrichten wieder zulassen
+	ENDIF
  bra.b    fmd_ende
 * FMD_START
 fmd_start:
- move.l   a5,d0
- beq      fmd_ende
+	IF WHEEL_SUPPORT
+	XREF		wheel_cnt			; vom BIOS (fÅr Mausrad, ein Byte)
+	XREF		wheel_off 		; vom BIOS (hack)
+ clr.b	wheel_cnt				; eventuelle Scrollrad-Nachricht entfernen
+ st.b	wheel_off				; keine Scrollrad-Nachrichten wÑhrend Dialog
+	ENDIF
+ move.l   a5,d0				; flyinf?
+ beq      fmd_ende				; nein
  bra      fmd_xstart
 * FMD_SHRINK
 fmd_shrink:
@@ -2961,6 +2971,10 @@ fmd_m1:
 fmd_xfinish:
  move.l   a5,a0
  bsr      scrg_rst
+	IF WHEEL_SUPPORT
+ clr.b	wheel_cnt				; eventuelle Scrollrad-Nachricht entfernen
+ sf.b	wheel_off				; Scrollrad-Nachrichten wieder zulassen
+	ENDIF
  bra      fmd_ende
 
 

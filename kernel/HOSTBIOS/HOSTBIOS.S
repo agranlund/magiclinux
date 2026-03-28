@@ -42,6 +42,9 @@
 *
 
 
+WHEEL_SUPPORT	EQU  1		; Mausrad wird unterstÅtzt
+
+
 FALCON	EQU	1
 MACINTOSH	EQU	1
 MACOSX	EQU	1
@@ -73,7 +76,10 @@ COMMAND		EQU	$37			; "Apple"-Taste fÅr Calamus-UnterstÅtzung
 	XDEF 	kbshift			; nach VDI,XAES
 	XDEF 	altcode_asc		; nach XAES
 	XDEF 	iorec_kb			; nach DOS,XAES
+	IF WHEEL_SUPPORT
 	XDEF		wheel_cnt			; nach AES (fÅr Mausrad, ein Byte)
+	XDEF		wheel_off			; nach AES (hack)
+	ENDIF
 	XDEF 	ctrl_status		; nach DOS
 	XDEF 	cpu_typ			; nach DOS,AES
 	XDEF 	is_fpu			; nach XAES
@@ -286,7 +292,10 @@ keyrepeat:		DS.B 3			/* char keyrepeat[3]		*/
 								/* keyrepeat[1]: Verzîg		*/
 								/* keyrepeat[2]: unben.		*/
 altgr_status:		DS.B 1			/* char altgr_status		*/
+	IF WHEEL_SUPPORT
 wheel_cnt:		DS.B	1			/* int8 mouse wheel accum     */
+wheel_off:		DS.B 1			/* AES variable (hack) */
+	ENDIF
 	IF	ALT_NUMKEY
 alt_numkey:		DS.B	1			/* FÅr Alt-Num0..Num9		*/
 	ENDIF
@@ -3020,6 +3029,9 @@ ikbdsys:
  bcc.b	no_key
  tst.b	d0					; The emulator sometimes sets interrupt, but does not have data
  beq.b	subr_dummy			; ignore NUL bytes from emulator
+
+	IF WHEEL_SUPPORT
+
  cmpi.b	#$f3,d0				; mouse wheel up
  bne.b	ids_no_wheel_up
  moveq	#1,d1				; increment mouse wheel accumulator
@@ -3043,11 +3055,12 @@ ids_wheel:
 ids_wheel_ov:
  move.w	d2,sr				; sr restaurieren
  rts
- 
+ids_no_wheel:
+
+	ENDIF 
 
 * nicht das Mausrad
 
-ids_no_wheel:
  lea		iorec_kb,a0			; Tastatur-IOREC
  move.l	kbdvecs-4,a1			; i.a. handle_key
  jmp		(a1)

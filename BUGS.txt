@@ -1,70 +1,80 @@
-Warum geht das eine, das andere nicht?
+Mausrad verschickt AES-Nachricht WM_ARROWED (24).
+msg[0] ist WM_ARROWED
+msg[1] ID der Applikation, die die Nachricht abgeschickt hat
+msg[2] wäre hier Null.
+msg[3] ist das Fenster-Handle.
+msg[4] ist WA_UPLINE oder WA_DNLINE
+(https://freemint.github.io/tos.hyp/de/evnt.html#Nachrichten)
+
+Es gibt auch WA_WHEEL, aber dafür müßte das Atari-Programm vorbereitet sein.
+
+Diese Nachricht wird derzeit nur verschickt von wind_was_clicked(),
+und das wird nur von screnmgr_button() aufgerufen.
+Wir brauchen noch topwhdl und whdl_to_wnd(), das in Z-Flag bei Fehler liefert.
+Wir müssen das oberste Fenster auf WSTAT_ICONIFIED_B und WSTAT_SHADED_B
+testen, damit diese Fenster keine Mausrad-Nachricht kriegen.
+
+Wir brauchen die WINDOW-Struktur in AESINC.S. In w_kind finden wir
+w_kind, und in w_kind+1 machen wir btst auf UPARROW_B und DNARROW_B,
+um zu testen, ob das Fenster diese Pfeile überhaupt hat.
+
+Dann machen wir (d7 ist topwhdl)
+ lea      -8(a6),a0                ; 4 Datenworte
+ move.w   d7,d2                    ; erstes Datenwort: whdl
+ movea.l  w_owner(a3),a2
+ move.w   ap_id(a2),d1             ; dst_apid
+ move.w   d5,d0                    ; Nachrichtentyp
+ jsr      send_msg
+ jsr      appl_yield
+
+ subq.l   #8,sp
+ move.l   sp,a0
+ move.l   #'MAGX',(a0)+            ; mbuf[4,5] = magischer Wert
+ move.w   4+8(sp),(a0)+            ; mbuf[6]   = Fkt.Nr.
+ clr.w    (a0)+                    ; mbuf[7]   = ap_id (dummy)
+ move.l   sp,a0
+ moveq    #0,d2                    ; mbuf[3] ist 0
+ moveq    #1,d1                    ; dst_apid = SCRENMGR
+ moveq    #SM_M_SPECIAL,d0         ; Nachrichtencode
+ jsr      send_msg
+ addq.l   #8,sp
+ rts
 
 
-cd MAGXDESK.5 (geht)
+* int appl_write(d0 = int size, a0 = char *buf, d1 = int dst_id)
+* üblicher Inhalt:
+*
+*    buf[0] = Nachrichtentyp
+*    buf[1] = id des Senders
+*    buf[2] = Überlänge (immer 0)
+*    buf[3] = i1 (etwa whdl)
+*    buf[4,5,6,7] frei
 
-(14:44:54) DBG-INF XFSFunctions(param = 3869220)
-(14:44:54) DBG-INF xfs_drv_open(drv = 2 (C:), flg = 0x00dd7f56)
-(14:44:54) DBG-INF xfs_drv_open() -> 0
-(14:44:54) DBG-INF XFSFunctions(param = 3869186)
-(14:44:54) DBG-INF xfs_path2DD(drv = 2 (C:), mode = 1, dirID = 0, vRefNum = 2, name = "magxdesk.5")
-(14:44:54) DBG-INF xfs_path2DD() - host path is "MAGXDESK.5"
-(14:44:54) DBG-INF hostpath2HostFD() : rel host fd = 30, path = "MAGXDESK.5"
-(14:44:54) DBG-INF hostpath2HostFD() : dev=66305, ino=115747334)
-(14:44:54) DBG-INF hostpath2HostFD() : already opened host fd = 37
-(14:44:54) DBG-INF xfs_path2DD() -> dirID 5, ret = 0, dest_drv = D
-(14:44:54) DBG-INF XFSFunctions(param = 3869272)
-(14:44:54) DBG-INF xfs_drv_open(drv = 3 (D:), flg = 0x00dd7f56)
-(14:44:54) DBG-INF xfs_drv_open() -> 0
-(14:44:54) DBG-INF XFSFunctions(param = 3869292)
-(14:44:54) DBG-INF xfs_DD2name(drv = 3, dd->dirID = 5)
-(14:44:54) DBG-INF xfs_DD2hostPath()
-(14:44:54) DBG-INF xfs_DD2hostPath() -> "/home/and/Documents/Atari-D/DEV_ROOT/APPS/MAGXDESK.5"
-(14:44:54) DBG-INF xfs_DD2name() -> "\DEV_ROOT\APPS\MAGXDESK.5"
+Wie erkennen wir, daß gerade ein Menü oder ein Dialog oder Alert geöffnet ist?
+Das Menü wird in screnmgr_mouse() aufgerufen. Vielleicht müssen wir hier ein
+Flag hinzufügen.
+Vielleicht könnnen wir die Mausrad-Nachrichten auch an den SCRENMGR schicken,
+und schickt die WM_ARROWED-Nachrichten?
 
 
-cd AMM_ABS.LNK (geht nicht)
+Wo und wann holt das AES die Tastendrücke und Mausnachrichten ab?
+Aufgerufen von AESEVT.S:_evnt_multi().
+In AESEVT.S wird direkt auf den Tastaturpuffer iorec_kb zugegriffen,
+und zwar in check_kb():
+- Interrupts sperren
+- Wenn Taste vorliegt, schiebe sie an die Applikation "keyb_app",
+  wenn deren Tastaturpuffer nicht voll ist (ap_kbcnt).
+- Sonderbehandlung für einige Tasten, die vom AES behandelt werden
+  und nicht an die Applikation weitergeleitet werden:
+  Ctrl-Alt-Esc/</,/-/Clr/Tab
 
-(14:45:44) DBG-INF XFSFunctions(param = 3869220)
-(14:45:44) DBG-INF xfs_drv_open(drv = 2 (C:), flg = 0x00dd7f56)
-(14:45:44) DBG-INF xfs_drv_open() -> 0
-(14:45:44) DBG-INF XFSFunctions(param = 3869186)
-(14:45:44) DBG-INF xfs_path2DD(drv = 2 (C:), mode = 1, dirID = 0, vRefNum = 2, name = "amm_abs.lnk")
-(14:45:44) DBG-INF xfs_path2DD() - host path is "AMM_ABS.LNK"
-(14:45:44) DBG-INF hostpath2HostFD() : rel host fd = 30, path = "AMM_ABS.LNK"
-(14:45:44) DBG-INF hostpath2HostFD() : dev=66305, ino=115474761)
-(14:45:44) DBG-WRN hostpath2HostFD() -- Host path is outside of HostXFS drive C: "/home/and/Documents/repos/Atari-Mac-MagiC-Sources"
-(14:45:44) DBG-WRN hostpath2HostFD() -- Atari path is "H:\Documents\repos\Atari-Mac-MagiC-Sources", on HostXFS drive H:
-(14:45:44) DBG-INF hostpath2HostFD() : host fd = 38
-(14:45:44) DBG-INF xfs_path2DD() -> dirID 6, ret = 0, dest_drv = H
-(14:45:44) DBG-WRN m68k_write_memory_16() -- 68k vec 0x00000004 := 0x000000db (other) by process C:\GEMSYS\GEMDESK\MCMD.TOS
+Die Maus wird hingegen im Interrupt bearbeitet, das AES hängt
+im VDI-Vektor, mit but_int() und mov_int(). Also kein Pollen hier.
 
 
-cd MAGXDESK.5 (geht auch)
-
-(14:50:47) DBG-INF XFSFunctions(param = 3865240)
-(14:50:47) DBG-INF xfs_drv_open(drv = 2 (C:), flg = 0x00dd7f56)
-(14:50:47) DBG-INF xfs_drv_open() -> 0
-(14:50:47) DBG-INF XFSFunctions(param = 3865206)
-(14:50:47) DBG-INF xfs_path2DD(drv = 2 (C:), mode = 1, dirID = 0, vRefNum = 2, name = "magxdesk.5")
-(14:50:47) DBG-INF xfs_path2DD() - host path is "MAGXDESK.5"
-(14:50:47) DBG-INF hostpath2HostFD() : rel host fd = 30, path = "MAGXDESK.5"
-(14:50:47) DBG-INF hostpath2HostFD() : dev=66305, ino=115747334)
-(14:50:47) DBG-WRN hostpath2HostFD() -- Host path is outside of HostXFS drive C: "/home/and/Documents/Atari-D/DEV_ROOT/APPS/MAGXDESK.5"
-(14:50:47) DBG-WRN hostpath2HostFD() -- Atari path is "D:\DEV_ROOT\APPS\MAGXDESK.5", on HostXFS drive D:
-(14:50:47) DBG-INF hostpath2HostFD() : host fd = 38
-(14:50:47) DBG-INF xfs_path2DD() -> dirID 6, ret = 0, dest_drv = D
-(14:50:47) DBG-INF XFSFunctions(param = 3865292)
-(14:50:47) DBG-INF xfs_drv_open(drv = 3 (D:), flg = 0x00dd7f56)
-(14:50:47) DBG-INF xfs_drv_open() -> 0
-(14:50:47) DBG-INF XFSFunctions(param = 3865312)
-(14:50:47) DBG-INF xfs_DD2name(drv = 3, dd->dirID = 6)
-(14:50:47) DBG-INF xfs_DD2hostPath()
-(14:50:47) DBG-INF xfs_DD2hostPath() -> "/home/and/Documents/Atari-D/DEV_ROOT/APPS/MAGXDESK.5"
-(14:50:47) DBG-INF xfs_DD2name() -> "\DEV_ROOT\APPS\MAGXDESK.5"
-
-
-
+Debugging
+wheel_cnt ist 0xf7d
+check_wheel ist 0001EC24
 
 
 VT52 - Cursor ohne NVDI

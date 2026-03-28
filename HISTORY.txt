@@ -249,3 +249,7 @@ CHGRES.PRG now correctly handles 32k colour mode.
 Started implementation of mouse wheel support:
 IKBD 0xf3 is wheel up, 0xf4 is wheel down. Middle mouse button toggles cursor mode.
 TODO: Add AES support.
+
+2026-03-28
+
+Mouse wheel support finished. Middle mouse button toogles scroll and cursor modes.

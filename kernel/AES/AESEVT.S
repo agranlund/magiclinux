@@ -250,15 +250,19 @@ ad_loop2:
 * aber keiner gerettet werden darf
 
 ad__kernel:
- bsr      read_evnts_from_ringbuf
+ bsr      read_evnts_from_ringbuf	; Interrupt-Ereignisse (Maus, Timer, ...) bearbeiten
 ad_loop:
- bsr      check_kb
+ bsr      check_kb				; Tastatur pollen (vom BIOS-Puffer)
+	IF WHEEL_SUPPORT
+ bsr		check_wheel			; Mausrad
+	ENDIF
 
  tst.l    (a4)                     ; lauffÑhige Programme
  bne.b    ad_newready              ; ist nicht leer
  tst.l    suspend_list             ; angehaltene Programme
  bne.b    ad_newsuspend
- tst.l    iocpbuf_cnt              ; sind inzwischen Ereignisse eingetroffen ?
+ tst.l    iocpbuf_cnt              ; sind inzwischen Ereignisse eingetroffen?
+							; (testet iocpbuf_cnt und ringbuf_cnt, jeweils uint16)
 
      IF   MMX_YIELD
  bne.b    ad__kernel
@@ -271,7 +275,7 @@ ad_loop:
  bra.b    ad__kernel
      ENDIF
 ad_newsuspend:
- tst.l    iocpbuf_cnt
+ tst.l    iocpbuf_cnt			; testet iocpbuf_cnt und ringbuf_cnt, jeweils uint16
  bne.b    ad__kernel
  move.l   suspend_list,a0
  move.l   ap_next(a0),suspend_list ; ausklinken
@@ -280,7 +284,7 @@ ad_newsuspend:
  move.l   a0,(a4)                  ; einziges Element der ready-Liste
  bra.b    ad_switch
 ad_newready:
- tst.l    iocpbuf_cnt
+ tst.l    iocpbuf_cnt			; testet iocpbuf_cnt und ringbuf_cnt, jeweils uint16
  bne.b    ad__kernel
  movea.l  (a4),a0                  ; act_appl
 
@@ -400,11 +404,16 @@ trap_yield:
  tst.l    (a0)                     ; gibt es weitere "ready" Applikationen?
  bne.b    exec_yield               ; ja, Kernel aufrufen
  tst.l    iocpbuf_cnt              ; sind inzw. Ereignisse eingetroffen ?
+							; testet iocpbuf_cnt und ringbuf_cnt, jeweils uint16
  bne.b    exec_yield               ; ja, Kernel aufrufen
  movem.l  d1/d2/a1,-(sp)
  bsr      check_kb                 ; Tastatur pollen, Ñndert nicht a2
+	IF WHEEL_SUPPORT
+ bsr		check_wheel			; Mausrad pollen
+	ENDIF
  movem.l  (sp)+,d1/d2/a1
  tst.l    iocpbuf_cnt              ; sind jetzt Ereignisse eingetroffen ?
+							; testet iocpbuf_cnt und ringbuf_cnt, jeweils uint16
  bne.b    exec_yield               ; ja, Kernel aufrufen
  rte                               ; nix passiert, kein Aufruf
 
@@ -732,7 +741,7 @@ _ap_to_last:
  bra.b    a2l_next
 a2l_loop:
  movea.l  a1,a2
- movea.l  (a2),a1                  ; NÑchste APP
+ movea.l  (a2),a1                  ; nÑchste APP
 a2l_next:
  move.l   a1,d0                    ; Ende der Liste ?
  bne.b    a2l_loop                 ; noch nicht erreicht
@@ -745,7 +754,10 @@ a2l_next:
 *
 * void read_evnts_from_ringbuf(void)
 *
-
+* Der Ringpuffer wird im Interrupt gefÅllt, z.B. mit Mausklicks und
+* -bewegungen, und vom Kernel ausgelesen.
+* Die Tasten landen nicht hier, sondern werden ge-poll-t.
+*
 
 * Schleife: Puffereintrag holen
 refr_loop:
@@ -755,7 +767,7 @@ refr_loop:
  addq.w   #1,(a0)
  cmpi.w   #RNGBFLEN-1,d0
  bne.b    refr_nowrap
- clr.w    (a0)                     ; Zyklisch erhîhen
+ clr.w    (a0)                     ; zyklisch erhîhen
 refr_nowrap:
  lea      ringbuf,a1               ; Ringpuffer
  lsl.w    #3,d0                    ; wegen 2 Langwort- Zugriff
@@ -895,12 +907,79 @@ refr_notim:
  bra      refr_exec
 
 
+
+	IF WHEEL_SUPPORT
+
+**********************************************************************
+*
+* void check_wheel( void )
+*
+* Ñndert d0/d1/d2/a0/a1
+* Darf vermutlich (?) a2 nicht Ñndern.
+* Wird nicht im Interrupt aufgerufen, darf aber jetzt in MAGIX
+*
+* Wird aufgerufen von trap_yield(), appl_yield() und _evnt_multi()
+*
+
+	XREF		wheel_cnt			; vom BIOS (fÅr Mausrad, ein Byte)
+	XREF		wheel_off 		; vom BIOS (hack)
+
+check_wheel:
+ move.w   sr,d2
+ ori.w    #$700,sr
+ tst.b	wheel_cnt				; any wheel messages?
+ beq.b	ckwhl_end				; none
+ tst.b	wheel_off				; suppress (during menu or modal dialogue)
+ bne.b	ckwhl_end				; yes, suppress
+ move.w	d2,-(sp)				; remember sr
+ ; check, if topmost window is valid and contains up and down arrows
+ move.w   topwhdl,d0			; d1 = top window handle
+ ble.b    ckwhl_done			; negative (invalid) or zero (background)
+ bsr      whdl_to_wnd			; a0 = WINDOW
+ beq.b    ckwhl_done			; invalid?!?
+ move.w	w_kind(a0),d0			; window elements
+ andi.w	#UPARROW+DNARROW,d0		; extract up-arrow and down-arrow
+ cmpi.w	#UPARROW+DNARROW,d0		; both must be present
+ bne		ckwhl_done			; up arrow or down arrow or both are missing
+ move.l	a2,-(sp)				; necessary?
+ ; compose message
+ clr.l	-(sp)				; msg[6,7] = 0
+ clr.w	-(sp)				; msg[5] = 0
+ move.w	#WA_UPLINE,-(sp)
+ tst.b	wheel_cnt
+ bgt.b	chkwhl_up
+ move.w	#WA_DNLINE,(sp)		; msg[4] = WA_UPLINE or WA_DNLINE
+chkwhl_up:
+ move.w	w_whdl(a0),-(sp)		; msg[3] = window handle
+ clr.w	-(sp)				; msg[2] = 0 (no extended length)
+ move.w	#-1,-(sp)				; msg[1] = -1 (unknown sender)
+ move.w	#WM_ARROWED,-(sp)		; msg[0] = WM_ARROWED
+ move.l   w_owner(a0),a0			; a0 = window owning APPL
+ move.w	ap_id(a0),d1			; ap_id the message shall be sent to
+ move.l   sp,a0                    ; message buffer
+ moveq    #16,d0                   ; 16 bytes
+ jsr      appl_write
+ adda.w   #16,sp
+ move.l	(sp)+,a2				; necessary?
+ckwhl_done:
+ clr.b	wheel_cnt				; done
+ move.w	(sp)+,d2				; restore sr
+ckwhl_end:
+ move.w   d2,sr
+ rts
+
+	ENDIF
+
+
 **********************************************************************
 *
 * void check_kb( void )
 *
 * Pollt die Tastatur, Ñndert d0/d1/d2/a0/a1
+* Darf vermutlich (?) a2 nicht Ñndern.
 * Wird nicht im Interrupt aufgerufen, darf aber jetzt in MAGIX
+*
+* Wird aufgerufen von trap_yield(), appl_yield() und _evnt_multi()
 *
 
 check_kb:
@@ -988,8 +1067,8 @@ ckb_no_ca:
  tst.b    d0                       ; APP- Tastaturpuffer voll ?
  bne      ckb_nosend               ; ja, Taste nicht holen
 ckb_getkey:
- move.w   d2,(a0)                  ; neuer Head-Index
- move.l   (a1),d2                  ; Zeichen (Long)
+ move.w   d2,(a0)                  ; neuer Head-Index, d.h. Taste aus iorec_kb entfernen
+ move.l   (a1),d2                  ; Zeichen (long)
  move.l   d2,d0
  lsr.l    #8,d0                    ; Scancode nach Bit 8..15
  move.b   d2,d0                    ; ASCII    nach Bit 0..7
@@ -2277,6 +2356,7 @@ rwap_end:
 **********************************************************************
 *
 * Interruptroutinen, die in den Vektoren des VDI hÑngen
+* (mouse button und mouse move)
 *
 
 * Mausbutton- Interrupt
@@ -2634,12 +2714,14 @@ gexy_n0:
 *
 * int appl_wait( a1 = APPL *ap, d0 = long evtyp )
 *
+* d0 ist ein Bitvektor fÅr die Event-Typen, auf die wir warten
+*
 
 appl_wait:
- move.l   d0,ap_hbits(a1)          ; ap_hbits werden gelîscht
+ move.l   d0,ap_hbits(a1)          ; hbits = 0, rbits = d0.w
  move.b   #APSTAT_WAITING,ap_status(a1)
  bsr      appl_yield
- clr.w    ap_rbits(a1)             ; ich warte nicht mehr
+ clr.w    ap_rbits(a1)             ; keine erwarteten events, ich warte nicht mehr
  rts
 
 
@@ -2650,8 +2732,8 @@ appl_wait:
 
 evnt_keybd:
  movea.l  act_appl,a0
- tst.w    ap_kbcnt(a0)             ; Zeichen im Puffer ?
- bne      read_keybuf              ; Zeichen holen
+ tst.w    ap_kbcnt(a0)             ; schon ein Zeichen im Puffer der APP?
+ bne      read_keybuf              ; ja, Zeichen holen
 evk_wait:
  moveq    #EV_KEY,d0
  move.l   a0,a1
@@ -3591,6 +3673,9 @@ _evnt_multi:
  clr.l    ap_evbut(a5)             ; keine Mehrfachklicks erwarten
  moveq    #0,d6                    ; eingetroffene Ereignisse
  bsr      check_kb                 ; Vorher nochmal Tastatur abfragen
+	IF WHEEL_SUPPORT
+ bsr		check_wheel			; Mausrad
+	ENDIF
  bsr      read_evnts_from_ringbuf  ; und Ringpuffer auswerten
  btst     #EVB_KEY,d7
  beq.b    evm_l1

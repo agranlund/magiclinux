@@ -4095,6 +4095,13 @@ screnmgr_mouse:
  jsr      xy_in_grect              ; Ist der Mauszeiger im empfindl. Bereich ?
  beq      scmm_ende2               ; nein, Ende
 
+	IF WHEEL_SUPPORT
+	XREF		wheel_cnt			; vom BIOS (fÅr Mausrad, ein Byte)
+	XREF		wheel_off 		; vom BIOS (hack)
+ clr.b	wheel_cnt				; eventuelle Scrollrad-Nachricht entfernen
+ st.b	wheel_off				; keine Scrollrad-Nachrichten wÑhrend MenÅ
+	ENDIF
+
  move.l   d7,-(sp)
  clr.w    -(sp)                    ; WORD pmenu
  move.l   menutree,-(sp)           ; OBJECT *tree
@@ -4172,6 +4179,10 @@ scmm_waitrelease:
 scmm_ende:
  lea      10(sp),sp
  move.l   (sp)+,d7
+	IF WHEEL_SUPPORT
+ clr.b	wheel_cnt				; eventuelle Scrollrad-Nachricht entfernen
+ sf.b	wheel_off				; Scrollrad-Nachrichten wieder zulassen
+	ENDIF
 scmm_ende2:
  rts
 

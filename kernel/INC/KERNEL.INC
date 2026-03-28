@@ -148,8 +148,8 @@ ap_name:       DS.B 8         ; Name (8 Zeichen mit trailing blanks)
 ap_dummy2:     DS.B 2         ; Leerstelle und ggf. Ausblendzeichen
 ap_dummy3:     DS.B 1         ; Nullbyte fÅr EOS
 ap_status:     DS.B 1         ; APSTAT_...
-ap_hbits:      DS.W 1         ; eingetroffene Events
-ap_rbits:      DS.W 1         ; erwartete Events
+ap_hbits:      DS.W 1         ; uint16: eingetroffene Events (happened)
+ap_rbits:      DS.W 1         ; uint16: erwartete Events (requested)
 ap_evparm:     DS.L 1         ; Event-Daten, z.B. <pid> oder msg-Puffer
 ap_nxttim:     DS.L 1         ; NÑchste auf Timer wartende APP
 ap_ms:         DS.L 1         ; Timer
