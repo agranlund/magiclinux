@@ -1982,12 +1982,15 @@ int CHostXFS::_snext(uint16_t drv, int dir_fd, const struct dirent *entry, MX_DT
         dta->dta_len = 0;
     }
     else
-    if ((uint64_t) statbuf.st_size > 0xffffffffull)     // cast in case st_size is 32 bits
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wtype-limits"      // suppress compiler warning for 32-bit target
+    if (statbuf.st_size >= 0x100000000)
     {
         DebugWarning2("() -- file size > 4 GB, shown as zero length");
         dta->dta_len = 0;
     }
     else
+#pragma GCC diagnostic pop
     {
         dta->dta_len = htobe32((uint32_t) statbuf.st_size);
     }
@@ -3007,7 +3010,9 @@ void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
     pxattr->nlink = htobe16(nlink);
     pxattr->uid = htobe16(uid);
     pxattr->gid = htobe16(gid);
-    if ((uint64_t) pstat->st_size > 0xffffffffull)      // type conversion for 32-bit host
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wtype-limits"      // suppress compiler warning for 32-bit target
+    if (pstat->st_size >= 0x100000000)
     {
         DebugWarning2("() -- file size > 4 GB, shown as zero length");
         pxattr->size = 0;
@@ -3016,6 +3021,7 @@ void CHostXFS::statbuf2xattr(XATTR *pxattr, const struct stat *pstat)
     {
         pxattr->size = htobe32((uint32_t) pstat->st_size);
     }
+#pragma GCC diagnostic pop
     pxattr->blksize = htobe32(pstat->st_blksize);  // TODO: check overflow
     pxattr->nblocks = htobe32(pstat->st_blocks);  // TODO: check overflow
 
@@ -4558,9 +4564,12 @@ INT32 CHostXFS::xfs_dfree_NG(HOSTXFS_DD *dd, UINT32_BE data[4], uint8_t *addrOff
     // (type conversion for 32-bit hosts)
     //
 
-    uint32_t num_free_blocks  = ((uint64_t) buf.f_bavail >= 0x100000000ull) ? -1 : (uint32_t) buf.f_bavail;
-    uint32_t num_total_blocks = ((uint64_t) buf.f_blocks >= 0x100000000ull) ? -1 : (uint32_t) buf.f_blocks;
-    uint32_t block_size       = ((uint64_t) buf.f_frsize >= 0x100000000ull) ? -1 : (uint32_t) buf.f_frsize;
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wtype-limits"      // suppress compiler warning for 32-bit target
+    uint32_t num_free_blocks  = (buf.f_bavail >= 0x100000000) ? -1 : (uint32_t) buf.f_bavail;
+    uint32_t num_total_blocks = (buf.f_blocks >= 0x100000000) ? -1 : (uint32_t) buf.f_blocks;
+    uint32_t block_size       = (buf.f_frsize >= 0x100000000) ? -1 : (uint32_t) buf.f_frsize;
+#pragma GCC diagnostic pop
 
     if (block_size == 0)
     {
@@ -4614,12 +4623,14 @@ INT32 CHostXFS::xfs_dfree(uint16_t drv, INT32 dirID, UINT32 data[4])
 
     //
     // saturate 32-bit unsigned overflow
-    // (type conversion for 32-bit hosts)
     //
 
-    uint32_t num_free_blocks  = ((uint64_t) buf.f_bavail >= 0x100000000ull) ? -1 : (uint32_t) buf.f_bavail;
-    uint32_t num_total_blocks = ((uint64_t) buf.f_blocks >= 0x100000000ull) ? -1 : (uint32_t) buf.f_blocks;
-    uint32_t block_size       = ((uint64_t) buf.f_frsize >= 0x100000000ull) ? -1 : (uint32_t) buf.f_frsize;
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wtype-limits"      // suppress compiler warning for 32-bit target
+    uint32_t num_free_blocks  = (buf.f_bavail >= 0x100000000) ? -1 : (uint32_t) buf.f_bavail;
+    uint32_t num_total_blocks = (buf.f_blocks >= 0x100000000) ? -1 : (uint32_t) buf.f_blocks;
+    uint32_t block_size       = (buf.f_frsize >= 0x100000000) ? -1 : (uint32_t) buf.f_frsize;
+#pragma GCC diagnostic pop
 
     if (block_size == 0)
     {
