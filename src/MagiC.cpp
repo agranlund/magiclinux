@@ -165,10 +165,11 @@ static inline void OS_CreateEvent(uint32_t *eventId)
 
 // 68k emulator callback jump table
 #define JUMP_TABLE_LEN 256
-void *jump_table[256];    // pointers to functions
-unsigned jump_table_curr_len;
 #define SELF_TABLE_LEN 32
-void *self_table[32];    // pointers to objects
+
+void *jump_table[JUMP_TABLE_LEN];    // pointers to functions
+unsigned jump_table_curr_len;
+void *self_table[SELF_TABLE_LEN];    // pointers to objects, used for class methods
 unsigned self_table_curr_len;
 
 
@@ -725,13 +726,6 @@ static void PixmapToBigEndian(MXVDI_PIXMAP *thePixMap)
  ************************************************************************************************/
 void CMagiC::initHostCallbacks(struct MacXSysHdr *pMacXSysHdr, CXCmd *pXCmd)
 {
-#if 0
-    DebugInfo2("() - sizeof(CMagiC_CPPCCallback) = %u", (unsigned) sizeof(CMagiC_CPPCCallback));
-    typedef UINT32 (CMagiC::*CMagiC_PPCCallback)(UINT32 params, uint8_t *AdrOffset68k);
-    DebugInfo2("() - sizeof(CMagiC_PPCCallback) = %u", (unsigned) sizeof(CMagiC_PPCCallback));
-#endif
-
-    assert(sizeof(CMagiC_CPPCCallback) == 16);
     jump_table_curr_len = 0;
     self_table_curr_len = 0;
 

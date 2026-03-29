@@ -769,13 +769,6 @@ struct strXCMD
 
 */
 
-/*
-struct CPPCCallback
-{
-    UINT32 (*Callback)(void *params1, void *params2, unsigned char *AdrOffset68k);
-    void *params1;
-};
-*/
 
 
 /// @brief Static function host callback with two parameters
@@ -798,61 +791,6 @@ class CHostXFS;
 typedef INT32 (CHostXFS::*tpfCHostXFS_HostCallback)(UINT32 params, uint8_t *AdrOffset68k);
 void setCHostXFSHostCallback(PTR32x4_HOST *dest, tpfCHostXFS_HostCallback callback, CHostXFS *pthis);
 
-
-
-typedef UINT32 (*PPCCallback)(UINT32 params, uint8_t *AdrOffset68k);
-//typedef UINT32 (CMagiC::*PPCCallback)(void *params, unsigned char *AdrOffset68k);
-
-
-
-// occupies four 32-bit words
-
-#if __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
-
-// variant for 64-bit hosts
-struct CMagiC_CPPCCallback
-{
-    uint32_t data[4];
-} __attribute__((packed));
-
-#else
-
-// variant for 32-bit hosts
-class CMagiC;
-struct CMagiC_CPPCCallback
-{
-    typedef UINT32 (CMagiC::*CMagiC_PPCCallback)(UINT32 params, uint8_t *AdrOffset68k);
-    CMagiC_PPCCallback m_Callback;
-    #if defined(__GNUC__)
-    UINT32 dummy;
-    #endif
-    CMagiC *m_thisptr;
-} __attribute__((packed));
-
-
-class CMacXFS;
-struct CMacXFS_CPPCCallback
-{
-    typedef INT32 (CMacXFS::*CMacXFS_PPCCallback)(UINT32 params, uint8_t *AdrOffset68k);
-    CMacXFS_PPCCallback m_Callback;
-    #if defined(__GNUC__)
-    UINT32 dummy;
-    #endif
-    CMacXFS *m_thisptr;
-} __attribute__((packed));
-
-class CXCmd;
-struct CXCmd_CPPCCallback
-{
-    typedef INT32 (CXCmd::*CXCmd_PPCCallback)(UINT32 params, uint8_t *AdrOffset68k);
-    CXCmd_PPCCallback m_Callback;        // gcc: 2 words, mwc: 3 words
-    #if defined(__GNUC__)
-    UINT32 dummy;
-    #endif
-    CXCmd *m_thisptr;
-} __attribute__((packed));
-
-#endif
 
 /// screen and video format description for MXVDI
 typedef struct
