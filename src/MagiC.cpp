@@ -167,19 +167,17 @@ static inline void OS_CreateEvent(uint32_t *eventId)
 #define JUMP_TABLE_LEN 256
 #define SELF_TABLE_LEN 32
 
-void *jump_table[JUMP_TABLE_LEN];    // pointers to functions
-unsigned jump_table_curr_len;
-void *self_table[SELF_TABLE_LEN];    // pointers to objects, used for class methods
-unsigned self_table_curr_len;
+void *host_callback_jump_table[JUMP_TABLE_LEN];    // pointers to functions
+static unsigned jump_table_curr_len;
+void *host_callback_object_table[SELF_TABLE_LEN];    // pointers to objects, used for class methods
+static unsigned self_table_curr_len;
 
-
-#if __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
 
 void setHostCallback(PTR32_HOST *dest, tfHostCallback callback)
 {
     assert(jump_table_curr_len < JUMP_TABLE_LEN);
     dest[0] = jump_table_curr_len;
-    jump_table[jump_table_curr_len++] = (void *) callback;
+    host_callback_jump_table[jump_table_curr_len++] = (void *) callback;
 }
 
 static void setSelf(void *pthis, uint32_t *pIndex)
@@ -188,7 +186,7 @@ static void setSelf(void *pthis, uint32_t *pIndex)
     unsigned i;
     for (i = 0; i < self_table_curr_len; i++)
     {
-        if (self_table[i] == pthis)
+        if (host_callback_object_table[i] == pthis)
         {
             // found
             *pIndex = i;
@@ -197,7 +195,7 @@ static void setSelf(void *pthis, uint32_t *pIndex)
     }
     assert(self_table_curr_len < SELF_TABLE_LEN);
     *pIndex = self_table_curr_len;
-    self_table[self_table_curr_len++] = pthis;
+    host_callback_object_table[self_table_curr_len++] = pthis;
 }
 
 static void setMethodCallback(PTR32x4_HOST *dest4, void *callback, void *pthis)
@@ -205,7 +203,7 @@ static void setMethodCallback(PTR32x4_HOST *dest4, void *callback, void *pthis)
     assert(jump_table_curr_len < JUMP_TABLE_LEN);
     uint32_t *dest = (uint32_t *) dest4;
     *dest++ = jump_table_curr_len;
-    jump_table[jump_table_curr_len++] = callback;
+    host_callback_jump_table[jump_table_curr_len++] = callback;
     setSelf(pthis, dest);
 }
 
@@ -239,29 +237,6 @@ void setCHostXFSHostCallback(PTR32x4_HOST *dest4, tpfCHostXFS_HostCallback callb
     u.mfp = callback;
     setMethodCallback(dest4, u.vp, (void *) pthis);
 }
-
-#else
-
-void setHostCallback(PTR32_HOST *dest, tfHostCallback callback)
-{
-    dest[0] = callback;
-}
-void setCMagiCHostCallback(PTR32x4_HOST *dest, tpfCMagiC_HostCallback callback, CMagiC *pthis)
-{
-    dest[0] = callback;
-    dest[2] = pThis;
-}
-void setCXCmdHostCallback(PTR32x4_HOST *dest, tpfCXCmd_HostCallback callback, CMagiC *pthis)
-{
-    dest[0] = callback;
-    dest[2] = pThis;
-}
-void setCHostXFSHostCallback(PTR32x4_HOST *dest, tpfCHostXFS_HostCallback callback, CMagiC *pthis)
-{
-    dest[0] = callback;
-    dest[2] = pThis;
-}
-#endif
 #pragma GCC diagnostic pop
 
 

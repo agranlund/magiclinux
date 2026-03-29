@@ -42,7 +42,7 @@
 #define INT16_BE     INT16
 #define PTR32_BE     UINT32         // Atari pointer
 
-typedef uint32_t PTR32_HOST;        // host pointer, unfortunately only 32 bit, implement as jump table index
+typedef uint32_t PTR32_HOST;        // host pointer, unfortunately only 32 bit, implemented as jump table index
 typedef uint32_t PTR32x4_HOST[4];   // might be used as 64 bit function pointer and "this" argument
 
 // Atari struct members are NOT aligned to 32 bit!

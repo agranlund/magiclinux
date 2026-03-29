@@ -1404,7 +1404,7 @@ void m68k_exception_bus_error(void)
 // MagicMacX specific: Opcode MACPPC (0x00c0)
 // a0 points to callback structure (32-bit word)
 // a1 points to parameters for the callback
-#if __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
+#if 1 // __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
 // variant for 64-bit hosts
 void m68k_op_call_emu_proc(void)
 {
@@ -1421,13 +1421,13 @@ void m68k_op_call_emu_proc(void)
 	uint32_t jump_table_index = p32[0];
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
-	proc = (tfHostCall *) jump_table[jump_table_index];
+	proc = (tfHostCall *) host_callback_jump_table[jump_table_index];
 #pragma GCC diagnostic pop
 	// call host function. Put return value into d0 (all in host endian-mode)
 	m68ki_cpu.dar[0] = proc(a1, sBaseAddr);
 }
 #else
-// variant for 32-bit hosts
+// variant only for 32-bit hosts: directly jump via function or method pointer
 void m68k_op_call_emu_proc(void)
 {
 	unsigned a0, a1;
@@ -1450,7 +1450,7 @@ void m68k_op_call_emu_proc(void)
 // MagicMacX specific: Opcode MACPPCE (0x00c1)
 // a0 points to callback structure (four 32-bit words)
 // a1 points to parameters for the callback
-#if __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
+#if 1 // __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
 // variant for 64-bit hosts
 void m68k_op_call_emu_cproc(void)
 {
@@ -1467,17 +1467,16 @@ void m68k_op_call_emu_cproc(void)
 	//TODO: This is a hack
 	uint32_t jump_table_index = p32[0];
 	uint32_t self_table_index = p32[1];		// indices 2 and 3 are unused
-	extern void *jump_table[];
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
-	proc = (tfHostCallCpp *) jump_table[jump_table_index];
+	proc = (tfHostCallCpp *) host_callback_jump_table[jump_table_index];
 #pragma GCC diagnostic pop
-	self = self_table[self_table_index];
+	self = host_callback_object_table[self_table_index];
 	// call host function. Put return value into d0 (all in host endian-mode)
 	m68ki_cpu.dar[0] = proc(self, a1, sBaseAddr);
 }
 #else
-// variant for 32-bit hosts
+// variant for 32-bit hosts: directly jump via function or method pointer
 void m68k_op_call_emu_cproc(void)
 {
 	unsigned a0, a1;
