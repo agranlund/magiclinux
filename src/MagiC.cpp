@@ -166,26 +166,26 @@ static inline void OS_CreateEvent(uint32_t *eventId)
 // 68k emulator callback jump table
 #define JUMP_TABLE_LEN 256
 void *jump_table[256];    // pointers to functions
-unsigned jump_table_len;
+unsigned jump_table_curr_len;
 #define SELF_TABLE_LEN 32
 void *self_table[32];    // pointers to objects
-unsigned self_table_len;
+unsigned self_table_curr_len;
 
 
 #if __UINTPTR_MAX__ == 0xFFFFFFFFFFFFFFFF
 
 void setHostCallback(PTR32_HOST *dest, tfHostCallback callback)
 {
-    assert(jump_table_len < JUMP_TABLE_LEN);
-    dest[0] = jump_table_len;
-    jump_table[jump_table_len++] = (void *) callback;
+    assert(jump_table_curr_len < JUMP_TABLE_LEN);
+    dest[0] = jump_table_curr_len;
+    jump_table[jump_table_curr_len++] = (void *) callback;
 }
 
 static void setSelf(void *pthis, uint32_t *pIndex)
 {
     // check if pointer is already registered
     unsigned i;
-    for (i = 0; i < self_table_len; i++)
+    for (i = 0; i < self_table_curr_len; i++)
     {
         if (self_table[i] == pthis)
         {
@@ -194,17 +194,17 @@ static void setSelf(void *pthis, uint32_t *pIndex)
             return;
         }
     }
-    assert(self_table_len < SELF_TABLE_LEN);
-    *pIndex = self_table_len;
-    self_table[self_table_len++] = pthis;
+    assert(self_table_curr_len < SELF_TABLE_LEN);
+    *pIndex = self_table_curr_len;
+    self_table[self_table_curr_len++] = pthis;
 }
 
 static void setMethodCallback(PTR32x4_HOST *dest4, void *callback, void *pthis)
 {
-    assert(jump_table_len < JUMP_TABLE_LEN);
+    assert(jump_table_curr_len < JUMP_TABLE_LEN);
     uint32_t *dest = (uint32_t *) dest4;
-    *dest++ = jump_table_len;
-    jump_table[jump_table_len++] = callback;
+    *dest++ = jump_table_curr_len;
+    jump_table[jump_table_curr_len++] = callback;
     setSelf(pthis, dest);
 }
 
@@ -732,8 +732,8 @@ void CMagiC::initHostCallbacks(struct MacXSysHdr *pMacXSysHdr, CXCmd *pXCmd)
 #endif
 
     assert(sizeof(CMagiC_CPPCCallback) == 16);
-    jump_table_len = 0;
-    self_table_len = 0;
+    jump_table_curr_len = 0;
+    self_table_curr_len = 0;
 
 
 #pragma GCC diagnostic push

@@ -20,6 +20,10 @@ extern uint32_t addrOsRomEnd;           // end of write-protected memory area (6
 extern uint8_t *hostVideoAddr;          // start of host video memory (host address)
 extern volatile unsigned char sExitImmediately;     // m68kcpu.c
 
+extern void *jump_table[];              // pointers to functions (68k callbacks to host functions)
+extern void *self_table[];              // pointers to objects (68k callbacks to host methods)
+
+
 // global functions
 #if defined(__cplusplus)
 extern "C" {

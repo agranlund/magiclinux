@@ -531,11 +531,6 @@ static void print_cpu(int init)
     static uint32_t usp_prev;
     FILE *f = stdout;
 
-    extern uint32_t addrOsRomStart;         // beginning of write-protected memory area (68k address)
-    extern uint32_t addrOsRomEnd;           // end of write-protected memory area (68k address)
-    extern uint8_t *mem68k;                 // host pointer to memory block used by emulator
-    extern uint32_t mem68kSize;             // complete address range for 68k emulator, but without video memory
-
     if ((m68ki_cpu.pc >= addrOsRomStart) && (m68ki_cpu.pc < addrOsRomEnd))
     {
         fprintf(f, "pc = 0x%08x (OS ROM 0x%08x)\n", m68ki_cpu.pc, m68ki_cpu.pc - addrOsRomStart);
@@ -1424,7 +1419,6 @@ void m68k_op_call_emu_proc(void)
 	const uint32_t *p32 = (const uint32_t *) p;
 	//TODO: This is a hack
 	uint32_t jump_table_index = p32[0];
-	extern void *jump_table[];
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
 	proc = (tfHostCall *) jump_table[jump_table_index];
@@ -1478,7 +1472,6 @@ void m68k_op_call_emu_cproc(void)
 #pragma GCC diagnostic ignored "-Wpedantic"
 	proc = (tfHostCallCpp *) jump_table[jump_table_index];
 #pragma GCC diagnostic pop
-	extern void *self_table[];
 	self = self_table[self_table_index];
 	// call host function. Put return value into d0 (all in host endian-mode)
 	m68ki_cpu.dar[0] = proc(self, a1, sBaseAddr);
