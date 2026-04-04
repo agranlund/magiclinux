@@ -1,0 +1,7 @@
+OFF16MOV.OSD
+
+.L [-S=0]			;Stacksize 0
+
+=
+
+OFF16MOV.S

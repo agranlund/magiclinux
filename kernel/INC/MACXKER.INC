@@ -73,6 +73,17 @@ MacSysX_Yield:		DS.L 1		; Aufruf fÅr Rechenzeit abgeben
 MacSys_OldHdr:		DS.L	49		; KompatibilitÑt mit Behnes
 MacSysX_sizeof:
 
+	OFFSET
+
+; MagMx cookie
+mgmx_cookie_magic:		DS.L 1		;  0: "MgMx"
+mgmx_cookie_version:		DS.L 1		;  4: Versionsnummer
+mgmx_cookie_len:			DS.L 1		;  8: StrukturlÑnge
+mgmx_cookie_xcmd:			DS.L 1		; 12: Host-Bibliotheken laden und verwalten
+mgmx_cookie_xcmd_exec:	DS.L 1		; 16: Host-Aufruf aus Host-Bibliothek
+mgmx_cookie_sysx:			DS.L 1		; 20: Zeiger auf MSysX, s.o.
+mgmx_cookie_daemon:		DS.L 1		; 24: fÅr den MMX-Daemon
+
 	TEXT
 
 ; Prozedur aufrufen. a0 auf Zeiger, a1 ist Parameter.
