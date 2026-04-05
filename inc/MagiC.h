@@ -123,6 +123,7 @@ class CMagiC
     static uint32_t AtariDebugOut(uint32_t params, uint8_t *addrOffset68k);
     static void *_Remote_AtariError( void *param );
     static uint32_t AtariError(uint32_t params, uint8_t *addrOffset68k);
+    static uint32_t AtariVdi(uint32_t params, uint8_t *addrOffset68k);
     uint32_t AtariGetKeyboardOrMouseData(uint32_t params, uint8_t *addrOffset68k);
 #if defined(MAGICLIN)
     static uint32_t MmxDaemon(uint32_t params, unsigned char *AdrOffset68k);

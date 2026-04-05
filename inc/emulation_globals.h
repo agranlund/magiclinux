@@ -30,6 +30,7 @@ extern "C" {
 #endif
 extern int m68k_get_super();
 extern unsigned m68k_get_pc();
+extern uint32_t *m68k_get_regs_da();    // get register table, index 0..7: Dx, index 8..15: Ax
 extern const char *exception68k_to_name(uint32_t addr);
 #if defined(__cplusplus)
 }

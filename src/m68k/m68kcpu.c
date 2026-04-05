@@ -935,6 +935,10 @@ unsigned m68k_get_pc()
 {
     return m68ki_cpu.pc;
 }
+extern uint32_t *m68k_get_regs_da()
+{
+    return m68ki_cpu.dar;
+}
 
 /* Access the internals of the CPU */
 unsigned int m68k_get_reg(void* context, m68k_register_t regnum)

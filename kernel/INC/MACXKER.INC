@@ -42,7 +42,7 @@ MacSysX_coldboot:	DS.L 1		; $a8 ColdBoot(void) Kaltstart ausfÅhren
 MacSysX_exit:	  	DS.L 1		; $ac Exit(void) beenden
 MacSysX_debugout:	DS.L 1		; $b0 MacPuts( char *str ) fÅrs Debugging
 MacSysX_error: 	DS.L 1		; $b4 d0 = -1: kein Grafiktreiber
-MacSysX_resb8: 	DS.L 1		; $b8
+MacSysX_VDI: 		DS.L 1		; $b8 VDI calls host
 MacSysX_resbc: 	DS.L 1		; $bc
 MacSysX_resc0:		DS.L 1		; $c0
 MacSysX_prn_wrts:	DS.L	1		; $c4 LONG PrnWrts({char *buf, LONG count}) String auf Drucker

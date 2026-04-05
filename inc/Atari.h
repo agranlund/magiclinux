@@ -1036,7 +1036,7 @@ struct MacXSysHdr
     PTR32_HOST   MacSysX_exit;              // Called by Puntaes(), which is called by SHUTDOWN.PRG
     PTR32_HOST   MacSysX_debugout;          // MacPuts( char *str ) for debugging
     PTR32_HOST   MacSysX_error;             // d0 = -1: no graphics driver
-    PTR32_HOST   MacSysX_resb8;
+    PTR32_HOST   MacSysX_VDI;               // VDI call, parameters in 68k registers
     PTR32_HOST   MacSysX_resbc;
     PTR32_HOST   MacSysX_resc0;
     PTR32_HOST   MacSysX_prtouts;           // LONG PrnOuts({char *buf, LONG count}) character string to printer

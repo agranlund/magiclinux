@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;******************************************************************************;
 ;* 																									*;
-;* 					 True Color-Offscreen-Treiber fÅr NVDI 4.1						*;
+;* 					 True Color-Offscreen-Treiber fÅr MagicOnLinux					*;
 ;* 																									*;
 ;******************************************************************************;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -100,8 +100,10 @@ ENDIF ; ENABLE_040
 						trap		#14				; XBIOS getcookie
 						adda.w	#12,sp
 						move.l	d0,a0				; COOKIE *
+						;move.l	a0,$140
 						move.l	4(a0),a0			; cookie value, MgMxCookieData *
 						move.l	mgmx_cookie_sysx(a0),magic_syshdr
+						;move.l	magic_syshdr,$144
 	ENDIF
 
 init_exit:			movem.l	(sp)+,d0-d2/a0-a2
@@ -1808,7 +1810,16 @@ Eingaben:
 ;d4.w Bytes pro Zeile
 ;d5.w RGB-Farbwert
 ;a1.l Adresse
-fbox_solid: 		sub.w 	d1,d3 			;dy
+fbox_solid:
+	IF ENABLE_HOSTCALL
+						move.l	magic_syshdr(pc),a0
+						move.l	#1,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						rts
+	ENDIF
+				 		sub.w 	d1,d3 			;dy
 
 						muls		d4,d1
 						move.w	d0,d6
