@@ -2773,6 +2773,8 @@ ENDIF
 						bclr		#4,r_wmode+1(a6)						;vrt_cpyfm mit Schreibmodus 0-3?
 						bne		expblt
 
+						* vro_cpyfm()
+
 						moveq		#15,d7
 						and.w		r_wmode(a6),d7
 
@@ -2783,21 +2785,21 @@ ENDIF
 
 						move.w	r_splanes(a6),d6
 						cmp.w 	r_dplanes(a6),d6
-						bne		bitblt_exit
+						bne		bitblt_exit					; bit depth mismatch
 
-						ext.l 	d0
-						ext.l 	d2
+						ext.l 	d0								; src_x
+						ext.l 	d2								; dest_x
 
 						move.w	a2,d6
-						mulu		d6,d1
+						mulu		d6,d1							; src_y * r_swidth
 						add.l 	d0,d0
-						add.l 	d0,d0
+						add.l 	d0,d0							; * 4 (4 bytes per pixel)
 						add.l 	d0,d1
-						asr.l 	#2,d0
+						asr.l 	#2,d0							; restore d0
 						adda.l	d1,a0 			;Quelladresse
 
 						move.w	a3,d6
-						mulu		d6,d3
+						mulu		d6,d3							; dest_y * r_dwidth
 						add.l 	d2,d2
 						add.l 	d2,d2
 						add.l 	d2,d3
@@ -2805,11 +2807,11 @@ ENDIF
 						adda.l	d3,a1 			;Zieladresse
 
 						cmpa.l	a1,a0 			;Quelladresse > Zieladresse?
-						bhi		bitblt_inc
+						bhi		bitblt_inc		;yes, incremental copy loop
 
 						move.w	#%1000010000000001,d6
 						btst		d7,d6 			;Modus 15, 10 oder 0?
-						bne		bitblt_inc
+						bne		bitblt_inc		;yes, direction does not matter
 
 						move.w	a2,d6
 						mulu		d5,d6
@@ -2879,23 +2881,27 @@ bltld_jmp:			move.w	(a4)+,d7
 						jmp		bltld_tab(pc,d7.w)
 bitblt_exit:		rts
 
-bltld_tab:			DC.W m2,blt0li-bltld_tab
-						DC.W m4,blt1ld-bltld_tab
-						DC.W m6,blt2ld-bltld_tab
-						DC.W m2,blt3ld-bltld_tab
-						DC.W m6,blt4ld-bltld_tab
-						DC.W m2,blt5-bltld_tab
-						DC.W m4,blt6ld-bltld_tab
-						DC.W m4,blt7ld-bltld_tab
-						DC.W m6,blt8ld-bltld_tab
-						DC.W m6,blt9ld-bltld_tab
-						DC.W m2,blt10li-bltld_tab
-						DC.W m6,blt11ld-bltld_tab
-						DC.W m6,blt12ld-bltld_tab
-						DC.W m6,blt13ld-bltld_tab
-						DC.W m6,blt14ld-bltld_tab
-						DC.W m2,blt15li-bltld_tab
+bltld_tab:			DC.W m2,blt0li-bltld_tab		; mode 0: all white
+						DC.W m4,blt1ld-bltld_tab		; mode 1: src AND dest
+						DC.W m6,blt2ld-bltld_tab		; mode 2: src AND (NOT dest)
+						DC.W m2,blt3ld-bltld_tab		; mode 3: src (replace)
+						DC.W m6,blt4ld-bltld_tab		; mode 4: (NOT src) AND dest (erase)
+						DC.W m2,blt5-bltld_tab			; mode 5: dest (nop, dummy)
+						DC.W m4,blt6ld-bltld_tab		; mode 6: src XOR dest
+						DC.W m4,blt7ld-bltld_tab		; mode 7: src OR dest
+						DC.W m6,blt8ld-bltld_tab		; mode 8: NOT (src OR dest)
+						DC.W m6,blt9ld-bltld_tab		; mode 9: NOT (src XOR dest)
+						DC.W m2,blt10li-bltld_tab		; mode 10: NOT dest
+						DC.W m6,blt11ld-bltld_tab		; mode 11: src OR (NOT dest)
+						DC.W m6,blt12ld-bltld_tab		; mode 12: NOT src
+						DC.W m6,blt13ld-bltld_tab		; mode 13: (NOT src) OR dest
+						DC.W m6,blt14ld-bltld_tab		; mode 14: NOT (src AND dest)
+						DC.W m2,blt15li-bltld_tab		; mode 15: all black
 
+
+						*
+						* mode 1: src AND dest (decremental)
+						*
 
 blt1ld:				lea		blt1ld_loop(pc,d1.w),a5
 blt1ld_bloop:		move.w	d4,d6
@@ -2909,6 +2915,10 @@ blt1ld_loop:		REPT 4
 						suba.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt1ld_bloop
 						rts
+
+						*
+						* mode 2: src AND (NOT dest, decremental)
+						*
 
 blt2ld:				lea		blt2ld_loop(pc,d1.w),a5
 blt2ld_bloop:		move.w	d4,d6
@@ -2924,6 +2934,10 @@ blt2ld_loop:		REPT 4
 						dbra		d5,blt2ld_bloop
 						rts
 
+						*
+						* mode 3: src (replace, decremental)
+						*
+
 blt3ld:				lea		blt3ld_loop(pc,d1.w),a5
 blt3ld_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -2935,6 +2949,10 @@ blt3ld_loop:		REPT 4
 						suba.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt3ld_bloop
 						rts
+
+						*
+						* mode 4: (NOT src) AND dest (erase), decremental
+						*
 
 blt4ld:				lea		blt4ld_loop(pc,d1.w),a5
 blt4ld_bloop:		move.w	d4,d6
@@ -2951,6 +2969,10 @@ blt4ld_loop:		REPT 4
 						dbra		d5,blt4ld_bloop
 blt5: 				rts
 
+						*
+						* mode 6: src XOR dest, decremental
+						*
+
 blt6ld:				lea		blt6ld_loop(pc,d1.w),a5
 blt6ld_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -2964,6 +2986,10 @@ blt6ld_loop:		REPT 4
 						dbra		d5,blt6ld_bloop
 						rts
 
+						*
+						* mode 7: src OR dest, decremental
+						*
+
 blt7ld:				lea		blt7ld_loop(pc,d1.w),a5
 blt7ld_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -2976,6 +3002,10 @@ blt7ld_loop:		REPT 4
 						suba.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt7ld_bloop
 						rts
+
+						*
+						* mode 8: NOT (src OR dest), decremental
+						*
 
 blt8ld:				lea		blt8ld_loop(pc,d1.w),a5
 blt8ld_bloop:		move.w	d4,d6
@@ -2991,6 +3021,10 @@ blt8ld_loop:		REPT 4
 						dbra		d5,blt8ld_bloop
 						rts
 
+						*
+						* mode 9: NOT (src XOR dest), decremental
+						*
+
 blt9ld:				lea		blt9ld_loop(pc,d1.w),a5
 blt9ld_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -3004,6 +3038,10 @@ blt9ld_loop:		REPT 4
 						suba.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt9ld_bloop
 						rts
+
+						*
+						* mode 11: src OR (NOT dest), decremental
+						*
 
 blt11ld: 			lea		blt11ld_loop(pc,d1.w),a5
 blt11ld_bloop: 	move.w	d4,d6
@@ -3019,6 +3057,10 @@ blt11ld_loop:		REPT 4
 						dbra		d5,blt11ld_bloop
 						rts
 
+						*
+						* mode 12: NOT src, decremental
+						*
+
 blt12ld: 			lea		blt12ld_loop(pc,d1.w),a5
 blt12ld_bloop: 	move.w	d4,d6
 						jmp		(a5)
@@ -3033,6 +3075,10 @@ blt12ld_loop:		REPT 4
 						dbra		d5,blt12ld_bloop
 						rts
 
+						*
+						* mode 13: (NOT src) OR dest, decremental
+						*
+
 blt13ld: 			lea		blt13ld_loop(pc,d1.w),a5
 blt13ld_bloop: 	move.w	d4,d6
 						jmp		(a5)
@@ -3046,6 +3092,10 @@ blt13ld_loop:		REPT 4
 						suba.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt13ld_bloop
 						rts
+
+						*
+						* mode 14: NOT (src AND dest), decremental
+						*
 
 blt14ld: 			lea		blt14ld_loop(pc,d1.w),a5
 blt14ld_bloop: 	move.w	d4,d6
@@ -3193,26 +3243,35 @@ bltli_m4:			add.w 	d1,d1
 bltli_jmp:			move.w	(a4)+,d7
 						jmp		bltli_tab(pc,d7.w)
 
-bltli_tab:			DC.W m2,blt0li-bltli_tab
-						DC.W m4,blt1li-bltli_tab
-						DC.W m6,blt2li-bltli_tab
-						DC.W m2,blt3li-bltli_tab
-						DC.W m6,blt4li-bltli_tab
-						DC.W m2,blt5-bltli_tab
-						DC.W m4,blt6li-bltli_tab
-						DC.W m4,blt7li-bltli_tab
-						DC.W m6,blt8li-bltli_tab
-						DC.W m6,blt9li-bltli_tab
-						DC.W m2,blt10li-bltli_tab
-						DC.W m6,blt11li-bltli_tab
-						DC.W m6,blt12li-bltli_tab
-						DC.W m6,blt13li-bltli_tab
-						DC.W m6,blt14li-bltli_tab
-						DC.W m2,blt15li-bltli_tab
+bltli_tab:			DC.W m2,blt0li-bltli_tab		; mode 0: all white
+						DC.W m4,blt1li-bltli_tab		; mode 1: src AND dest
+						DC.W m6,blt2li-bltli_tab		; mode 2: src AND (NOT dest)
+						DC.W m2,blt3li-bltli_tab		; mode 3: src (replace)
+						DC.W m6,blt4li-bltli_tab		; mode 4: (NOT src) AND dest (erase)
+						DC.W m2,blt5-bltli_tab			; mode 5: dest (nop, dummy)
+						DC.W m4,blt6li-bltli_tab		; mode 6: src XOR dest
+						DC.W m4,blt7li-bltli_tab		; mode 7: src OR dest
+						DC.W m6,blt8li-bltli_tab		; mode 8: NOT (src OR dest)
+						DC.W m6,blt9li-bltli_tab		; mode 9: NOT (src XOR dest)
+						DC.W m2,blt10li-bltli_tab		; mode 10: NOT dest
+						DC.W m6,blt11li-bltli_tab		; mode 11: src OR (NOT dest)
+						DC.W m6,blt12li-bltli_tab		; mode 12: NOT src
+						DC.W m6,blt13li-bltli_tab		; mode 13: (NOT src) OR dest
+						DC.W m6,blt14li-bltli_tab		; mode 14: NOT (src AND dest)
+						DC.W m2,blt15li-bltli_tab		; mode 15: all black
+
+						*
+						* mode 15: all black (incremental, does not matter)
+						*
 
 blt15li: 			moveq 	#0,d7
 						bra.s 	blt0li_jmp
-blt0li:				moveq 	#$ffffffff,d7
+
+						*
+						* mode 0: all white (incremental, does not matter)
+						*
+
+blt0li:				moveq 	#$ffffffff,d7				; white
 blt0li_jmp: 		lea		blt0li_loop(pc,d1.w),a5
 blt0li_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -3223,6 +3282,10 @@ blt0li_loop:		REPT 4
 						adda.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt0li_bloop
 						rts
+
+						*
+						* mode 1: src AND dest (incremental)
+						*
 
 blt1li:				lea		blt1li_loop(pc,d1.w),a5
 blt1li_bloop:		move.w	d4,d6
@@ -3236,6 +3299,10 @@ blt1li_loop:		REPT 4
 						adda.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt1li_bloop
 						rts
+
+						*
+						* mode 2: src AND (NOT dest), decremental
+						*
 
 blt2li:				lea		blt2li_loop(pc,d1.w),a5
 blt2li_bloop:		move.w	d4,d6
@@ -3251,6 +3318,10 @@ blt2li_loop:		REPT 4
 						dbra		d5,blt2li_bloop
 						rts
 
+						*
+						* mode 3: src (replace), incremental
+						*
+
 blt3li:				lea		blt3li_loop(pc,d1.w),a5
 blt3li_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -3262,6 +3333,10 @@ blt3li_loop:		REPT 4
 						adda.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt3li_bloop
 						rts
+
+						*
+						* mode 4: (NOT src) AND dest (erase), incremental
+						*
 
 blt4li:				lea		blt4li_loop(pc,d1.w),a5
 blt4li_bloop:		move.w	d4,d6
@@ -3277,6 +3352,10 @@ blt4li_loop:		REPT 4
 						dbra		d5,blt4li_bloop
 						rts
 
+						*
+						* mode 6: src XOR dest, incremental
+						*
+
 blt6li:				lea		blt6li_loop(pc,d1.w),a5
 blt6li_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -3290,6 +3369,10 @@ blt6li_loop:		REPT 4
 						dbra		d5,blt6li_bloop
 						rts
 
+						*
+						* mode 7: src OR dest, incremental
+						*
+
 blt7li:				lea		blt7li_loop(pc,d1.w),a5
 blt7li_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -3302,6 +3385,10 @@ blt7li_loop:		REPT 4
 						adda.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt7li_bloop
 						rts
+
+						*
+						* mode 8: NOT (src OR dest), incremental
+						*
 
 blt8li:				lea		blt8li_loop(pc,d1.w),a5
 blt8li_bloop:		move.w	d4,d6
@@ -3317,6 +3404,10 @@ blt8li_loop:		REPT 4
 						dbra		d5,blt8li_bloop
 						rts
 
+						*
+						* mode 9: NOT (src XOR dest), incremental
+						*
+
 blt9li:				lea		blt9li_loop(pc,d1.w),a5
 blt9li_bloop:		move.w	d4,d6
 						jmp		(a5)
@@ -3331,6 +3422,10 @@ blt9li_loop:		REPT 4
 						dbra		d5,blt9li_bloop
 						rts
 
+						*
+						* mode 10: NOT dest (incremental, does not matter)
+						*
+
 blt10li: 			lea		blt10li_loop(pc,d1.w),a5
 blt10li_bloop: 	move.w	d4,d6
 						jmp		(a5)
@@ -3341,6 +3436,10 @@ blt10li_loop:		REPT 4
 						adda.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt10li_bloop
 						rts
+
+						*
+						* mode 11: src OR (NOT dest), incremental
+						*
 
 blt11li: 			lea		blt11li_loop(pc,d1.w),a5
 blt11li_bloop: 	move.w	d4,d6
@@ -3355,6 +3454,10 @@ blt11li_loop:		REPT 4
 						adda.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt11li_bloop
 						rts
+
+						*
+						* mode 12: NOT src, incremental
+						*
 
 blt12li: 			lea		blt12li_loop(pc,d1.w),a5
 blt12li_bloop: 	move.w	d4,d6
@@ -3371,6 +3474,10 @@ blt12li_loop:		REPT 4
 						dbra		d5,blt12li_bloop
 						rts
 
+						*
+						* mode 13: (NOT src) OR dest, incremental
+						*
+
 blt13li: 			lea		blt13li_loop(pc,d1.w),a5
 blt13li_bloop: 	move.w	d4,d6
 						jmp		(a5)
@@ -3384,6 +3491,10 @@ blt13li_loop:		REPT 4
 						adda.w	a3,a1 			;n„chste Zielzeile
 						dbra		d5,blt13li_bloop
 						rts
+
+						*
+						* mode 14: NOT (src AND dest), incremental
+						*
 
 blt14li: 			lea		blt14li_loop(pc,d1.w),a5
 blt14li_bloop: 	move.w	d4,d6
