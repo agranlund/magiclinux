@@ -75,15 +75,13 @@ continue:			rts
 init: 				movem.l	d0-d2/a0-a2,-(sp)
 						move.l	a0,nvdi_struct
 
-IF ENABLE_040																;040er-Code benutzen?
+	IF ENABLE_040																;040er-Code benutzen?
 						move.w	_nvdi_cookie_CPU+2(a0),d0
 						cmp.w		#40,d0
 						seq		d0
 						ext.w		d0
 						move.w	d0,cpu040
-ELSE																			;kein 040er-Code
-						clr.w		cpu040
-ENDIF ; ENABLE_040
+	ENDIF ; ENABLE_040
 
 						bsr		build_exp		;Expandier-Tabelle erstellen
 						bsr		build_color_maps	;Farbcodierungstabellen erstellen
@@ -2543,7 +2541,17 @@ expblt: 				movea.l	r_saddr(a6),a0
 ;a2.w Breite einer Quellzeile in Bytes
 ;a3.w Breite einer Zielzeile in Bytes
 ;a6.l r_wmode, r_fgcol, r_bgcol, r_dplanes
-expand_blt:			move.w	a2,d6 									;Bytes pro Quellzeile
+expand_blt:
+	IF ENABLE_HOSTCALL
+						move.l	a0,-(sp)						; save a0
+						move.l	magic_syshdr(pc),a0
+						move.l	#2,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#8,sp
+						rts
+	ENDIF
+						move.w	a2,d6 									;Bytes pro Quellzeile
 						move.w	a3,d7 									;Bytes pro Zielzeile
 
 						muls		d6,d1
@@ -2590,12 +2598,12 @@ expand_blt_wcnt:	swap		d0
 						move.w	r_fgcol(a6),d6							;Vordergrundfarbe
 						add.w 	d6,d6
 						add.w		d6,d6
-						move.l	0(a4,d6.w),d6							;Vordergrundfarbe
+						move.l	0(a4,d6.w),d6							;d6 = Vordergrundfarbe
 
 						move.w	r_bgcol(a6),d7
 						add.w 	d7,d7
 						add.w 	d7,d7
-						move.l	0(a4,d7.w),d7							;Hintergrundfarbe
+						move.l	0(a4,d7.w),d7							;d7 = Hintergrundfarbe
 
 						moveq		#3,d2
 						and.w		r_wmode(a6),d2
@@ -2603,10 +2611,14 @@ expand_blt_wcnt:	swap		d0
 						move.w	eblt_tab(pc,d2.w),d2
 						jmp		eblt_tab(pc,d2.w)
 
-eblt_tab:			DC.W		eblt_repl-eblt_tab
-						DC.W		eblt_trans-eblt_tab
-						DC.W		eblt_eor-eblt_tab
-						DC.W		eblt_rev_trans-eblt_tab
+eblt_tab:			DC.W		eblt_repl-eblt_tab					; mode 1: replace
+						DC.W		eblt_trans-eblt_tab					; mode 2: trans
+						DC.W		eblt_eor-eblt_tab						; mode 3: xor
+						DC.W		eblt_rev_trans-eblt_tab				; mode 4: erase
+
+						*
+						* vrt_cpyfm, mode 1: replace pixels either with fg or bg colour
+						*
 
 eblt_repl:
 eblt_repl_line:	move.w	d4,d3										;dx + 1 - Anzahl der Pixel im ersten Wort
@@ -2618,7 +2630,7 @@ eblt_repl_line:	move.w	d4,d3										;dx + 1 - Anzahl der Pixel im ersten Wort
 						bra.s		eblt_repl_loop
 
 eblt_repl_read:	move.w	(a0)+,d2									;Quellwort einlesen
-eblt_repl_loop:	add.w		d2,d2										;Pixel gesetzt?
+eblt_repl_loop:	add.w		d2,d2										;Pixel gesetzt? (bit 15 -> Carry Flag)
 						bcc.s		eblt_repl_bg
 						move.l	d6,(a1)+									;Vordergrundfarbe
 						dbra		d1,eblt_repl_loop
@@ -2638,6 +2650,10 @@ eblt_repl_next:	moveq		#15,d1
 						adda.w	a3,a1
 						dbra		d5,eblt_repl_line
 						rts
+
+						*
+						* vrt_cpyfm, mode 2: only write fg, leave bg
+						*
 
 eblt_trans:
 eblt_trans_line:	move.w	d4,d3										;dx + 1 - Anzahl der Pixel im ersten Wort
@@ -2670,6 +2686,10 @@ eblt_trans_next:	moveq		#15,d1
 						dbra		d5,eblt_trans_line
 						rts
 
+						*
+						* vrt_cpyfm, mode 3: invert fg, leave bg
+						*
+
 eblt_eor:
 eblt_eor_line:		move.w	d4,d3										;dx + 1 - Anzahl der Pixel im ersten Wort
 
@@ -2700,6 +2720,10 @@ eblt_eor_next:		moveq		#15,d1
 						adda.w	a3,a1
 						dbra		d5,eblt_eor_line
 						rts
+
+						*
+						* vrt_cpyfm, mode 4: leave fg, write bg
+						*
 
 eblt_rev_trans:
 eblt_rtr_line:		move.w	d4,d3										;dx + 1 - Anzahl der Pixel im ersten Wort
@@ -2775,8 +2799,17 @@ ENDIF
 
 						* vro_cpyfm()
 
+	IF ENABLE_HOSTCALL
+						move.l	magic_syshdr(pc),a0
+						move.l	#3,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						rts
+	ENDIF
+
 						moveq		#15,d7
-						and.w		r_wmode(a6),d7
+						and.w		r_wmode(a6),d7				; modes 0..15
 
 						movea.l	r_saddr(a6),a0
 						movea.l	r_daddr(a6),a1
@@ -2806,6 +2839,8 @@ ENDIF
 						asr.l 	#2,d2
 						adda.l	d3,a1 			;Zieladresse
 
+						* destination before source and may overlap -> incremental necessary
+
 						cmpa.l	a1,a0 			;Quelladresse > Zieladresse?
 						bhi		bitblt_inc		;yes, incremental copy loop
 
@@ -2813,18 +2848,25 @@ ENDIF
 						btst		d7,d6 			;Modus 15, 10 oder 0?
 						bne		bitblt_inc		;yes, direction does not matter
 
-						move.w	a2,d6
-						mulu		d5,d6
+						move.w	a2,d6				; r_swidth
+						mulu		d5,d6				; height * r_swidth
 						movea.l	a0,a4
-						adda.l	d6,a4
+						adda.l	d6,a4				; a4 = src + height * r_swidth
 						add.w 	d4,d4
-						add.w 	d4,d4
-						adda.w	d4,a4 			;Quellendadresse
-						lsr.w 	#2,d4
-						cmpa.l	a1,a4 			;Quellendadresse < Zieladresse?
-						bcs		bitblt_inc
+						add.w 	d4,d4				; width * 4, because of 32 bits per pixel
+						adda.w	d4,a4 			;Quell-Endadresse, d.h. letzter Pixel
+						lsr.w 	#2,d4				; restore d4
+						
+						* destination after source, but no overlap -> prefer incremental
 
-						addq.l	#4,a4 			;Quellendadresse + 12
+						cmpa.l	a1,a4 			;Quell-Endadresse < Zieladresse?
+						bcs		bitblt_inc		;yes, may run incremental loop
+
+						*
+						* destination after source, overlapping -> decremental necessary
+						*
+
+						addq.l	#4,a4 			;Quell-Endadresse + 12
 						add.l 	a4,d1
 						sub.l 	a0,d1
 
@@ -2843,7 +2885,7 @@ ENDIF
 						exg		a0,a4
 						exg		a1,a5
 
-bitblt_dec:			move.w	d4,d6
+						move.w	d4,d6
 						addq.w	#1,d6
 						add.w 	d6,d6
 						add.w 	d6,d6
@@ -3111,7 +3153,13 @@ blt14ld_loop:		REPT 4
 						dbra		d5,blt14ld_bloop
 						rts
 
-bitblt_inc: 		cmp.w		#3,d7					;kopieren?
+						*
+						* incremental loops (default, if possible
+						*
+
+bitblt_inc:
+	IF ENABLE_040
+				 		cmp.w		#3,d7					;kopieren?
 						bne		bitblt_inc_0x0
 
 						move.w 	cpu040(pc),d1		;68040-Prozessor?
@@ -3207,25 +3255,27 @@ blt3li_040_next:	adda.w	a2,a0 			;nÑchste Quellzeile
 
 						MC68000
 
-bitblt_inc_0x0:	move.w	d4,d6
-						addq.w	#1,d6
+bitblt_inc_0x0:
+	ENDIF	; IF ENABLE_040
+						move.w	d4,d6				; width-1
+						addq.w	#1,d6				; width
 						add.w 	d6,d6
-						add.w 	d6,d6
-						suba.w	d6,a2 			;Abstand zur nÑchsten Quellzeile
-						suba.w	d6,a3 			;Abstand zur nÑchsten Zielzeile
+						add.w 	d6,d6				; * 4, due to 32 bits per pixel
+						suba.w	d6,a2 			;Abstand zur nÑchsten Quellzeile (reduce r_swidth)
+						suba.w	d6,a3 			;Abstand zur nÑchsten Zielzeile (reduce r_dwidth)
 
 						moveq 	#3,d1
 						and.w 	d4,d1 			;Wortzahl
 						eori.w	#3,d1
 						add.w 	d1,d1
-						asr.w 	#2,d4 			;8-WortzÑhler
+						asr.w 	#2,d4 			;8-Wort-ZÑhler
 
 						tst.w 	d4
 						bpl.s 	blt_inc_mode
 						moveq 	#0,d4
 						moveq 	#8,d1 			;alles Åberspringen
 
-blt_inc_mode:		add.w 	d7,d7
+blt_inc_mode:		add.w 	d7,d7				; mode
 						add.w 	d7,d7
 						lea		bltli_tab(pc,d7.w),a4
 						move.w	(a4)+,d7 		;m2?
@@ -4513,7 +4563,9 @@ DC.l $00333399, $000000e6, $00f2f2f2, $00e6e6e6, $00c0c0c0, $00b3b3b3, $004d4d4d
 
 						BSS
 
+	IF ENABLE_040
 cpu040:				DS.W 1						;Prozessortyp
+	ENDIF
 
 nvdi_struct:		DS.L 1						;Zeiger auf nvdi_struct oder 0
 
