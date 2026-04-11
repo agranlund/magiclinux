@@ -7,6 +7,7 @@
 #include "volume_images.h"
 #include "audio.h"
 #include "MagiCScreen.h"
+#include "HostVDI.h"
 //#include "network.h"
 #include "MagiCPrint.h"
 #include "MagiCSerial.h"
@@ -939,6 +940,7 @@ int main(int argc, char * const argv[])
         }
 
         CMagiCScreen::init();
+        CHostVDI::init();
         if (EmulationRunner::init())
         {
             return -1;
@@ -950,6 +952,7 @@ int main(int argc, char * const argv[])
         EmulationRunner::StartEmulatorThread();
         EmulationRunner::EventLoop();
         EmulationRunner::exit(false);       // leave window open
+        CHostVDI::exit();
         CMagiCScreen::exit();
     } while (Preferences::chgresValid || Preferences::coldbootValid);
 

@@ -2543,12 +2543,12 @@ expblt: 				movea.l	r_saddr(a6),a0
 ;a6.l r_wmode, r_fgcol, r_bgcol, r_dplanes
 expand_blt:
 	IF ENABLE_HOSTCALL
-						move.l	a0,-(sp)						; save a0
+						move.l	a0,a4						; Quellblockadresse, statt a0
 						move.l	magic_syshdr(pc),a0
 						move.l	#2,-(sp)						; host VDI function number
 						lea		MacSysX_VDI(a0),a0		; host VDI call
 						MACPPC
-						addq.l	#8,sp
+						addq.l	#4,sp
 						rts
 	ENDIF
 						move.w	a2,d6 									;Bytes pro Quellzeile

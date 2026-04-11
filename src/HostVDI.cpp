@@ -1,0 +1,1227 @@
+/*
+ * Copyright (C) 1990-2026 Andreas Kromke, andreas.kromke@gmail.com
+ *
+ * This program is free software; you can redistribute it or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 3
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ */
+
+/*
+*
+* Host functions to accelerate VDI
+*
+*/
+
+#include "config.h"
+#include "emulation_globals.h"
+#include "Debug.h"
+#include "register_model.h"
+#include "mem_access_68k.h"
+#include "Globals.h"
+#include "HostVDI.h"
+
+#if !defined(_DEBUG_VDI)
+ #undef DebugInfo
+ #define DebugInfo(...)
+ #undef DebugInfo2
+ #define DebugInfo2(...)
+#endif
+
+
+
+/*
+;unverändert müssen die folgenden Adressen bleiben:
+;device_id	10
+;wr_mode		60
+;colors		20
+;l_color		70
+;l_sdstyle	94
+;t_color		100
+;f_color		190
+;f_style		194
+;f_interior	192
+;f_pointer	198
+
+;Workstation-Attributtabelle
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+WK_LENGTH			EQU	600					;Länge der WK ohne Füllmuster
+
+;Informationen für die Treiberverwaltung
+disp_addr1			EQU	0 						;Zeiger auf NVDI-Dispatcher
+disp_addr2			EQU	4 						;Zeiger auf Treiber-Dispatcher
+wk_handle			EQU	8 						;Handle des Treibers
+
+;Koordinatensystem
+driver_id			EQU	10						;.w Geräte-ID
+pixel_width 		EQU	12						;.w Breite eines Pixels in Mikrometern
+pixel_height		EQU	14						;.w Höhe eines Pixels in Mikrometern
+res_x 				EQU	16						;.w Rasterbreite -1
+res_y 				EQU	18						;.w Rasterhöhe -1
+colors				EQU	20						;.w Anzahl der Farbstifte -1
+res_ratio			EQU	22						;.w Seitenverhältnis <0: vertikal stauchen ; >0 vertikal dehnen
+
+driver_type			EQU	24						;.b Treibertyp (NVDI oder GDOS)
+driver_device		EQU	26						;.w Gerät (Bildschirm-, Drucker-, Metafile oder z.B. Memory-Treiber)
+;Treibertyp (GDOS oder NVDI) im höchsten Bit von driver_device kodieren
+
+;Treiberspezifische Daten
+
+input_mode			EQU	30					;.b Modi der Eingabegeräte
+
+;Notlösungen:
+;Der Allzweckbuffer, Notlösung!
+buffer_addr 		EQU	32						;.l Zeiger auf den Buffer
+buffer_len			EQU	36						;.l Länge des Buffers in Bytes
+bez_buffer			EQU	40						;.l Bezier-Buffer von v_set_app_buf
+bez_buf_len 		EQU	44						;.l Länge des Bezier-Buffers
+
+;Arrays für Eingabekoordinaten
+gdos_buffer 		EQU	48						;.l Buffer für GDOS-Treiber
+
+;Begrenzung der Grafikkommandos
+clip_xmin			EQU	52						;Minimum - x
+clip_ymin			EQU	54						;Minimum - y
+clip_xmax			EQU	56						;Maximum - x
+clip_ymax			EQU	58						;Maximum - y
+
+;Logische Verknüpfung der Grafikkommandos
+wr_mode				EQU	60						;Grafikmodus
+
+bez_on				EQU	62							;.w 0: Beziers aus 1: Beziers an
+bez_qual 			EQU	64							;.w Bezierqualität von 0-5
+
+;Liniendarstellung
+l_color				EQU	70							;.w Linienfarbe
+l_width				EQU	72							;.w Linienbreite
+l_start				EQU	74							;.w Linienanfang
+l_end 				EQU	76							;.w Linienende
+l_lastpix			EQU	78							;.w 1 = letzten Punkt nicht setzen
+l_style				EQU	80							;.w Linienstil
+l_styles 			EQU	82							;.w Linienmuster[6]
+l_sdstyle			EQU	94							;.w selbstdefinierter Linienstil
+
+;Textdarstellung
+t_color				EQU	100						;.w Textfarbe
+
+t_mapping			EQU	105						;.b 0: direkt mit Index indizieren 1: t_asc_map benutzen
+t_first_ade 		EQU	106						;.w Nummer des ersten Zeichens
+t_ades				EQU	108						;.w Anzahl der Zeichen -1
+t_space_index		EQU	110						;.w Index des Leerzeichens (Trennzeichen bei v_justified)
+t_unknown_index	EQU	112						;.w Index für ein nicht bekanntes Zeichen (wird bei falschem Index ausgegeben)
+t_prop				EQU	114						;.b 1: Font ist proportional
+t_grow				EQU	115						;.b -1: vergrößern +1: verkleinern (nur Bitmap-Fonts)
+t_no_kern			EQU	116						;.w Anzahl der Kerning-Paare (0: keine Kerning-Paare vorhanden; < 0: Kerning ausgeschaltet)
+t_no_track			EQU	118						;.w Anzahl der Track-Kerning-Paare
+
+t_hor 				EQU	120						;.w horizontale Ausrichtung
+t_ver 				EQU	122						;.w vertikale Ausrichtung
+
+t_base				EQU	124						;.w Oberkante<->Basislinie
+t_half				EQU	126						;.w Oberkante<->Halblinie
+t_descent			EQU	128						;.w Oberkante<->Buchstabenoberkante
+t_bottom 			EQU	130						;.w Oberkante<->Unterkante
+t_ascent 			EQU	132						;.w Oberkante<->Buchstabenunterkante
+t_top 				EQU	134						;.w Oberkante<->Oberkante
+
+t_left_off			EQU	140						;.w linker Offset bei Kursivschrift
+t_whole_off 		EQU	142						;.w Verbreiterung bei Kursivschrift
+t_thicken			EQU	144						;.w Verbreiterung bei Fettschrift
+t_uline				EQU	146						;.w Dicke der Unterstreichung
+t_ulpos				EQU	148						;.w Abstand der Unterstreichung von der Zeichenzellenoberkante
+
+t_width				EQU	150						;.w Textbreite
+t_height 			EQU	152						;.w Texthöhe
+t_cwidth 			EQU	154						;.w Zellenbreite
+t_cheight			EQU	156						;.w Zellenhöhe
+t_point_last		EQU	158						;.w letzte eingestellte Punkthöhe oder 0, wenn vst_height() benutzt wurde
+
+t_scale_width		EQU	160						;.l Breite in 1/65536 Pixeln (relativ) für die Zeichengenerierung
+t_scale_height		EQU	164						;.l Höhe in 1/65536 Pixeln für die Zeichengenerierung
+t_rotation			EQU	168						;.w Textrotation
+t_skew				EQU	170						;.w Neigung gegen den Uhrzeigersinn in 1/10 Grad
+t_effects			EQU	172						;.w Texteffekte
+t_light_pct			EQU	174						;.w Prozentangabe für das Grauraster
+t_light_fill		EQU	176						;.l Zeiger auf ein Grauraster für helle Schrift
+
+;Musterdarstellung
+f_color				EQU	190						;.w Füllfarbe
+f_interior			EQU	192						;.w Fülltyp
+f_style				EQU	194						;.w Musterindex
+f_perimeter 		EQU	196						;.w Flag für Umrahmung
+f_pointer			EQU	198						;.l Zeiger aufs aktuelle Füllmuster
+f_planes 			EQU	202						;.w Planeanzahl des eingestellten Musters
+f_fill0				EQU	204						;.l Zeiger auf ein weißes Füllmuster
+f_fill1				EQU	208						;.l Zeiger auf ein vollflächiges Füllmuster
+f_fill2				EQU	212						;.l Zeiger auf Graumuster (das erste Muster mit Index 0 ist nicht einstellbar!)
+f_fill3				EQU	216						;.l Zeiger auf Schraffuren (das erste Muster mit Index 0 ist nicht einstellbar!)
+f_spointer			EQU	220						;.l Zeiger aufs selbstdefinierte Füllmuster
+f_splanes 			EQU	224						;.w Planeanzahl des selbstdefinierten Musters
+f_saddr				EQU	WK_LENGTH				;Hier wird das USER-DEF gespeichert
+
+;Markerdarstellung
+m_color           EQU	230						;.w Markerfarbe
+m_type            EQU	232						;.w Markertyp
+m_width           EQU	234						;.w Markerbreite
+m_height          EQU	236						;.w Markerhöhe
+m_data            EQU	238						;.l Zeiger auf die Markerdaten
+
+t_number 			EQU	250						;.w Zeichensatznummer
+t_font_type			EQU	252						;.b Art des Fonts
+t_bitmap_gdos		EQU	254						;.w Flag das angibt, ob die Bitmap-Fonts über GDOS eingebunden wurden
+t_bitmap_fonts		EQU	256						;.l Zeiger auf weiter Bitmap-Fonts
+t_res_ptr1			EQU	260						;.l reserviert
+t_res_ptr2			EQU	264						;.l reserviert
+t_res_xyz3			EQU	268						;.w reserviert
+
+;Zeiger für Bitmap-Schriften
+t_pointer			EQU	270						;.l Zeiger auf den Zeichensatz
+t_fonthdr			EQU	274						;.l Zeiger auf den aktuellen Font
+t_offtab 			EQU	278						;.l Zeiger auf Zeichenoffsets
+t_image				EQU	282						;.l Zeiger auf Fontdaten
+t_iwidth 			EQU	286						;.w Breite der Fontdaten in Bytes
+t_iheight			EQU	288						;.w Höhe der Fontdaten in Zeilen
+
+;temporäre Daten für Bitmap-Text
+t_eff_thicken		EQU	290						;.w Verbreiterung durch Effekte
+t_act_line			EQU	292						;.w Startzeile im Textbuffer
+t_add_length		EQU	294						;.w zusätzliche Länge bei v_justified
+t_space_kind		EQU	296						;.w -1 = zeichenweise Dehnung
+
+;Zeiger für Vektorschrift
+t_FONT_ptr			EQU	270						;.l Zeiger auf die aktuelle FONT-Struktur
+t_asc_map			EQU	274						;.l Zeiger auf die Tabelle ASCII zu Index
+t_BAT_ptr			EQU	278						;.l Zeiger auf die Attribute-Tabelle (muß nicht gültig sein)
+t_bin_table			EQU	282						;.l Zeiger auf eine gültige Schnellzugriffstabelle oder 0
+
+;Maße für Vektorschriften
+t_width32			EQU	300						;.l eingestellte Breite in 1/65536 Pixeln (relativer Wert)
+t_height32			EQU	304						;.l eingestellte Höhe in 1/65536 Pixeln
+t_point_width		EQU	308						;.l Breite in 1/65536 Punkten
+t_point_height 	EQU	312						;.l Höhe in 1/65536 Punkten
+
+t_track_index		EQU	316						;.w Nummer des Track-Index
+t_track_offset		EQU	318						;.l Offset zwischen mehreren Zeichen in 1/65536 Pixel
+
+t_left_off32		EQU	322						;.l linker Offset bei Kursivschrift
+t_whole_off32		EQU	326						;.l Verbreiterung bei Kursivschrift
+t_thicken32			EQU	330						;.l Verbreiterung bei Fettschrift
+
+;temporäre Daten für Vektorschrift
+t_thicken_x			EQU	340						;.l x-Anteil der Verbreiterung
+t_thicken_y			EQU	344						;.l y-Anteil der Verbreiterung
+t_char_x				EQU	348						;.l x-Anteil
+t_char_y				EQU	352						;.l y-Anteil
+t_word_x				EQU	356						;.l x-Anteil
+t_word_y				EQU	360						;.l y-Anteil
+t_string_x			EQU	364						;.l x-Anteil der String-Breite
+t_string_y			EQU	368						;.l y-Anteil der String-Breite
+t_last_x				EQU	372						;.l x-Anteil der Breite des letzten Zeichens
+t_last_y				EQU	376						;.l y-Anteil der Breite des letzten Zeichens
+
+t_gtext_spacing	EQU	380						;.w Gibt an, ob Zeichenweiten wie bei v_gtext benutzt werden sollen
+
+t_xadd				EQU	382						;.w
+t_yadd				EQU	384						;.w
+
+;die beiden nächsten Variablen werden in der schnellen Textroutine benutzt
+t_buf_x1				EQU	386						;.w x1 der Bitmap innerhalb des Textbuffers
+t_buf_x2				EQU	388						;.w x2 der Bitmap innerhalb des Textbuffers
+
+;Bitmap-Beschreibung
+device_drvr			EQU	400						;.l Zeiger auf auf die Gerätetreiber-Struktur (DEVICE_DRIVER) oder 0L
+bitmap_drvr			EQU	404						;.l Zeiger auf den Offscreen-Treiber-Struktur (DRIVER)
+bitmap_info			EQU	410						;ORGANISATION-Struktur
+bitmap_colors		EQU	410						;.l gleichzeitig darstellbare Farben
+bitmap_planes		EQU	414						;.w Anzahl der Planes
+bitmap_format		EQU	416						;.w Pixelformat
+bitmap_flags		EQU	418						;.w Bitreihenfolge (wenn das oberste Bit gesetzt ist, wurde für die Bitmap Speicher angefordert)
+bitmap_res1			EQU	420						;.w reserviert
+bitmap_res2			EQU	422						;.w reserviert
+bitmap_res3			EQU	424						;.w reserviert
+
+bitmap_addr 		EQU	430						;.l Zeiger auf die Bitmap oder 0L bei Bildschirmtreibern
+bitmap_width		EQU	434						;.w Bytes pro Zeile oder 0 bei Bildschirmtreibern
+planes				EQU	436						;.w Anzahl der Bildebenen -1
+bitmap_off_x		EQU	438						;.w x-Offset für Koordinaten
+bitmap_off_y		EQU	440						;.w y-Offset für Koordinaten
+bitmap_dx			EQU	442						;.w Breite der Bitmap - 1
+bitmap_dy			EQU	444						;.w Höhe der Bitmap - 1
+bitmap_len			EQU	446						;.l Länge der Bitmap in Bytes
+
+;Rasteroperationen
+r_saddr				EQU	450						;.l Quelladresse
+r_swidth 			EQU	454						;.w Bytes pro Quellzeile
+r_splanes			EQU	456						;.w Anzahl der Quellebenen - 1
+r_splane_len		EQU	458						;.l Länge der kompletten Bitmap (d.h. Länge aller Ebenen!)
+r_snxtword			EQU	458						;.w alternativ Abstand zum nächsten Wort der gleichen Ebene
+
+r_daddr				EQU	470						;.l Zieladresse
+r_dwidth 			EQU	474						;.w Bytes pro Zielzeile
+r_dplanes			EQU	476						;.w Anzahl der Zielebenen - 1
+r_dplane_len		EQU	478						;.l Länge der kompletten Bitmap (d.h. Länge aller Ebenen!)
+r_dnxtword			EQU	478						;.w alternativ Abstand zum nächsten Wort der gleichen Ebene
+
+r_fgcol				EQU	490						;.w Vordergrundfarbe
+r_bgcol				EQU	492						;.w Hintergrundfarbe
+r_wmode				EQU	494						;.w Verknüpfung
+
+;Zeiger auf die Sprungtabellen
+p_fbox				EQU	500						;.l Vektor für gefülltes Rechteck
+p_fline				EQU	504						;.l Vektor für gefüllte Linie
+p_hline				EQU	508						;.l Vektor für horizontale Linie
+p_vline				EQU	512						;.l Vektor für vertikale Linie
+p_line				EQU	516						;.l Vektor für schräge Linie
+p_expblt	 			EQU	520						;.l Vektor für expandierenden Bitblocktransfer
+p_bitblt	 			EQU	524						;.l Vektor für Bitblocktransfer
+p_textblt			EQU	528						;.l Vektor für Textblt
+p_scanline			EQU	532						;.l Vektor für Scanline (Seedfill)
+
+p_set_pixel			EQU	536						;.l
+p_get_pixel			EQU	540						;.l
+p_transform			EQU	544						;.l
+p_set_pattern		EQU	548						;.l
+p_set_color_rgb	EQU	552						;.l
+p_get_color_rgb	EQU	556						;.l
+p_vdi_to_color		EQU	560						;.l
+p_color_to_vdi		EQU	564						;.l
+
+p_gtext				EQU	580						;.l
+p_escapes			EQU	584						;.l
+
+wk_owner				EQU	596						;.l Zeiger auf die Applikation, die zur WK gehört
+
+;color_map_ptr
+;color_remap_ptr
+
+*/
+
+#define WK_r_saddr   450
+#define WK_r_swidth  454
+#define WK_r_splanes 456
+#define WK_r_daddr   470
+#define WK_r_dwidth  474
+#define WK_r_dplanes 476
+#define WK_r_fgcol   490
+#define WK_r_bgcol   492
+#define WK_r_wmode   494
+#define WK_LENGTH    600
+#define WK_f_saddr WK_LENGTH
+
+
+/** **********************************************************************************************
+ *
+ * @brief initialisation
+ *
+ * @return zero for "no error"
+ *
+ ************************************************************************************************/
+int CHostVDI::init(void)
+{
+   return 0;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief de-initialisation
+ *
+ * @return zero for "no error"
+ *
+ ************************************************************************************************/
+void CHostVDI::exit(void)
+{
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: VDI expands one bit deep rectangle to 32 bits
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ * The source rectangle has one bit per pixel, the destination rectangle has 32 bits per pixel.
+ * The source bits select either foreground or background colour to be stored to destination,
+ * depending from write mode (0..3).
+ *
+ ************************************************************************************************/
+void CHostVDI::bitblt_expand32(uint32_t *r, uint8_t *addrOffset68k)
+{
+    uint16_t src_x = (uint16_t) r[0];
+    uint16_t src_y = (uint16_t) r[1];
+    uint16_t dst_x = (uint16_t) r[2];
+    uint16_t dst_y = (uint16_t) r[3];
+    uint16_t w     = (uint16_t) r[4] + 1;
+    uint16_t h     = (uint16_t) r[5] + 1;
+    uint32_t src_bitmap = r[8 + 4];
+    uint32_t dst_bitmap = r[8 + 1];
+    uint16_t src_bitmap_width_bytes = (uint16_t) r[8 + 2];
+    uint16_t dst_bitmap_width_bytes = (uint16_t) r[8 + 3];
+    uint32_t wrkstn = r[8 + 6];
+
+    const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
+    const uint32_t c_palette = WK_f_saddr + PATTERN_LENGTH;
+    uint16_t fg_col_index = getAtariBE16(addrOffset68k + wrkstn + WK_r_fgcol);
+    uint16_t bg_col_index = getAtariBE16(addrOffset68k + wrkstn + WK_r_bgcol);
+    uint32_t fg_col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (fg_col_index << 2));
+    uint32_t bg_col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (bg_col_index << 2));
+    uint32_t wmode = getAtariBE16(addrOffset68k + wrkstn + WK_r_wmode);
+
+    //DebugWarning2("() - 0x%08x[%u %u %u %u] ->  0x%08x[%u %u] mode %u", src_bitmap, src_y, src_y, w, h, dst_bitmap, dst_x, dst_y, wmode);
+
+    uint8_t *pl;
+    bool bVideo = (dst_bitmap >= addr68kVideo);
+    if (bVideo)
+    {
+        //
+        // destination address is host video memory, in host-endian mode
+        //
+
+        dst_bitmap -= addr68kVideo;
+        pl = hostVideoAddr;
+    }
+    else
+    {
+        //
+        // destination is Atari memory in big-endian format
+        //
+
+        pl = addrOffset68k;
+        fg_col = htobe32(fg_col);   // store big-endian!
+        bg_col = htobe32(bg_col);
+    }
+
+    // destination line pointer in bytes
+    pl += dst_bitmap + dst_y * dst_bitmap_width_bytes + (dst_x << 2);
+
+    // source line pointer in bytes
+    const uint8_t *ps = addrOffset68k + src_bitmap + src_y * src_bitmap_width_bytes;
+    // word offset for source line, 8 pixels per byte
+    ps += (src_x >> 3);     // advance full bytes
+    src_x &= 7;            // 0..7
+    // src_x == 0: get bits 7..0, masks 0x80, 0X40, ... , 0x01
+    //          1: get bits 6..0, masks 0x40, ..
+    //          7: get bit 0, masks 0x01
+    uint8_t first_mask = 0x80 >> src_x;
+
+    while(h)
+    {
+        unsigned wl = w;
+        uint8_t mask = first_mask;
+        uint32_t *plw = (uint32_t *) pl;
+        const uint8_t *psl = ps;
+
+        //
+        // loop over bytes
+        //
+
+        while (wl)
+        {
+            // get source byte
+            uint8_t v = *psl++;
+
+            //
+            // loop over bits
+            //
+
+            do
+            {
+                bool set = v & mask;
+                switch(wmode)
+                {
+                    // replace mode
+                    case 0:
+                        *plw = (set) ? fg_col : bg_col;
+                        break;
+
+                    // transparent mode
+                    case 1:
+                        if (set)
+                        {
+                            *plw = fg_col;
+                        }
+                        break;
+
+                    // invert mode
+                    case 2:
+                        if (set)
+                        {
+                            *plw = ~*plw;
+                        }
+                        break;
+
+                    // erase mode
+                    case 3:
+                        if (set)
+                        {
+                            *plw = bg_col;
+                        }
+                        break;
+                }
+
+                plw++;           // advance destination pointer
+                wl--;           // decrement pixel line counter
+                mask >>= 1;
+            }
+            while(mask && wl);
+            mask = 0x80;        // next byte starts with bit 7
+        }
+
+        ps += src_bitmap_width_bytes;
+        pl += dst_bitmap_width_bytes;
+        h--;
+    }
+
+    if (bVideo)
+    {
+        atomic_store(&gbAtariVideoBufChanged, true);
+    }
+}
+
+
+typedef void tfBitblPix(uint32_t *dst, const uint32_t *src);
+
+
+// endianess does not matter here
+static void bitBltPix0_White(uint32_t *dst, const uint32_t *src)
+{
+    (void) src;
+    *dst = 0xffffffff;
+}
+
+
+// matching endianess
+static void bitBltPix1_SrcAndDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = *src & *dst;
+}
+// big-endian to host-endian
+static void bitBltPix1_SrcAndDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = be32toh(*src) & *dst;
+}
+// host-endian to big-endian
+static void bitBltPix1_SrcAndDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(*src & be32toh(*dst));
+}
+
+
+// matching endianess
+static void bitBltPix2_SrcAndNotDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = *src & ~*dst;
+}
+// big-endian to host-endian
+static void bitBltPix2_SrcAndNotDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = be32toh(*src) & ~*dst;
+}
+// host-endian to big-endian
+static void bitBltPix2_SrcAndNotDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(*src & ~be32toh(*dst));
+}
+
+
+// matching endianess
+static void bitBltPix3_Replace_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = *src;
+}
+// big-endian to host-endian
+static void bitBltPix3_Replace_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = be32toh(*src);
+}
+// host-endian to big-endian
+static void bitBltPix3_Replace_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(*src);
+}
+
+
+// matching endianess
+static void bitBltPix4_NotSrcAndDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~*src & *dst;
+}
+// big-endian to host-endian
+static void bitBltPix4_NotSrcAndDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~be32toh(*src) & *dst;
+}
+// host-endian to big-endian
+static void bitBltPix4_NotSrcAndDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(~*src & be32toh(*dst));
+}
+
+
+// endianess does not matter here
+static void bitBltPix5_Dummy(uint32_t *dst, const uint32_t *src)
+{
+    (void) dst;
+    (void) src;
+}
+
+
+// matching endianess
+static void bitBltPix6_SrcXorDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = *src ^ *dst;
+}
+// big-endian to host-endian
+static void bitBltPix6_SrcXorDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~be32toh(*src) ^ *dst;
+}
+// host-endian to big-endian
+static void bitBltPix6_SrcXorDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(*src ^ be32toh(*dst));
+}
+
+
+// matching endianess
+static void bitBltPix7_SrcOrDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = *src | *dst;
+}
+// big-endian to host-endian
+static void bitBltPix7_SrcOrDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~be32toh(*src) | *dst;
+}
+// host-endian to big-endian
+static void bitBltPix7_SrcOrDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(*src | be32toh(*dst));
+}
+
+
+// matching endianess
+static void bitBltPix8_NotSrcOrDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~(*src | *dst);
+}
+// big-endian to host-endian
+static void bitBltPix8_NotSrcOrDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~(be32toh(*src) | *dst);
+}
+// host-endian to big-endian
+static void bitBltPix8_NotSrcOrDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(~(*src | be32toh(*dst)));
+}
+
+
+// matching endianess
+static void bitBltPix9_NotSrcXorDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~(*src ^ *dst);
+}
+// big-endian to host-endian
+static void bitBltPix9_NotSrcXorDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~(be32toh(*src) ^ *dst);
+}
+// host-endian to big-endian
+static void bitBltPix9_NotSrcXorDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(~(*src ^ be32toh(*dst)));
+}
+
+
+// endianess does not matter here
+static void bitBltPix10_NotDst(uint32_t *dst, const uint32_t *src)
+{
+    (void) src;
+    *dst = ~*dst;
+}
+
+
+// matching endianess
+static void bitBltPix11_SrcOrNotDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = *src | ~*dst;
+}
+// big-endian to host-endian
+static void bitBltPix11_SrcOrNotDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = be32toh(*src) | ~*dst;
+}
+// host-endian to big-endian
+static void bitBltPix11_SrcOrNotDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(*src | ~be32toh(*dst));
+}
+
+
+// matching endianess
+static void bitBltPix12_NotSrc_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~*src;
+}
+// big-endian to host-endian
+static void bitBltPix12_NotSrc_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = be32toh(~*src);
+}
+// host-endian to big-endian
+static void bitBltPix12_NotSrc_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(~*src);
+}
+
+
+// matching endianess
+static void bitBltPix13_NotSrcOrDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~*src | *dst;
+}
+// big-endian to host-endian
+static void bitBltPix13_NotSrcOrDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~be32toh(*src) | *dst;
+}
+// host-endian to big-endian
+static void bitBltPix13_NotSrcOrDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(~*src | be32toh(*dst));
+}
+
+
+// matching endianess
+static void bitBltPix14_NotSrcAndDst_(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~(*src & *dst);
+}
+// big-endian to host-endian
+static void bitBltPix14_NotSrcAndDst_bh(uint32_t *dst, const uint32_t *src)
+{
+    *dst = ~(be32toh(*src) & *dst);
+}
+// host-endian to big-endian
+static void bitBltPix14_NotSrcAndDst_hb(uint32_t *dst, const uint32_t *src)
+{
+    *dst = htobe32(~(*src & be32toh(*dst)));
+}
+
+
+// endianess does not matter here
+static void bitBltPix15_Black(uint32_t *dst, const uint32_t *src)
+{
+    (void) src;
+    *dst = 0;
+}
+
+
+#if 0
+/** **********************************************************************************************
+ *
+ * @brief Bitblit helper
+ *
+ * @param[in] dst       destination pixel pointer
+ * @param[in] src       source pixel pointer
+ * @param[in] wmode     write mode
+ *
+ ************************************************************************************************/
+inline static void bitblt_pixel(uint32_t *dst, const uint32_t *src, unsigned wmode)
+{
+    switch(wmode)
+    {
+        // all white
+        case 0:
+            *dst = 0xffffffff;
+            break;
+
+        // src AND dest
+        case 1:
+            *dst = be32toh(*src) & *dst;
+            break;
+
+        // src AND (NOT dest)
+        case 2:
+            *dst = *src & ~(*dst);
+            break;
+
+        // replace
+        case 3:
+            *dst = *src;
+            break;
+
+		// (NOT src) AND dest (erase)
+        case 4:
+            *dst = ~(*src) & *dst;
+            break;
+
+		// dest (nop, dummy)
+        case 5:
+            break;
+
+		// src XOR dest
+        case 6:
+            *dst = *src ^ *dst;
+            break;
+
+		// src OR dest
+        case 7:
+            *dst = *src | *dst;
+            break;
+
+		// NOT (src OR dest)
+        case 8:
+            *dst = ~(*src | *dst);
+            break;
+
+		// NOT (src XOR dest)
+        case 9:
+            *dst = ~(*src ^ *dst);
+            break;
+
+		// NOT dest
+        case 10:
+            *dst = ~*dst;
+            break;
+
+		// src OR (NOT dest)
+        case 11:
+            *dst = *src | ~(*dst);
+            break;
+
+		// NOT src
+        case 12:
+            *dst = ~*src;
+            break;
+
+		// (NOT src) OR dest
+        case 13:
+            *dst = ~*src | *dst;
+            break;
+
+		// NOT (src AND dest)
+        case 14:
+            *dst = ~(*src & *dst);
+            break;
+
+        // all black
+        case 15:
+            *dst = 0x00000000;
+            break;
+    }
+}
+#endif
+
+
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: VDI copies solid rectangle, 32 bit
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ ************************************************************************************************/
+void CHostVDI::bitblt_solid32(uint32_t *r, uint8_t *addrOffset68k)
+{
+    uint16_t src_x = (uint16_t) r[0];
+    uint16_t src_y = (uint16_t) r[1];
+    uint16_t dst_x = (uint16_t) r[2];
+    uint16_t dst_y = (uint16_t) r[3];
+    uint16_t w     = (uint16_t) r[4] + 1;
+    uint16_t h     = (uint16_t) r[5] + 1;
+    uint32_t wrkstn = r[8 + 6];
+
+    uint32_t src_bitmap = getAtariBE32(addrOffset68k + wrkstn + WK_r_saddr);
+    uint32_t dst_bitmap = getAtariBE32(addrOffset68k + wrkstn + WK_r_daddr);
+    uint16_t src_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_r_swidth);
+    uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_r_dwidth);
+    uint16_t src_bitmap_planes = getAtariBE16(addrOffset68k + wrkstn + WK_r_splanes);
+    uint16_t dst_bitmap_planes = getAtariBE16(addrOffset68k + wrkstn + WK_r_dplanes);
+
+    if (src_bitmap_planes != dst_bitmap_planes)
+    {
+        DebugError2("() -- bit depth mismatch");
+        return;
+    }
+
+    uint32_t wmode = getAtariBE16(addrOffset68k + wrkstn + WK_r_wmode);
+
+    //DebugWarning2("() - 0x%08x[%u %u %u %u] ->  0x%08x[%u %u] mode %u", src_bitmap, src_y, src_y, w, h, dst_bitmap, dst_x, dst_y, wmode);
+
+    uint8_t *dest_p;
+    bool bVideoDest = (dst_bitmap >= addr68kVideo);
+    if (bVideoDest)
+    {
+        dst_bitmap -= addr68kVideo;
+        dest_p = hostVideoAddr;
+    }
+    else
+    {
+        dest_p = addrOffset68k;
+    }
+
+    const uint8_t *source_p;
+    bool bVideoSrc = (src_bitmap >= addr68kVideo);
+    if (bVideoSrc)
+    {
+        src_bitmap -= addr68kVideo;
+        source_p = hostVideoAddr;
+    }
+    else
+    {
+        source_p = addrOffset68k;
+    }
+
+    // destination line pointer in bytes
+    dest_p += dst_bitmap + dst_y * dst_bitmap_width_bytes + (dst_x << 2);
+
+    // source line pointer in bytes
+    source_p += src_bitmap + src_y * src_bitmap_width_bytes + (src_x << 2);
+
+    tfBitblPix *pBitblt;
+    switch(wmode)
+    {
+        // all white
+        case 0:
+            pBitblt = bitBltPix0_White;
+            break;
+
+        // src AND dest
+        case 1:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix1_SrcAndDst_;    // no endian conversion
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix1_SrcAndDst_bh;
+            else
+                pBitblt = bitBltPix1_SrcAndDst_hb;
+            break;
+
+        // src AND (NOT dest)
+        case 2:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix2_SrcAndNotDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix2_SrcAndNotDst_bh;
+            else
+                pBitblt = bitBltPix2_SrcAndNotDst_hb;
+            break;
+
+        // replace
+        case 3:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix3_Replace_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix3_Replace_bh;
+            else
+                pBitblt = bitBltPix3_Replace_hb;
+            break;
+
+		// (NOT src) AND dest (erase)
+        case 4:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix4_NotSrcAndDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix4_NotSrcAndDst_bh;
+            else
+                pBitblt = bitBltPix4_NotSrcAndDst_hb;
+            break;
+
+		// dest (nop, dummy)
+        case 5:
+            pBitblt = bitBltPix5_Dummy;
+            break;
+
+		// src XOR dest
+        case 6:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix6_SrcXorDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix6_SrcXorDst_bh;
+            else
+                pBitblt = bitBltPix6_SrcXorDst_hb;
+            break;
+
+		// src OR dest
+        case 7:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix7_SrcOrDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix7_SrcOrDst_bh;
+            else
+                pBitblt = bitBltPix7_SrcOrDst_hb;
+            break;
+
+		// NOT (src OR dest)
+        case 8:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix8_NotSrcOrDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix8_NotSrcOrDst_bh;
+            else
+                pBitblt = bitBltPix8_NotSrcOrDst_hb;
+            break;
+
+		// NOT (src XOR dest)
+        case 9:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix9_NotSrcXorDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix9_NotSrcXorDst_bh;
+            else
+                pBitblt = bitBltPix9_NotSrcXorDst_hb;
+            break;
+
+		// NOT dest
+        case 10:
+            pBitblt = bitBltPix10_NotDst;
+            break;
+
+		// src OR (NOT dest)
+        case 11:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix11_SrcOrNotDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix11_SrcOrNotDst_bh;
+            else
+                pBitblt = bitBltPix11_SrcOrNotDst_hb;
+            break;
+
+		// NOT src
+        case 12:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix12_NotSrc_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix12_NotSrc_bh;
+            else
+                pBitblt = bitBltPix12_NotSrc_hb;
+            break;
+
+		// (NOT src) OR dest
+        case 13:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix13_NotSrcOrDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix13_NotSrcOrDst_bh;
+            else
+                pBitblt = bitBltPix13_NotSrcOrDst_hb;
+            break;
+
+		// NOT (src AND dest)
+        case 14:
+            if (bVideoDest == bVideoSrc)
+                pBitblt = bitBltPix14_NotSrcAndDst_;
+            else
+            if (bVideoDest)
+                pBitblt = bitBltPix14_NotSrcAndDst_bh;
+            else
+                pBitblt = bitBltPix14_NotSrcAndDst_hb;
+            break;
+
+        // all black
+        case 15:
+            pBitblt = bitBltPix15_Black;
+            break;
+    }
+
+    if (source_p > dest_p)
+    {
+        //
+        // incremental loop
+        //
+
+        dst_bitmap_width_bytes -= (w << 2);
+        src_bitmap_width_bytes -= (w << 2);
+        while(h)
+        {
+            unsigned wl = w;
+            while (wl)
+            {
+                pBitblt((uint32_t *) dest_p, (const uint32_t *) source_p);
+                source_p += 4;
+                dest_p += 4;
+                wl--;
+            }
+            dest_p += dst_bitmap_width_bytes;
+            source_p += src_bitmap_width_bytes;
+            h--;
+        }
+    }
+    else
+    {
+        //
+        // decremental loop
+        //
+
+        dest_p += (h - 1) * dst_bitmap_width_bytes + (w << 2);
+        source_p += (h - 1) * src_bitmap_width_bytes + (w << 2);
+
+        dst_bitmap_width_bytes -= (w << 2);
+        src_bitmap_width_bytes -= (w << 2);
+        while(h)
+        {
+            unsigned wl = w;
+            while (wl)
+            {
+                source_p -= 4;
+                dest_p -= 4;
+                pBitblt((uint32_t *) dest_p, (const uint32_t *) source_p);
+                wl--;
+            }
+            dest_p -= dst_bitmap_width_bytes;
+            source_p -= src_bitmap_width_bytes;
+            h--;
+        }
+    }
+
+    if (bVideoDest)
+    {
+        atomic_store(&gbAtariVideoBufChanged, true);
+    }
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: VDI draws solid rectangle with fixed colour, no pattern
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ ************************************************************************************************/
+void CHostVDI::fbox_solid32(uint32_t *r, uint8_t *addrOffset68k)
+{
+    /*
+    DebugWarning2("() - dx = 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x",
+                    r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
+    DebugWarning2("() - ax = 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x",
+                    r[8 + 0], r[8 + 1], r[8 + 2], r[8 + 3], r[8 + 4], r[8 + 5], r[8 + 6], r[8 + 7]);
+    */
+
+    /*
+        fbox_solid:
+        ;d0.w x1
+        ;d1.w y1
+        ;d2.w x2
+        ;d3.w y2
+        ;d4.w Bytes pro Zeile
+        ;d5.w RGB-Farbwert
+        ;a1.l Adresse
+    */
+    uint16_t x1 = (uint16_t) r[0];
+    uint16_t y1 = (uint16_t) r[1];
+    uint16_t x2 = (uint16_t) r[2];
+    uint16_t y2 = (uint16_t) r[3];
+    uint16_t bl = (uint16_t) r[4];
+    uint32_t v = r[5];                  // colour value, host endian
+    uint32_t dst_addr = r[8 + 1];
+
+    bool bVideo = (dst_addr >= addr68kVideo);
+
+    if (bVideo)
+    {
+        //
+        // destination is host video memory in host-endian format
+        //
+
+        dst_addr -= addr68kVideo;
+        uint8_t *pl = hostVideoAddr + dst_addr + y1 * bl + (x1 << 2);   // line pointer in bytes
+        x2 -= x1;
+        y2 -= y1;
+        y2++;
+        while (y2)
+        {
+            uint32_t *p = (uint32_t *) pl;  // current line as word pointer
+            for (int x = x2; x >= 0; x--)
+            {
+                *p++ = v;
+            }
+            pl += bl;   // next line
+            y2--;
+        }
+
+        atomic_store(&gbAtariVideoBufChanged, true);
+    }
+    else
+    {
+        //
+        // destination is Atari memory in big-endian format
+        //
+
+        uint8_t *pl = addrOffset68k + dst_addr + y1 * bl + (x1 << 2);   // line pointer in bytes
+        x2 -= x1;
+        y2 -= y1;
+        y2++;
+        while (y2)
+        {
+            uint32_t *p = (uint32_t *) pl;  // current line as word pointer
+            for (int x = x2; x >= 0; x--)
+            {
+                *p++ = htobe32(v);
+            }
+            pl += bl;   // next line
+            y2--;
+        }
+    }
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: VDI call
+ *
+ * @param[in] params            parameter block (here unused)
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ * @return return value is ignored
+ *
+ ************************************************************************************************/
+uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
+{
+    (void) params;
+    uint32_t *r = m68k_get_regs_da();
+    const uint32_t *sp = (uint32_t *) (addrOffset68k + r[8 + 7]);
+    uint32_t fn = be32toh(sp[0]);
+    //DebugWarning2("(%u)", fn);      // function number on stack
+    //return 0;
+
+    switch (fn)
+    {
+        case 1:
+            fbox_solid32(r, addrOffset68k);
+            break;
+
+        case 2:
+            bitblt_expand32(r, addrOffset68k);
+            break;
+
+        case 3:
+            bitblt_solid32(r, addrOffset68k);
+            break;
+    }
+
+    return 0;
+}

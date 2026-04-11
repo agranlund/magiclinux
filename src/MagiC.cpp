@@ -35,6 +35,7 @@
 #include "MagiC.h"
 #include "MagiCSerial.h"
 #include "MagiCPrint.h"
+#include "HostVDI.h"
 #include "Atari.h"
 #include "volume_images.h"
 #include "network.h"
@@ -731,7 +732,7 @@ void CMagiC::initHostCallbacks(struct MacXSysHdr *pMacXSysHdr, CXCmd *pXCmd)
     setHostCallback(&pMacXSysHdr->MacSysX_exit,       AtariExit);
     setHostCallback(&pMacXSysHdr->MacSysX_debugout,   AtariDebugOut);
     setHostCallback(&pMacXSysHdr->MacSysX_error,      AtariError);
-    setHostCallback(&pMacXSysHdr->MacSysX_VDI,        AtariVdi);
+    setHostCallback(&pMacXSysHdr->MacSysX_VDI,        &CHostVDI::AtariVdi);
     setHostCallback(&pMacXSysHdr->MacSysX_prtouts,    &CMagiCPrint::AtariPrtOutS);
     setHostCallback(&pMacXSysHdr->MacSysX_serconf,    &CMagiCSerial::AtariSerConf);
     setHostCallback(&pMacXSysHdr->MacSysX_SerOpen,    &CMagiCSerial::AtariSerOpen);
@@ -3430,85 +3431,6 @@ uint32_t CMagiC::AtariError(uint32_t params, uint8_t *addrOffset68k)
 
     showAlert("The emulated system could not find a suitable video driver", "Review configuration file!");
     pTheMagiC->stopExec();    // fatal error for execution thread
-    return 0;
-}
-
-
-/** **********************************************************************************************
- *
- * @brief Emulator callback: VDI call
- *
- * @param[in] params            parameter block (here unused)
- * @param[in] addrOffset68k     host address of 68k memory
- *
- * @return return value is ignored
- *
- ************************************************************************************************/
-uint32_t CMagiC::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
-{
-    (void) params;
-    uint32_t *r = m68k_get_regs_da();
-    const uint32_t *sp = (uint32_t *) (addrOffset68k + r[8 + 7]);
-    uint32_t fn = be32toh(sp[0]);
-    DebugWarning2("() - dx = 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x",
-                    r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
-    DebugWarning2("() - ax = 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x",
-                    r[8 + 0], r[8 + 1], r[8 + 2], r[8 + 3], r[8 + 4], r[8 + 5], r[8 + 6], r[8 + 7]);
-    DebugWarning2("(%u)", fn);      // function number on stack
-
-    if (fn == 1)
-    {
-        /*
-            fbox_solid:
-            ;d0.w x1
-            ;d1.w y1
-            ;d2.w x2
-            ;d3.w y2
-            ;d4.w Bytes pro Zeile
-            ;d5.w RGB-Farbwert
-            ;a1.l Adresse
-        */
-        uint16_t x1 = (uint16_t) r[0];
-        uint16_t y1 = (uint16_t) r[1];
-        uint16_t x2 = (uint16_t) r[2];
-        uint16_t y2 = (uint16_t) r[3];
-        uint16_t bl = (uint16_t) r[4];
-        uint32_t v = r[5];
-        uint32_t dst_addr = r[8 + 1];
-
-        uint8_t *pl;
-        bool bVideo = (dst_addr >= addr68kVideo);
-        if (bVideo)
-        {
-            dst_addr -= addr68kVideo;
-            pl = hostVideoAddr;
-        }
-        else
-        {
-            pl = addrOffset68k;
-        }
-
-        pl += dst_addr + y1 * bl + (x1 << 2);   // line pointer in bytes
-        x2 -= x1;
-        y2 -= y1;
-        y2++;
-        while (y2)
-        {
-            uint32_t *p = (uint32_t *) pl;  // current line as word pointer
-            for (int x = x2; x >= 0; x--)
-            {
-                *p++ = v;
-            }
-            pl += bl;   // next line
-            y2--;
-        }
-
-        if (bVideo)
-        {
-            atomic_store(&gbAtariVideoBufChanged, true);
-        }
-    }
-
     return 0;
 }
 
