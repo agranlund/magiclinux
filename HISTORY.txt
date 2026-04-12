@@ -260,3 +260,7 @@ Some changes for 32-bit hosts, untested.
 Removed 32-bit target variant which directly calls host functions and methods via pointers
  instead of using a (slower) jump table via index.
 CHGRES tidy-up, resolution names now localised in resource file.
+
+2026-04-12
+
+Tried to avoid race condition on shutdown that sometimes caused a segfault.

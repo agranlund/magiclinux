@@ -1087,7 +1087,7 @@ void CMagiC::exit()
     CMagiCKeyboard::exit();
     if (mem68k != nullptr)
     {
-        free(mem68k);           // TODO: sometimes leads to segfault in mem_access_68k.cpp, when thread is not running, which it shall not
+        free(mem68k);
         mem68k = nullptr;
     }
     mem68kSize = 0;
