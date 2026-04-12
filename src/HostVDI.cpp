@@ -306,17 +306,30 @@ wk_owner				EQU	596						;.l Zeiger auf die Applikation, die zur WK gehört
 
 */
 
-#define WK_r_saddr   450
-#define WK_r_swidth  454
-#define WK_r_splanes 456
-#define WK_r_daddr   470
-#define WK_r_dwidth  474
-#define WK_r_dplanes 476
-#define WK_r_fgcol   490
-#define WK_r_bgcol   492
-#define WK_r_wmode   494
-#define WK_LENGTH    600
+#define WK_l_color      70
+#define WK_bitmap_addr  430
+#define WK_bitmap_width	434
+#define WK_bitmap_off_x	438
+#define WK_bitmap_off_y 440
+#define WK_r_saddr      450
+#define WK_r_swidth     454
+#define WK_r_splanes    456
+#define WK_r_daddr      470
+#define WK_r_dwidth     474
+#define WK_r_dplanes    476
+#define WK_r_fgcol      490
+#define WK_r_bgcol      492
+#define WK_r_wmode      494
+#define WK_LENGTH       600
 #define WK_f_saddr WK_LENGTH
+
+#if !defined(_v_bas_ad)
+#define _v_bas_ad               0x44e       // Pointer to video RAM (logical screen base)
+#endif
+#if !defined(LINE_A_BASE)
+#define LINE_A_BASE 0x2070      // aka MAGIX_110_BASE
+#define BYTES_LIN (LINE_A_BASE - 0x02)
+#endif
 
 
 /** **********************************************************************************************
@@ -1191,6 +1204,190 @@ void CHostVDI::fbox_solid32(uint32_t *r, uint8_t *addrOffset68k)
 
 /** **********************************************************************************************
  *
+ * @brief Emulator callback: VDI draws patterned horizontal line to 32 bits
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ ************************************************************************************************/
+void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
+{
+    uint16_t x1 = (uint16_t) r[0];
+    uint16_t y  = (uint16_t) r[1];
+    uint16_t x2 = (uint16_t) r[2];
+    uint16_t pattern = (uint16_t) r[6];
+    uint16_t wmode   = (uint16_t) r[7];
+    uint32_t wrkstn  = r[8 + 6];
+
+    const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
+    const uint32_t c_palette = WK_f_saddr + PATTERN_LENGTH;
+    uint16_t col_index = getAtariBE16(addrOffset68k + wrkstn + WK_l_color);
+    uint32_t col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (col_index << 2));
+
+    uint32_t dst_bitmap;
+    uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_width);
+    if (dst_bitmap_width_bytes == 0)
+    {
+        // screen (host-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + _v_bas_ad);
+        dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + BYTES_LIN);
+    }
+    else
+    {
+        // offscreen bitmap (big-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + wrkstn + WK_bitmap_addr);
+        uint16_t bitmap_off_x = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_x);
+        uint16_t bitmap_off_y = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_y);
+        x1 -= bitmap_off_x;
+        x2 -= bitmap_off_x;
+        y -= bitmap_off_y;
+    }
+
+    DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, pat 0x%04x, col 0x%08x", dst_bitmap, x1, y, x2, y, wmode, pattern, col);
+
+    bool bVideo = (dst_bitmap >= addr68kVideo);
+    if (bVideo)
+    {
+        dst_bitmap -= addr68kVideo;
+        uint8_t *pl = hostVideoAddr + dst_bitmap + y * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+        uint32_t *ppixel = (uint32_t *) pl;
+
+        if ((wmode == 0) && (pattern == 0xffff))
+        {
+            // solid line
+            for (unsigned x = x1; x <= x2; x++)
+            {
+                *ppixel++ = col;
+            }
+        }
+        else
+        {
+            // rotate left pattern by (x1 & 15)
+            unsigned n = x1 & 15;
+            pattern = (pattern << n) | (pattern >> (16 - n));
+            DebugWarning2("() - NOT IMPLEMENTED");
+        }
+
+        atomic_store(&gbAtariVideoBufChanged, true);
+    }
+    else
+    {
+        uint8_t *pl = addrOffset68k + dst_bitmap + y * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+        uint32_t *ppixel = (uint32_t *) pl;
+
+        if ((wmode == 0) && (pattern == 0xffff))
+        {
+            // solid line
+            for (unsigned x = x1; x <= x2; x++)
+            {
+                *ppixel++ = htobe32(col);
+            }
+        }
+        else
+        {
+            // rotate left pattern by (x1 & 15)
+            unsigned n = x1 & 15;
+            pattern = (pattern << n) | (pattern >> (16 - n));
+            DebugWarning2("() - NOT IMPLEMENTED");
+        }
+    }
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: VDI draws patterned horizontal line to 32 bits
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ ************************************************************************************************/
+void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
+{
+    uint16_t x  = (uint16_t) r[0];
+    uint16_t y1 = (uint16_t) r[1];
+    uint16_t y2 = (uint16_t) r[3];
+    uint16_t pattern = (uint16_t) r[6];
+    uint16_t wmode   = (uint16_t) r[7];
+    uint32_t wrkstn  = r[8 + 6];
+
+    const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
+    const uint32_t c_palette = WK_f_saddr + PATTERN_LENGTH;
+    uint16_t col_index = getAtariBE16(addrOffset68k + wrkstn + WK_l_color);
+    uint32_t col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (col_index << 2));
+
+    uint32_t dst_bitmap;
+    uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_width);
+    if (dst_bitmap_width_bytes == 0)
+    {
+        // screen (host-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + _v_bas_ad);
+        dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + BYTES_LIN);
+    }
+    else
+    {
+        // offscreen bitmap (big-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + wrkstn + WK_bitmap_addr);
+        uint16_t bitmap_off_x = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_x);
+        uint16_t bitmap_off_y = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_y);
+        x -= bitmap_off_x;
+        y1 -= bitmap_off_y;
+        y2 -= bitmap_off_y;
+    }
+
+    DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, pat 0x%04x, col 0x%08x", dst_bitmap, x, y1, x, y2, wmode, pattern, col);
+
+    bool bVideo = (dst_bitmap >= addr68kVideo);
+    if (bVideo)
+    {
+        dst_bitmap -= addr68kVideo;
+        uint8_t *pl = hostVideoAddr + dst_bitmap + y1 * dst_bitmap_width_bytes + (x << 2);   // line pointer in bytes
+        uint32_t *ppixel = (uint32_t *) pl;
+
+        if ((wmode == 0) && (pattern == 0xffff))
+        {
+            // solid line
+            for (unsigned y = y1; y <= y2; y++)
+            {
+                *ppixel = col;
+                ppixel += (dst_bitmap_width_bytes >> 2);
+            }
+        }
+        else
+        {
+            DebugWarning2("() - NOT IMPLEMENTED");
+        }
+
+        atomic_store(&gbAtariVideoBufChanged, true);
+    }
+    else
+    {
+        uint8_t *pl = addrOffset68k + dst_bitmap + y1 * dst_bitmap_width_bytes + (x << 2);   // line pointer in bytes
+        uint32_t *ppixel = (uint32_t *) pl;
+
+        if ((wmode == 0) && (pattern == 0xffff))
+        {
+            // solid line
+            for (unsigned y = y1; y <= y2; y++)
+            {
+                *ppixel++ = htobe32(col);
+                ppixel += (dst_bitmap_width_bytes >> 2);
+            }
+        }
+        else
+        {
+            DebugWarning2("() - NOT IMPLEMENTED");
+        }
+    }
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Emulator callback: VDI call
  *
  * @param[in] params            parameter block (here unused)
@@ -1220,6 +1417,14 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
 
         case 3:
             bitblt_solid32(r, addrOffset68k);
+            break;
+
+        case 4:
+            hline32(r, addrOffset68k);
+            break;
+
+        case 5:
+            vline32(r, addrOffset68k);
             break;
     }
 
