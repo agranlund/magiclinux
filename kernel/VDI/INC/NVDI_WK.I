@@ -118,7 +118,7 @@ f_interior			EQU	192						;.w Flltyp
 f_style				EQU	194						;.w Musterindex
 f_perimeter 		EQU	196						;.w Flag fr Umrahmung
 f_pointer			EQU	198						;.l Zeiger aufs aktuelle Fllmuster
-f_planes 			EQU	202						;.w Planeanzahl des eingestellten Musters
+f_planes 			EQU	202						;.w Plane-Anzahl des eingestellten Musters
 f_fill0				EQU	204						;.l Zeiger auf ein weies Fllmuster
 f_fill1				EQU	208						;.l Zeiger auf ein vollfl„chiges Fllmuster
 f_fill2				EQU	212						;.l Zeiger auf Graumuster (das erste Muster mit Index 0 ist nicht einstellbar!)

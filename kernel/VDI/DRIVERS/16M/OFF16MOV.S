@@ -1124,7 +1124,7 @@ set_pixel_line:	add.l		d1,a0
 						;horizontale Linie'
 
 
-;horizontalen Linie mit Fllmuster ohne Clipping zeichnen
+;horizontale Linie mit Fllmuster ohne Clipping zeichnen
 ;Vorgaben:
 ;d0-d2/d4-d7/a1 drfen ver„ndert werden
 ;Eingaben:
@@ -1135,39 +1135,39 @@ set_pixel_line:	add.l		d1,a0
 ;a6.l Zeiger auf die Workstation
 ;Ausgaben:
 ;-
-fline:				tst.w		f_planes(a6)
-						beq.s		fline_mono_pat
+fline:				tst.w		f_planes(a6)		; number of planes for current fill pattern
+						beq.s		fline_mono_pat		; current fill pattern is monochrome
 
 						move.l	a0,-(sp)
 
-						movea.l	f_pointer(a6),a0
+						movea.l	f_pointer(a6),a0	; current fill pattern (16 * 16 pixels, each 32-bit)
 						moveq 	#15,d4
-						and.w 	d1,d4
-						lsl.w		#6,d4
+						and.w 	d1,d4					; pattern is bitmap with 16 lines (0..15)
+						lsl.w		#6,d4					; pattern has 16 columns with 4 bytes each -> 64 bytes
 						adda.w	d4,a0				;Zeiger auf die Musterzeile
 
 						move.w	BYTES_LIN.w,d4	;Bytes pro Zeile
 						movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
 
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
-						beq.s 	fline_laddr
+						beq.s 	fline_laddr			; nein
 
 						lea		bitmap_off_x(a6),a1
-						sub.w		(a1),d0			;bitmap_off_x: horizontale Verschiebung des Ursprungs
-						sub.w		(a1)+,d2			;bitmap_off_x: horizontale Verschiebung des Ursprungs
-						sub.w		(a1),d1			;bitmap_off_y: vertikale Verschiebung des Ursprungs
+						sub.w		(a1),d0			;d0 = x1 - bitmap_off_x: horizontale Verschiebung des Ursprungs
+						sub.w		(a1)+,d2			;d2 = x2 - bitmap_off_x: horizontale Verschiebung des Ursprungs
+						sub.w		(a1),d1			;d1 = y - bitmap_off_y: vertikale Verschiebung des Ursprungs
 
 						move.w	bitmap_width(a6),d4	;Bytes pro Zeile
 						movea.l	bitmap_addr(a6),a1	;Adresse der Bitmap
 
-fline_laddr:		sub.w 	d0,d2 			;dx
+fline_laddr:		sub.w 	d0,d2 			;dx (x2 - x1)
 						add.w		d0,d0
 						add.w		d0,d0				;Abstand vom Zeilenanfang in Bytes
-						mulu		d4,d1
+						mulu		d4,d1				; y offset in bytes, i.e. start of bitmap line
 						ext.l		d0
 						add.l		d0,d1				;Zieladresse
 
-						moveq 	#64,d7			;Abstand identischer Punkte des Musters
+						moveq 	#64,d7			;Abstand identischer Punkte des Musters: 16
 
 						moveq 	#15,d6			;Punktez„hler frs Muster
 						cmp.w 	d6,d2 			;mindestens 16 Punkte zeichnen?
@@ -1177,8 +1177,8 @@ fline_laddr:		sub.w 	d0,d2 			;dx
 						* „užere Schleife
 
 fline_color:		moveq		#63,d0
-						and.w		d1,d0
-						move.l	0(a0,d0.w),d5
+						and.w		d1,d0					; get bits 2,3,4,5 of dest address (bits 0 and 1 are zero)
+						move.l	0(a0,d0.w),d5		; select correct column (0..15) of pattern bitmap line
 
 						move.w	d2,d4
 						lsr.w 	#4,d4
@@ -1196,19 +1196,21 @@ fline_color_loop:	move.l	d5,(a1)
 						move.l	(sp)+,a0
 fline_exit:			rts
 
-fline_mono_pat:	movea.l	f_pointer(a6),a1
+						* monochromes Fllmuster, im wesentlichen behandeln wie hline
+
+fline_mono_pat:	movea.l	f_pointer(a6),a1		; current fill pattern (16 * 16 pixels, each one-bit)
 						moveq 	#15,d4
 						and.w 	d1,d4
-						add.w 	d4,d4
-						move.w	0(a1,d4.w),d6	;Linienmuster
+						add.w 	d4,d4						; pattern has 16 columns with 1 bytes each -> 2 bytes
+						move.w	0(a1,d4.w),d6	;Linienmuster fr alle 16 Spalten
 						lea		c_palette(a6),a1
 						move.w	f_color(a6),d5
 						add.w 	d5,d5
 						add.w 	d5,d5
-						move.l	0(a1,d5.w),d5	;RGB-Farbwert
+						move.l	0(a1,d5.w),d5	;d5 = RGB-Farbwert
 
 						tst.w 	bitmap_width(a6)	;Off-Screen-Bitmap?
-						beq.s 	hline_screen
+						beq.s 	hline_screen		;nein, Bildschirm
 
 						lea		bitmap_off_x(a6),a1
 						sub.w		(a1),d0			;bitmap_off_x: horizontale Verschiebung des Ursprungs
@@ -1219,90 +1221,101 @@ fline_mono_pat:	movea.l	f_pointer(a6),a1
 						muls		bitmap_width(a6),d1
 						bra.s 	hline_laddr
 
-;horizontalen Linie ohne Clipping zeichnen
+;horizontale Linie ohne Clipping zeichnen
 ;Vorgaben:
 ;d0-d2/d4-d7/a1 drfen ver„ndert werden
 ;Eingaben
 ;d0.w x1
 ;d1.w y
 ;d2.w x2
-;d6.w Linienstil
+;d6.w Linienstil (16-bit pattern, highest bit for leftmost pixel)
 ;d7.w Schreibmodus
 ;a6.l Zeiger auf die Workstation
 ;Ausgaben:
 ;-
 hline:				lea		c_palette(a6),a1
-						move.w	l_color(a6),d5
+						move.w	l_color(a6),d5			; colour index for drawing lines
 						add.w 	d5,d5
 						add.w 	d5,d5
-						move.l	0(a1,d5.w),d5	;RGB-Farbwert
+						move.l	0(a1,d5.w),d5	;d5 = RGB-Farbwert
 
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
-						beq.s 	hline_screen
-						lea		bitmap_off_x(a6),a1
-						sub.w		(a1),d0			;bitmap_off_x: horizontale Verschiebung des Ursprungs
-						sub.w		(a1)+,d2			;bitmap_off_x: horizontale Verschiebung des Ursprungs
-						sub.w		(a1),d1			;bitmap_off_y: vertikale Verschiebung des Ursprungs
+						beq.s 	hline_screen			; screen
+						lea		bitmap_off_x(a6),a1	; offscreen
+						sub.w		(a1),d0			;x1 - bitmap_off_x: horizontale Verschiebung des Ursprungs
+						sub.w		(a1)+,d2			;x2 - bitmap_off_x: horizontale Verschiebung des Ursprungs
+						sub.w		(a1),d1			;y  - bitmap_off_y: vertikale Verschiebung des Ursprungs
 						movea.l	bitmap_addr(a6),a1 ;Adresse der Bitmap
-						muls		bitmap_width(a6),d1
+						muls		bitmap_width(a6),d1	; y * bitmap_width
 						bra.s 	hline_laddr
-hline_screen:		movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
-						muls		BYTES_LIN.w,d1
+hline_screen:		movea.l	v_bas_ad.w,a1			;Adresse des Bildschirms
+						muls		BYTES_LIN.w,d1			; y * screen_width_bytes
 hline_laddr:		move.w	d0,d4
 						add.w 	d4,d4
-						add.w 	d4,d4
-						adda.l	d1,a1
+						add.w 	d4,d4						; x1 * 4 wegen 32 bits pro Pixel
+						adda.l	d1,a1						; add y offset in bytes
 						adda.w	d4,a1 			;Zieladresse
 
-						sub.w 	d0,d2 			;dx
+						sub.w 	d0,d2 			; x2 - x1 -> dx
 						and.w 	#15,d0
-						rol.w 	d0,d6 			;Linienmuster rotieren
+						rol.w 	d0,d6 			;Linienmuster rotieren entsprechend Position von x1
 
 						add.w 	d7,d7
 						move.w	hline_tab(pc,d7.w),d7
 						jmp		hline_tab(pc,d7.w)
 
-hline_exit: 		rts
-hline_tab:			DC.W hline_replace-hline_tab
-						DC.W hline_trans-hline_tab
-						DC.W hline_eor-hline_tab
-						DC.W hline_rev_trans-hline_tab
+hline_tab:			DC.W hline_replace-hline_tab			; replace mode
+						DC.W hline_trans-hline_tab				; transparent mode
+						DC.W hline_eor-hline_tab				; XOR mode
+						DC.W hline_rev_trans-hline_tab		; erase mode
 
+						*
+						* hline, mode 1: replace pixels either with fg or bg colour
+						*
 
 hline_replace: 	cmp.w 	#$ffff,d6
 						beq		hline_solid
 
 						move.l	a3,-(sp)
 
-						moveq 	#64,d1			;Abstand identischer Punkte des Musters
+						moveq 	#64,d1			;Abstand identischer Punkte des Musters: 16 Pixel
 
 						moveq 	#15,d0			;Punktez„hler frs Muster
 						cmp.w 	d0,d2 			;mindestens 16 Punkte zeichnen?
 						bge.s 	hline_repl_loop
 						move.w	d2,d0
 
-hline_repl_loop:	add.w 	d6,d6 			;Punkt gesetzt?
+hline_repl_loop:	add.w 	d6,d6 			;Punkt gesetzt? Bit 15 -> Carry Flag
 						scc		d7
 						ext.w 	d7
-						ext.l 	d7
-						or.l		d5,d7
+						ext.l 	d7					;not set -> no carry -> d7 = -1, otherwise 0
+						or.l		d5,d7				;not set -> d7 = -1, otherwise line colour RGB
 
-						move.w	d2,d4
-						lsr.w 	#4,d4
+						move.w	d2,d4				; line length (minus one?), i.e. x2-x1
+						lsr.w 	#4,d4				; d4 = full 16-pixel chunks
 
-						movea.l	a1,a3
+						movea.l	a1,a3				; bitmap destination address
 
-hline_repl_set:	move.l	d7,(a3)
-						adda.w	d1,a3
-						dbra		d4,hline_repl_set
+hline_repl_set:	move.l	d7,(a3)			; store either WHITE or line colour, depending on pattern bit
+						adda.w	d1,a3				; next pixel with same pattern bit, 16 pixels away
+						dbra		d4,hline_repl_set	; loop through all destination pixels with same pattern bit
 
-						addq.l	#4,a1
-						subq.w	#1,d2
+						addq.l	#4,a1				; next pixel with next pattern bit
+						subq.w	#1,d2				; countdown for pixels to draw
 						dbra		d0,hline_repl_loop
 						movea.l	(sp)+,a3
 						rts
 
+						*
+						* hline, mode 4: leave fg, write bg
+						*
+
 hline_rev_trans:	not.w 	d6
+
+						*
+						* hline, mode 2: only write fg, leave bg
+						*
+
 hline_trans:		cmp.w 	#$ffff,d6
 						beq		hline_solid
 
@@ -1342,6 +1355,10 @@ hline_grow_loop:	not.l 	(a1)+
 						addq.l	#4,a1
 						dbra		d2,hline_grow_loop
 						rts
+
+						*
+						* hline, mode 3: invert fg, leave bg
+						*
 
 hline_eor:			cmp.w 	#$aaaa,d6
 						beq.s 	hline_eor_grow
@@ -1425,7 +1442,16 @@ vline_tab:			DC.W vline_replace-vline_tab
 						DC.W vline_eor-vline_tab
 						DC.W vline_rev_trans-vline_tab
 
+						*
+						* vline, mode 4: leave fg, write bg
+						*
+
 vline_rev_trans:	not.w 	d6
+
+						*
+						* vline, mode 2: only write fg, leave bg
+						*
+
 vline_trans:		move.w	d5,-(sp)
 						lsl.l 	#4,d5 			;Abstand identischer Punkte des Musters
 
@@ -1473,6 +1499,10 @@ vloop_eor_grow:	not.l 	(a1)
 						dbra		d3,vloop_eor_grow
 						rts
 
+						*
+						* vline, mode 3: invert fg, leave bg
+						*
+
 vline_eor:			cmp.w 	#$aaaa,d6
 						beq.s 	vline_eor_grow
 						cmp.w 	#$5555,d6
@@ -1512,6 +1542,10 @@ vline_eor_next:	movea.l	d2,a1
 						dbra		d0,vline_eor_loop
 						addq.l	#2,sp
 						rts
+
+						*
+						* vline, mode 1: replace pixels either with fg or bg colour
+						*
 
 vline_replace: 	cmp.w 	#$ffff,d6
 						beq		vline_solid
@@ -2856,7 +2890,7 @@ ENDIF
 						add.w 	d4,d4				; width * 4, because of 32 bits per pixel
 						adda.w	d4,a4 			;Quell-Endadresse, d.h. letzter Pixel
 						lsr.w 	#2,d4				; restore d4
-						
+
 						* destination after source, but no overlap -> prefer incremental
 
 						cmpa.l	a1,a4 			;Quell-Endadresse < Zieladresse?
