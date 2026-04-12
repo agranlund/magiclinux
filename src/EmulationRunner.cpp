@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1990-2025 Andreas Kromke, andreas.kromke@gmail.com
+ * Copyright (C) 1990-2026 Andreas Kromke, andreas.kromke@gmail.com
  *
  * This program is free software; you can redistribute it or
  * modify it under the terms of the GNU General Public License
@@ -127,6 +127,8 @@ int EmulationRunner::init(void)
  *
  * @brief Cleanup, removes SDL timer and quits SDL
  *
+ * @param[in]  bCloseWindow     is false for resolution change and true for shutdown
+ *
  ************************************************************************************************/
 void EmulationRunner::exit(bool bCloseWindow)
 {
@@ -253,7 +255,9 @@ int EmulationRunner::OpenWindow(void)
         return 0;
     }
     else
+    {
         return 1;
+    }
 }
 
 
@@ -961,6 +965,8 @@ void EmulationRunner::EmulatorWindowUpdate(void)
 /** **********************************************************************************************
  *
  * @brief Short-life thread to create and start emulator thread in CMagiC object
+ *
+ * @param[in] param         mandatory thread parameter, here unused
  *
  * @return The return value is always zero
  *
