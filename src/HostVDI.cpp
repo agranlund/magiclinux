@@ -22,6 +22,7 @@
 *
 */
 
+#include <sys/param.h>
 #include "config.h"
 #include "emulation_globals.h"
 #include "Debug.h"
@@ -1222,7 +1223,8 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
     const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
     const uint32_t c_palette = WK_f_saddr + PATTERN_LENGTH;
     uint16_t col_index = getAtariBE16(addrOffset68k + wrkstn + WK_l_color);
-    uint32_t col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (col_index << 2));
+    uint32_t fg_col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (col_index << 2));
+    uint32_t bg_col = 0xffffffff;       // full white
 
     uint32_t dst_bitmap;
     uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_width);
@@ -1245,53 +1247,125 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
         y -= bitmap_off_y;
     }
 
-    DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, pat 0x%04x, col 0x%08x", dst_bitmap, x1, y, x2, y, wmode, pattern, col);
+    DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, pat 0x%04x, col 0x%08x", dst_bitmap, x1, y, x2, y, wmode, pattern, fg_col);
 
+    if ((wmode == 1) && (pattern == 0xffff))
+    {
+        wmode = 0;      // transparent and all bits set is solid
+    }
+
+    /*
+    * Distinguish screen and offscreen buffer and early handle simple lines
+    */
+
+    uint32_t *ppixel;
     bool bVideo = (dst_bitmap >= addr68kVideo);
     if (bVideo)
     {
         dst_bitmap -= addr68kVideo;
         uint8_t *pl = hostVideoAddr + dst_bitmap + y * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
-        uint32_t *ppixel = (uint32_t *) pl;
+        ppixel = (uint32_t *) pl;
 
         if ((wmode == 0) && (pattern == 0xffff))
         {
             // solid line
             for (unsigned x = x1; x <= x2; x++)
             {
-                *ppixel++ = col;
+                *ppixel++ = fg_col;
             }
-        }
-        else
-        {
-            // rotate left pattern by (x1 & 15)
-            unsigned n = x1 & 15;
-            pattern = (pattern << n) | (pattern >> (16 - n));
-            DebugWarning2("() - NOT IMPLEMENTED");
-        }
 
-        atomic_store(&gbAtariVideoBufChanged, true);
+            atomic_store(&gbAtariVideoBufChanged, true);
+            return;
+        }
     }
     else
     {
         uint8_t *pl = addrOffset68k + dst_bitmap + y * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
         uint32_t *ppixel = (uint32_t *) pl;
+        fg_col = htobe32(fg_col);     // offscreen bitmap is organised as big endian
 
         if ((wmode == 0) && (pattern == 0xffff))
         {
             // solid line
             for (unsigned x = x1; x <= x2; x++)
             {
-                *ppixel++ = htobe32(col);
+                *ppixel++ = fg_col;
             }
+            return;
         }
-        else
+    }
+
+    /*
+    * write-mode simplifications
+    */
+
+    if (wmode == 3)
+    {
+        pattern = ~pattern;
+        wmode = 1;
+    }
+
+    // rotate left pattern by (x1 & 15)
+    unsigned n = x1 & 15;
+    pattern = (pattern << n) | (pattern >> (16 - n));
+    DebugWarning2("() - rotated pattern = 0x%04x", pattern);
+
+    //
+    // outer loop: pattern bit 0..15
+    //
+
+    x2 -= x1;
+    x1 = 0;
+    unsigned count = MIN(16, x2 + 1);
+    do
+    {
+        bool set = pattern & 0x8000;
+
+        //
+        // inner loop: pixels with same pattern bit, distance 16 pixels
+        //
+
+        int x = 0;
+        do
         {
-            // rotate left pattern by (x1 & 15)
-            unsigned n = x1 & 15;
-            pattern = (pattern << n) | (pattern >> (16 - n));
-            DebugWarning2("() - NOT IMPLEMENTED");
-        }
+            DebugWarning2("() - x = %u, bit %u", x, set);
+            switch(wmode)
+            {
+                // replace mode
+                case 0:
+                    ppixel[x] = (set) ? fg_col : bg_col;
+                    break;
+
+                // transparent mode
+                case 1:
+                    if (set)
+                    {
+                        ppixel[x] = fg_col;
+                    }
+                    break;
+
+                // invert mode
+                case 2:
+                    if (set)
+                    {
+                        ppixel[x] = ~ppixel[x];
+                    }
+                    break;
+            }
+
+            x += 16;
+        } while (x <= (x2 - x1));
+
+        x1++;
+        ppixel++;
+        pattern <<= 1;
+        count--;
+    } while (count);
+
+
+    if (bVideo)
+    {
+        atomic_store(&gbAtariVideoBufChanged, true);
     }
 }
 
