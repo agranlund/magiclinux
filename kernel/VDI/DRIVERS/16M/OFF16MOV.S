@@ -1233,7 +1233,18 @@ fline_mono_pat:	movea.l	f_pointer(a6),a1		; current fill pattern (16 * 16 pixels
 ;a6.l Zeiger auf die Workstation
 ;Ausgaben:
 ;-
-hline:				lea		c_palette(a6),a1
+hline:
+	IF ENABLE_HOSTCALL
+						move.l	a0,-(sp)
+						move.l	magic_syshdr(pc),a0
+						move.l	#4,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						move.l	(sp)+,a0
+						rts
+	ENDIF
+						lea		c_palette(a6),a1
 						move.w	l_color(a6),d5			; colour index for drawing lines
 						add.w 	d5,d5
 						add.w 	d5,d5
@@ -1409,7 +1420,18 @@ hline_solid:		move.l	d5,(a1)+
 ;a6.l Zeiger auf die Workstation
 ;Ausgaben
 ;d0-d7/a1 werden zerst”rt
-vline:				sub.w 	d1,d3 			;Z„hler
+vline:
+	IF ENABLE_HOSTCALL
+						move.l	a0,-(sp)
+						move.l	magic_syshdr(pc),a0
+						move.l	#5,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						move.l	(sp)+,a0
+						rts
+	ENDIF
+						sub.w 	d1,d3 			;Z„hler
 
 ;Startadresse berechnen
 vline_saddr:		lea		c_palette(a6),a1
