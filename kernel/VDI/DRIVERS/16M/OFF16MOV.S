@@ -566,20 +566,20 @@ get_col_rgb_mot:	lea		1(a0,d0.w),a0
 						move.w	0(a1,d2.w),d2	;Blau-IntensitÑt in Promille
 						rts
 
-;Muster setzen
+;Muster setzen (16 x 16 Pixel, 32-Bit oder monochrom)
 ;Vorgaben:
 ;Register d0/a0-a1 kînnen verÑndert werden
 ;Eingaben:
-;d0.w Wortanzahl
+;d0.w Wortanzahl (from n_intin)
 ;a0.l Zeiger auf das FÅllmuster
 ;a1.l Zeiger auf die Zieladresse
 ;a6.l Workstation
 ;Ausgaben:
 ;d0.w Planeanzahl - 1
-set_pattern:		cmp.w 	#16,d0			;farbiges FÅllmuster?
-						bne.s 	set_pattern_col
+set_pattern:		cmp.w 	#16,d0				; monochrome pattern (16 x 16 bit)?
+						bne.s 	set_pattern_col	; no, colour pattern
 						REPT 8
-						move.l	(a0)+,(a1)+
+						move.l	(a0)+,(a1)+			; copy monochrome pattern
 						ENDM
 						moveq		#0,d0				;FÅllmuster mit nur einer Ebene
 						rts
@@ -1135,7 +1135,7 @@ set_pixel_line:	add.l		d1,a0
 ;a6.l Zeiger auf die Workstation
 ;Ausgaben:
 ;-
-fline:				tst.w		f_planes(a6)		; number of planes for current fill pattern
+fline:				tst.w		f_planes(a6)		; number of planes for current fill pattern (0 or 31)
 						beq.s		fline_mono_pat		; current fill pattern is monochrome
 
 						move.l	a0,-(sp)
@@ -1919,15 +1919,15 @@ fbox_sld_sexit:	rts
 ;Ausgaben
 ;-
 fbox:					lea		c_palette(a6),a0
-						move.w	f_color(a6),d5
+						move.w	f_color(a6),d5		; fill colour index
 						add.w 	d5,d5
 						add.w 	d5,d5
-						move.l	0(a0,d5.w),d5	;RGB-Farbwert
+						move.l	0(a0,d5.w),d5	;RGB-Farbwert (fill colour value)
 
 						movea.l	v_bas_ad.w,a1	;Bildadresse
 						move.w	BYTES_LIN.w,d4 ;Bytes pro Zeile
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
-						beq.s 	fbox_universal
+						beq.s 	fbox_universal	; nein
 
 						lea		bitmap_off_x(a6),a1
 						sub.w		(a1),d0			;bitmap_off_x: horizontale Verschiebung des Ursprungs
@@ -1937,18 +1937,19 @@ fbox:					lea		c_palette(a6),a0
 						movea.l	bitmap_addr(a6),a1 ;Adresse der Bitmap
 						move.w	bitmap_width(a6),d4 ;Bytes pro Zeile
 
-fbox_universal:	move.w	f_interior(a6),d6
-						move.w	wr_mode(a6),d7
-						bne.s 	fbox_buffer
+fbox_universal:	move.w	f_interior(a6),d6		; fill mode: hollow, solid, pattern, hatch, user
+						move.w	wr_mode(a6),d7		; write mode: replace, trans, xor, erase
+						bne.s 	fbox_buffer			; write mode is not MD_REPLACE
 
+						; draw rectangle in mode MD_REPLACE
 						tst.w 	f_color(a6)
-						beq		fbox_solid
+						beq		fbox_solid			; white pattern or white solid is the same
 						cmpi.w	#F_SOLID,f_interior(a6)
-						beq		fbox_solid
+						beq		fbox_solid			; solid, not pattern
 						cmpi.w	#F_PATTERN,f_interior(a6)
-						bne.s 	fbox_buffer
+						bne.s 	fbox_buffer			; pattern, not solid
 						cmpi.w	#8,f_style(a6)
-						beq		fbox_solid
+						beq		fbox_solid			; pattern 8 is also solid
 
 
 cnt					EQU 0
@@ -1972,49 +1973,58 @@ loadstack			EQU 28
 ;d5.l
 ;d7.w
 ;a1.l
-fbox_buffer:		movea.l	f_pointer(a6),a4 ;Zeiger aufs FÅllmuster
+fbox_buffer:		movea.l	f_pointer(a6),a4 ;Zeiger aufs FÅllmuster (16 x 16 pixel, monochrome or 32-bit)
 
 						movea.l	buffer_addr(a6),a0 ;Bufferadresse
-						sub.w 	d1,d3 			;ZeilenzÑhler in d3
+						sub.w 	d1,d3 			; y1, ZeilenzÑhler in d3
 						move.w	d4,d6
-						ext.l 	d6
+						ext.l 	d6					; Bytes pro Zeile
 
 						muls		d1,d4
 						adda.l	d4,a1 			;Zeilenadresse
-						move.w	d0,d4
+						move.w	d0,d4				; x1
 						add.w 	d4,d4
 						add.w 	d4,d4
 						adda.w	d4,a1 			;Langwortadresse
 
 						tst.w 	d7 				;REPLACE?
-						bne		fbox_eor
+						bne		fbox_eor			; nein
+
+						*
+						* fbox in wrmode 1: MD_REPLACE
+						*
 
 						lea		-loadstack(sp),sp
-						move.w	d6,next_line(sp)
+						move.w	d6,next_line(sp)	; bytes per line
 
 						moveq 	#$fffffff0,d4
-						and.w 	d2,d4
-						sub.w 	d0,d4
+						and.w 	d2,d4				; d4 = x2 & 0xfffffff0
+						sub.w 	d0,d4				; d4 = (x2 & 0xfffffff0) - x1
 						add.w 	d4,d4
-						add.w 	d4,d4
+						add.w 	d4,d4				; * 4 (because of four bytes per pixel)
 						lsl.l 	#4,d6 			;Bytes pro 16 Zeilen
 						ext.l 	d4
-						sub.l 	d4,d6
+						sub.l 	d4,d6				; (4 * bytes_lin) - 4 * ((x2 & 0xfffffff0) - x1)
 						move.l	d6,next_line16(sp) ;Abstand zu 17. Zeile
 
 						movea.l	a0,a5 			;Bufferadresse
 
 						moveq 	#31,d6
-						add.w		bitmap_off_y(a6),d1	;vertikale Verschiebung berÅcksichtigen
+						add.w		bitmap_off_y(a6),d1	;y1: vertikale Verschiebung berÅcksichtigen
 						add.w 	d1,d1
 
-						tst.w		f_planes(a6)		;Farbmuster?
-						beq		fbox_repl_mono
+						tst.w		f_planes(a6)		; number of planes for current pattern (0 or 31)
+						beq		fbox_repl_mono		; none, i.e. monochrome
+
+						*
+						* fbox in wrmode 1: MD_REPLACE
+						* colour pattern (colour pattern is always user-defined and always 32-bit)
+						*
 
 						and.w 	d6,d1 			;y1 & 15
 						beq.s 	fbox_repl_cfill2
 
-						move.l	a4,a3
+						move.l	a4,a3				; a3 = fill pattern
 
 						move.w	d1,d5
 						eor.w		d6,d5
@@ -2026,16 +2036,21 @@ fbox_buffer:		movea.l	f_pointer(a6),a4 ;Zeiger aufs FÅllmuster
 fbox_repl_cfill1:	REPT		8
 						move.l	(a3)+,(a5)+
 						ENDM
-						dbra		d5,fbox_repl_cfill1
+						dbra		d5,fbox_repl_cfill1	; copy from fill pattern to buffer
 
 fbox_repl_cfill2:	REPT		8
-						move.l	(a4)+,(a5)+
+						move.l	(a4)+,(a5)+				; copy from fill pattern to buffer
 						ENDM
 						dbra		d6,fbox_repl_cfill2
 
 						bra		fbox_repl_x2
 
-fbox_repl_mono:	lea		expand_tab(pc),a6
+						*
+						* fbox in wrmode 1: MD_REPLACE
+						* monochrome pattern
+						*
+
+fbox_repl_mono:	lea		expand_tab(pc),a6		; table with 32 * 256 bytes
 						and.w 	d6,d1 			;y1 & 15
 						beq.s 	fbox_repl_fill2
 
@@ -2066,6 +2081,11 @@ fbox_repl_fill2:	moveq 	#0,d7
 						move.l	d7,(a5)+
 						ENDM
 						dbra		d6,fbox_repl_fill2
+
+						*
+						* fbox in wrmode 1: MD_REPLACE
+						* colour or monochrome pattern (common part)
+						*
 
 fbox_repl_x2:		move.w	d2,d6 			;x2
 						lsr.w 	#4,d2 			;x2 / 16
@@ -2252,6 +2272,11 @@ fbox_repl_shrt2:	REPT 15
 fbox_eor:			subq.w	#EX_OR-REPLACE,d7
 						blt		fbox_trans		;TRANSPARENT?
 						bne		fbox_rev_trans ;REVERS TRANSPARENT?
+
+						*
+						* fbox in wrmode 3: MD_XOR
+						*
+
 						move.w	f_interior(a6),d7
 						beq		fbox_eor_exit	;leer?
 						subq.w	#F_SOLID,d7 	;voll?
@@ -2387,6 +2412,10 @@ fbox_not_next: 	adda.w	d6,a1 			;nÑchste Zeile
 						dbra		d3,fbox_not_bloop
 						rts
 
+						*
+						* fbox in wrmode 4: MD_ERASE (reverse transparent)
+						*
+
 fbox_rev_trans:	sub.w 	d0,d2 			;dx
 
 						move.w	d6,-(sp)
@@ -2421,6 +2450,10 @@ fbox_rtr_fill2:	move.w	(a4)+,d1
 						dbra		d6,fbox_rtr_fill2
 
 						bra.s 	fbox_tr_color
+
+						*
+						* fbox in wrmode 2: MD_TRANS
+						*
 
 fbox_trans: 		sub.w 	d0,d2 			;dx
 
@@ -3630,7 +3663,7 @@ scale_blt_err:		lea	SCALE_STACK+4(sp),sp
 ;Vorgaben:
 ;Register d0-d7/a0-a5 kînnen verÑndert werden
 ;Eingaben:
-;Die Paramter 4(sp) bis 18(sp) sind nur vorhanden, wenn skaliert werden muû
+;Die Parameter 4(sp) bis 18(sp) sind nur vorhanden, wenn skaliert werden muû
 ;d0.w qx, linke x-Koordinate des Quellrechtecks
 ;d1.w qy, obere y-Koordinate des Quellrechtecks
 ;d2.w zx, linke x-Koordinate des Zielrechtecks

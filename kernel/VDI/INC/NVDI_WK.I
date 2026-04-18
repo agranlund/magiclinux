@@ -118,13 +118,13 @@ f_interior			EQU	192						;.w Flltyp
 f_style				EQU	194						;.w Musterindex
 f_perimeter 		EQU	196						;.w Flag fr Umrahmung
 f_pointer			EQU	198						;.l Zeiger aufs aktuelle Fllmuster
-f_planes 			EQU	202						;.w Plane-Anzahl des eingestellten Musters
+f_planes 			EQU	202						;.w Plane-Anzahl des eingestellten Musters (0:mono)
 f_fill0				EQU	204						;.l Zeiger auf ein weies Fllmuster
 f_fill1				EQU	208						;.l Zeiger auf ein vollfl„chiges Fllmuster
 f_fill2				EQU	212						;.l Zeiger auf Graumuster (das erste Muster mit Index 0 ist nicht einstellbar!)
 f_fill3				EQU	216						;.l Zeiger auf Schraffuren (das erste Muster mit Index 0 ist nicht einstellbar!)
 f_spointer			EQU	220						;.l Zeiger aufs selbstdefinierte Fllmuster
-f_splanes 			EQU	224						;.w Planeanzahl des selbstdefinierten Musters
+f_splanes 			EQU	224						;.w Plane-Anzahl des selbstdefinierten Musters
 f_saddr				EQU	WK_LENGTH				;Hier wird das USER-DEF gespeichert
 
 ;Markerdarstellung
@@ -137,7 +137,7 @@ m_data            EQU	238						;.l Zeiger auf die Markerdaten
 t_number 			EQU	250						;.w Zeichensatznummer
 t_font_type			EQU	252						;.b Art des Fonts
 t_bitmap_gdos		EQU	254						;.w Flag das angibt, ob die Bitmap-Fonts ber GDOS eingebunden wurden
-t_bitmap_fonts		EQU	256						;.l Zeiger auf weiter Bitmap-Fonts
+t_bitmap_fonts		EQU	256						;.l Zeiger auf weitere Bitmap-Fonts
 t_res_ptr1			EQU	260						;.l reserviert
 t_res_ptr2			EQU	264						;.l reserviert
 t_res_xyz3			EQU	268						;.w reserviert
