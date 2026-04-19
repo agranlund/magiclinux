@@ -214,8 +214,8 @@ mkfs.vfat -S 512 -s 2 -F 32 -v -n "FAT32_1M" vol-fat32-1M.img
 Note that README.md lists an alternative solution that works without preceding "dd".
 
 
-Atari Applications that seem to work (whitelist, alphabetically)
-================================================
+Atari applications that seem to work (whitelist, alphabetically)
+================================================================
 
 - 7UP 2.33PL8 [https://github.com/pulsar122/7UP-Editor]
 - Arrow 1.1
@@ -278,6 +278,7 @@ Atari Applications that seem to work (whitelist, alphabetically)
 -                          shows strange graphics in 16 colours (packed pixel)
 - Technobox CAD/2 (needs case-insensitive drive)
 - Texel 2.10
+- Vision (http://jlusetti.free.fr/vision.htm)
 - Wordplus 2.02 UK
 - Wordplus 3.20 TT UK
 
@@ -314,7 +315,6 @@ Atari applications that do not work at all (blacklist)
 - STAD_1_3.PRG (accesses video base register, needs case-insensitive drive, freezes system after crash)
 - ST BASIC (bus error)
 - ST LOGO (overwrites memory)
-- Signum 3 (starts in monochrome, 2ip, 4ip, 8 bits, but messes mouse pointer)
 - Scigraph (first complains about missing GDOS, then crashes with access to fffffa42, MC68881 FPU)
 - SED_440
 - SWFŔAK.PRG (system was overwritten)
