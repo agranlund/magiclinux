@@ -161,7 +161,7 @@ f_interior			EQU	192						;.w Fülltyp
 f_style				EQU	194						;.w Musterindex
 f_perimeter 		EQU	196						;.w Flag für Umrahmung
 f_pointer			EQU	198						;.l Zeiger aufs aktuelle Füllmuster
-f_planes 			EQU	202						;.w Planeanzahl des eingestellten Musters
+f_planes 			EQU	202						;.w Planeanzahl des eingestellten Musters - 1
 f_fill0				EQU	204						;.l Zeiger auf ein weißes Füllmuster
 f_fill1				EQU	208						;.l Zeiger auf ein vollflächiges Füllmuster
 f_fill2				EQU	212						;.l Zeiger auf Graumuster (das erste Muster mit Index 0 ist nicht einstellbar!)
@@ -312,6 +312,8 @@ wk_owner				EQU	596						;.l Zeiger auf die Applikation, die zur WK gehört
 #define WK_f_color      190
 #define WK_f_interior   192
 #define WK_f_style      194
+#define WK_f_pointer    198
+#define WK_f_planes     202
 
 #define WK_bitmap_addr  430
 #define WK_bitmap_width	434
@@ -1237,7 +1239,7 @@ void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
     const uint32_t c_palette = WK_f_saddr + PATTERN_LENGTH;
     uint16_t col_index = getAtariBE16(addrOffset68k + wrkstn + WK_f_color);
     uint32_t fg_col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (col_index << 2));
-    uint32_t bg_col = 0xffffffff;       // full white
+    //uint32_t bg_col = 0xffffffff;       // full white
 
     uint32_t dst_bitmap;
     uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_width);
@@ -1260,6 +1262,8 @@ void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
         y1 -= bitmap_off_y;
         y2 -= bitmap_off_y;
     }
+
+    DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, interior 0x%04x, col 0x%08x", dst_bitmap, x1, y1, x2, y2, wr_mode, f_interior, fg_col);
 
     bool bVideo = (dst_bitmap >= addr68kVideo);
     uint8_t *pl;
@@ -1334,8 +1338,61 @@ void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
                 pl += dst_bitmap_width_bytes;   // next line
                 y2--;
             }
+        }
 
-            return;
+        return;
+    }
+
+    //
+    // Complicated case: different write modes and patterns
+    //
+
+    // get fill pattern: 16 x 16 bits or 16 x 16 32-bit values (possible only for user-defined pattern)
+    uint32_t f_pointer = getAtariBE32(addrOffset68k + wrkstn + WK_f_pointer);
+    uint16_t f_planes = getAtariBE16(addrOffset68k + wrkstn + WK_f_planes);     // 0 or 31
+
+
+    //
+    // Note that the pattern origin is not (x1,y1), but (0,0). This means that
+    // eg. with x=1 and y=2 we start with the second column and third line of the pattern.
+    //
+
+    unsigned patx = x1 & 15;
+    uint16_t bitmap_off_y = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_y);
+    unsigned paty = (y1 + bitmap_off_y) & 15;   // TODO: Why this offset? MVDI does it this way.
+
+    x2 -= x1;
+    y2 -= y1;
+    y2++;
+
+    if (f_planes == 0)
+    {
+        // monochrome pattern
+        const uint16_t *pattern = (const uint16_t *) (addrOffset68k + f_pointer);
+        while (y2)
+        {
+            uint32_t *p = (uint32_t *) pl;  // current line as word pointer
+            for (int x = x2; x >= 0; x--)
+            {
+                *p++ = htobe32(0);
+            }
+            pl += dst_bitmap_width_bytes;   // next line
+            y2--;
+        }
+    }
+    else
+    {
+        // user-defined colour pattern
+        const uint32_t *pattern = (const uint32_t *) (addrOffset68k + f_pointer);
+        while (y2)
+        {
+            uint32_t *p = (uint32_t *) pl;  // current line as word pointer
+            for (int x = x2; x >= 0; x--)
+            {
+                *p++ = htobe32(0);
+            }
+            pl += dst_bitmap_width_bytes;   // next line
+            y2--;
         }
     }
 }
