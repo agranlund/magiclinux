@@ -1239,7 +1239,7 @@ void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
     const uint32_t c_palette = WK_f_saddr + PATTERN_LENGTH;
     uint16_t col_index = getAtariBE16(addrOffset68k + wrkstn + WK_f_color);
     uint32_t fg_col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (col_index << 2));
-    //uint32_t bg_col = 0xffffffff;       // full white
+    uint32_t bg_col = 0xffffffff;       // full white
 
     uint32_t dst_bitmap;
     uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_width);
@@ -1283,98 +1283,27 @@ void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
         //
 
         pl = addrOffset68k + dst_bitmap + y1 * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+        fg_col = htobe32(fg_col);
     }
 
-    //
-    // Check shortcut for solid rectangle: fast function
-    //
+    x2 -= x1;       // x2 = w - 1
+    y2 -= y1;
+    y2++;           // y2 = h
 
     if ((wr_mode == 0) && ((col_index == 0) ||
                            (f_interior == VDI_F_SOLID) ||
                            ((f_interior == VDI_F_PATTERN) && (f_style == 8))))
     {
         //
-        // solid rectangle
+        // solid rectangle: fast, simple function
         //
 
-        if (bVideo)
-        {
-            //
-            // destination is host video memory in host-endian format
-            //
-
-            x2 -= x1;
-            y2 -= y1;
-            y2++;
-            while (y2)
-            {
-                uint32_t *p = (uint32_t *) pl;  // current line as word pointer
-                for (int x = x2; x >= 0; x--)
-                {
-                    *p++ = fg_col;
-                }
-                pl += dst_bitmap_width_bytes;   // next line
-                y2--;
-            }
-
-            atomic_store(&gbAtariVideoBufChanged, true);
-        }
-        else
-        {
-            //
-            // destination is Atari memory in big-endian format
-            //
-
-            x2 -= x1;
-            y2 -= y1;
-            y2++;
-            while (y2)
-            {
-                uint32_t *p = (uint32_t *) pl;  // current line as word pointer
-                for (int x = x2; x >= 0; x--)
-                {
-                    *p++ = htobe32(fg_col);
-                }
-                pl += dst_bitmap_width_bytes;   // next line
-                y2--;
-            }
-        }
-
-        return;
-    }
-
-    //
-    // Complicated case: different write modes and patterns
-    //
-
-    // get fill pattern: 16 x 16 bits or 16 x 16 32-bit values (possible only for user-defined pattern)
-    uint32_t f_pointer = getAtariBE32(addrOffset68k + wrkstn + WK_f_pointer);
-    uint16_t f_planes = getAtariBE16(addrOffset68k + wrkstn + WK_f_planes);     // 0 or 31
-
-
-    //
-    // Note that the pattern origin is not (x1,y1), but (0,0). This means that
-    // eg. with x=1 and y=2 we start with the second column and third line of the pattern.
-    //
-
-    unsigned patx = x1 & 15;
-    uint16_t bitmap_off_y = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_y);
-    unsigned paty = (y1 + bitmap_off_y) & 15;   // TODO: Why this offset? MVDI does it this way.
-
-    x2 -= x1;
-    y2 -= y1;
-    y2++;
-
-    if (f_planes == 0)
-    {
-        // monochrome pattern
-        const uint16_t *pattern = (const uint16_t *) (addrOffset68k + f_pointer);
         while (y2)
         {
             uint32_t *p = (uint32_t *) pl;  // current line as word pointer
             for (int x = x2; x >= 0; x--)
             {
-                *p++ = htobe32(0);
+                *p++ = fg_col;
             }
             pl += dst_bitmap_width_bytes;   // next line
             y2--;
@@ -1382,18 +1311,132 @@ void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
     }
     else
     {
-        // user-defined colour pattern
-        const uint32_t *pattern = (const uint32_t *) (addrOffset68k + f_pointer);
-        while (y2)
+        //
+        // Complicated case: different write modes and patterns
+        //
+
+        // get fill pattern: 16 x 16 bits or 16 x 16 32-bit values (possible only for user-defined pattern)
+        uint32_t f_pointer = getAtariBE32(addrOffset68k + wrkstn + WK_f_pointer);
+        uint16_t f_planes = getAtariBE16(addrOffset68k + wrkstn + WK_f_planes);     // 0 or 31
+
+
+        //
+        // Note that the pattern origin is not (x1,y1), but (0,0). This means that
+        // eg. with x=1 and y=2 we start with the second column and third line of the pattern.
+        //
+
+        unsigned patx0 = x1 & 15;
+        uint16_t bitmap_off_y = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_y);
+        unsigned paty = (y1 + bitmap_off_y) & 15;   // TODO: Why this offset? MVDI does it this way.
+
+        if (f_planes == 0)
         {
-            uint32_t *p = (uint32_t *) pl;  // current line as word pointer
-            for (int x = x2; x >= 0; x--)
+
+            //
+            // monochrome pattern
+            //
+
+            const uint16_t *ppattern = (const uint16_t *) (addrOffset68k + f_pointer);
+            while (y2)
             {
-                *p++ = htobe32(0);
+                // get pattern for line and rotate-left pattern to match x
+                uint16_t pattern = be16toh(ppattern[paty]);
+                pattern = (pattern << patx0) | (pattern >> (16 - patx0));
+                uint32_t *ppl = (uint32_t *) pl;  // current line as word pointer
+
+                for (int x = x2; x >= 0; x--)
+                {
+                    bool set = pattern & 0x8000;
+
+                    uint32_t *ppixel = (uint32_t *) ppl;
+                    switch(wr_mode)
+                    {
+                        // replace mode
+                        case 0:
+                            *ppixel = (set) ? fg_col : bg_col;
+                            break;
+
+                        // transparent mode
+                        case 1:
+                            if (set)
+                            {
+                                *ppixel = fg_col;
+                            }
+                            break;
+
+                        // invert mode
+                        case 2:
+                            if (set)
+                            {
+                                *ppixel = ~*ppixel;
+                            }
+                            break;
+
+                        // reverse transparent (erase)
+                        case 3:
+                            if (!set)
+                            {
+                                *ppixel = fg_col;
+                            }
+                            break;
+                    }
+
+                    ppl++;      // next destination column
+                    pattern = (pattern << 1) | (pattern >> (16 - 1));       // next pattern column
+                }
+
+                pl += dst_bitmap_width_bytes;   // next line
+                y2--;           // next destination line
+                paty++;         // next pattern line
+                paty &= 15;     // wrap pattern line
             }
-            pl += dst_bitmap_width_bytes;   // next line
-            y2--;
         }
+        else
+        {
+            //
+            // user-defined colour pattern
+            //
+
+            if (col_index != 1)
+            {
+                DebugWarning2("() -- For user-defined colour pattern, fg colour should be 1, not %u", col_index);
+            }
+            if (wr_mode != 0)
+            {
+                DebugWarning2("() -- For user-defined colour pattern, write-mode must be REPLACE, not %u", wr_mode);
+            }
+
+            const uint32_t *ppattern = (const uint32_t *) (addrOffset68k + f_pointer);
+            while (y2)
+            {
+                uint32_t *ppl = (uint32_t *) pl;  // current line as word pointer
+                unsigned patx = patx0;
+
+                for (int x = x2; x >= 0; x--)
+                {
+                    uint32_t pattern = ppattern[(paty << 4) + patx];        // big-endian
+                    if (bVideo)
+                    {
+                        pattern = be32toh(pattern);     // host-endian
+                    }
+
+                    *ppl = pattern;
+
+                    ppl++;      // next destination column
+                    patx = (patx + 1) & 15;       // next pattern column
+                }
+
+                pl += dst_bitmap_width_bytes;   // next line
+                y2--;           // next destination line
+                paty++;         // next pattern line
+                paty &= 15;     // wrap pattern line
+            }
+        }
+    }
+
+    if (bVideo)
+    {
+        atomic_store(&gbAtariVideoBufChanged, true);
     }
 }
 
@@ -1412,7 +1455,7 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
     uint16_t y  = (uint16_t) r[1];
     uint16_t x2 = (uint16_t) r[2];
     uint16_t pattern = (uint16_t) r[6];
-    uint16_t wmode   = (uint16_t) r[7];
+    uint16_t wr_mode   = (uint16_t) r[7];
     uint32_t wrkstn  = r[8 + 6];
 
     const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
@@ -1444,9 +1487,9 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
 
     //DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, pat 0x%04x, col 0x%08x", dst_bitmap, x1, y, x2, y, wmode, pattern, fg_col);
 
-    if ((wmode == 1) && (pattern == 0xffff))
+    if ((wr_mode == 1) && (pattern == 0xffff))
     {
-        wmode = 0;      // transparent and all bits set is solid
+        wr_mode = 0;      // transparent and all bits set is solid
     }
 
     /*
@@ -1460,7 +1503,7 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
         dst_bitmap -= addr68kVideo;
         pl = hostVideoAddr + dst_bitmap + y * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
 
-        if ((wmode == 0) && (pattern == 0xffff))
+        if ((wr_mode == 0) && (pattern == 0xffff))
         {
             uint32_t *ppixel = (uint32_t *) pl;
             // solid line
@@ -1478,7 +1521,7 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
         pl = addrOffset68k + dst_bitmap + y * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
         fg_col = htobe32(fg_col);     // offscreen bitmap is organised as big endian
 
-        if ((wmode == 0) && (pattern == 0xffff))
+        if ((wr_mode == 0) && (pattern == 0xffff))
         {
             uint32_t *ppixel = (uint32_t *) pl;
             // solid line
@@ -1494,13 +1537,13 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
     * write-mode simplifications
     */
 
-    if (wmode == 3)
+    if (wr_mode == 3)
     {
         pattern = ~pattern;
-        wmode = 1;
+        wr_mode = 1;
     }
 
-    // rotate left pattern by (x1 & 15)
+    // rotate-left pattern by (x1 & 15)
     unsigned n = x1 & 15;
     pattern = (pattern << n) | (pattern >> (16 - n));
     //DebugWarning2("() - rotated pattern = 0x%04x", pattern);
@@ -1526,7 +1569,7 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
         {
             //DebugWarning2("() - x = %u, bit %u", x, set);
             uint32_t *ppixel = (uint32_t *) ppl;
-            switch(wmode)
+            switch(wr_mode)
             {
                 // replace mode
                 case 0:
@@ -1581,7 +1624,7 @@ void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
     uint16_t y1 = (uint16_t) r[1];
     uint16_t y2 = (uint16_t) r[3];
     uint16_t pattern = (uint16_t) r[6];
-    uint16_t wmode   = (uint16_t) r[7];
+    uint16_t wr_mode   = (uint16_t) r[7];
     uint32_t wrkstn  = r[8 + 6];
 
     const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
@@ -1613,9 +1656,9 @@ void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
 
     //DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, pat 0x%04x, col 0x%08x", dst_bitmap, x, y1, x, y2, wmode, pattern, fg_col);
 
-    if ((wmode == 1) && (pattern == 0xffff))
+    if ((wr_mode == 1) && (pattern == 0xffff))
     {
-        wmode = 0;      // transparent and all bits set is solid
+        wr_mode = 0;      // transparent and all bits set is solid
     }
 
     /*
@@ -1629,7 +1672,7 @@ void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
         dst_bitmap -= addr68kVideo;
         pl = hostVideoAddr + dst_bitmap + y1 * dst_bitmap_width_bytes + (x << 2);   // line pointer in bytes
 
-        if ((wmode == 0) && (pattern == 0xffff))
+        if ((wr_mode == 0) && (pattern == 0xffff))
         {
             uint32_t *ppixel = (uint32_t *) pl;
             // solid line
@@ -1648,7 +1691,7 @@ void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
         pl = addrOffset68k + dst_bitmap + y1 * dst_bitmap_width_bytes + (x << 2);   // line pointer in bytes
         fg_col = htobe32(fg_col);     // offscreen bitmap is organised as big endian
 
-        if ((wmode == 0) && (pattern == 0xffff))
+        if ((wr_mode == 0) && (pattern == 0xffff))
         {
             uint32_t *ppixel = (uint32_t *) pl;
             // solid line
@@ -1665,10 +1708,10 @@ void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
     * write-mode simplifications
     */
 
-    if (wmode == 3)
+    if (wr_mode == 3)
     {
         pattern = ~pattern;
-        wmode = 1;
+        wr_mode = 1;
     }
 
     // TODO: why is vertical pattern not rotated like horizontal one?
@@ -1694,7 +1737,7 @@ void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
         {
             //DebugWarning2("() - y = %u, bit %u", y, set);
             uint32_t *ppixel = (uint32_t *) ppl;
-            switch(wmode)
+            switch(wr_mode)
             {
                 // replace mode
                 case 0:
@@ -1757,7 +1800,7 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
     switch (fn)
     {
         case 1:
-            fbox_solid32(r, addrOffset68k);
+            fbox_solid32(r, addrOffset68k);     // TODO: deprecated, using fbox32()
             break;
 
         case 2:

@@ -1918,7 +1918,16 @@ fbox_sld_sexit:	rts
 ;a6.l Workstation (wr_mode, f_pointer, f_interior, f_color)
 ;Ausgaben
 ;-
-fbox:					lea		c_palette(a6),a0
+fbox:
+	IF ENABLE_HOSTCALL
+						move.l	magic_syshdr(pc),a0
+						move.l	#6,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						rts
+	ENDIF
+						lea		c_palette(a6),a0
 						move.w	f_color(a6),d5		; fill colour index
 						add.w 	d5,d5
 						add.w 	d5,d5
