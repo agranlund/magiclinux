@@ -226,28 +226,33 @@ Atari applications that seem to work (whitelist, alphabetically)
 - Cypress v1.50
 - Edison editor (black background in 32k colours)
 - FONTZ.PRG
+- FSearch V7.4
 - GEMBENCH 4.03
 - Gempaint 1.3B2
 - GEM2 Draw 2.0D (needs NVDI or GDOS)
 - GEM2 GRAPH 1.0D
 - GEM Output 1.2
 - GenST (for MonST see below)
-- Getinfo v1.1
+- GetInfo v1.1
 - GFA-Basic Editor v3.77
 - GSTASM (single-app mode)
 - GSTFRAKT (single-app mode)
 - Highwire (needs NVDI or GDOS)
+- IdeaList v3.40
 - Intrface 2.30 [https://storage.atari-source.org/atari/mirrors/chapelie.rma.ac.be/atari/programming/]
 - Krieg der Kerne (2/1987)
 - Kubis (5/1992)
 - LATTICE_C (single-app mode)
+- LINES
 - MAPS (8+3 case-insensitive drive)
 - MATRIX (naturally...)
 - MODULA-2 (single-app mode)
+- Mutil aka MichTron Utilities v2.1
 - Omikron Basic 5.19
 - ORCS 2.18 (but missing sharp-s)
 - Papillon 3.0.4 (needs NVDI?)
 - Papillon 2.2
+- ParaFin V1.23
 - QED 5.0.5 [https://tho-otto.de/snapshots/qed/]
 - Kobold?
 - LDW Power Calc 1.03
@@ -307,6 +312,7 @@ Atari applications that do not work at all (blacklist)
 - DBASE (why?)
 - Easydraw (first complains about missing GDOS, but then crashes and overwrites memory)
 - EASYRIDR
+- EMULATOR.C64 (I/O register access)
 - GEM2 Wordchart (bus error)
 - NRSC 2.4 (writing to I/O)
 - Omicron Basic Compiler 3.06 (crash, and when ejecting "omikron_basic_compiler_3_06_omikron.st", system crashes)

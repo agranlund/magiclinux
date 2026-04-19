@@ -1263,7 +1263,7 @@ void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
         y2 -= bitmap_off_y;
     }
 
-    DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, interior 0x%04x, col 0x%08x", dst_bitmap, x1, y1, x2, y2, wr_mode, f_interior, fg_col);
+    //DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, interior 0x%04x, col 0x%08x", dst_bitmap, x1, y1, x2, y2, wr_mode, f_interior, fg_col);
 
     bool bVideo = (dst_bitmap >= addr68kVideo);
     uint8_t *pl;
