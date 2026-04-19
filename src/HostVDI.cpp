@@ -307,7 +307,12 @@ wk_owner				EQU	596						;.l Zeiger auf die Applikation, die zur WK gehört
 
 */
 
+#define WK_wr_mode      60
 #define WK_l_color      70
+#define WK_f_color      190
+#define WK_f_interior   192
+#define WK_f_style      194
+
 #define WK_bitmap_addr  430
 #define WK_bitmap_width	434
 #define WK_bitmap_off_x	438
@@ -323,6 +328,12 @@ wk_owner				EQU	596						;.l Zeiger auf die Applikation, die zur WK gehört
 #define WK_r_wmode      494
 #define WK_LENGTH       600
 #define WK_f_saddr WK_LENGTH
+
+#define VDI_F_HOLLOW   0
+#define VDI_F_SOLID    1
+#define VDI_F_PATTERN  2
+#define VDI_F_HATCH    3
+#define VDI_F_USER_DEF 4
 
 #if !defined(_v_bas_ad)
 #define _v_bas_ad               0x44e       // Pointer to video RAM (logical screen base)
@@ -1205,6 +1216,133 @@ void CHostVDI::fbox_solid32(uint32_t *r, uint8_t *addrOffset68k)
 
 /** **********************************************************************************************
  *
+ * @brief Emulator callback: VDI draws rectangle
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ ************************************************************************************************/
+void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
+{
+    uint16_t x1 = (uint16_t) r[0];
+    uint16_t y1 = (uint16_t) r[1];
+    uint16_t x2 = (uint16_t) r[2];
+    uint16_t y2 = (uint16_t) r[3];
+    uint32_t wrkstn  = r[8 + 6];
+
+    uint16_t f_interior = getAtariBE16(addrOffset68k + wrkstn + WK_f_interior);
+    uint16_t f_style = getAtariBE16(addrOffset68k + wrkstn + WK_f_style);
+    uint16_t wr_mode = getAtariBE16(addrOffset68k + wrkstn + WK_wr_mode);
+    const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
+    const uint32_t c_palette = WK_f_saddr + PATTERN_LENGTH;
+    uint16_t col_index = getAtariBE16(addrOffset68k + wrkstn + WK_f_color);
+    uint32_t fg_col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (col_index << 2));
+    uint32_t bg_col = 0xffffffff;       // full white
+
+    uint32_t dst_bitmap;
+    uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_width);
+    if (dst_bitmap_width_bytes == 0)
+    {
+        // screen (host-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + _v_bas_ad);
+        dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + BYTES_LIN);
+    }
+    else
+    {
+        // offscreen bitmap (big-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + wrkstn + WK_bitmap_addr);
+        uint16_t bitmap_off_x = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_x);
+        uint16_t bitmap_off_y = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_y);
+        x1 -= bitmap_off_x;
+        x2 -= bitmap_off_x;
+        y1 -= bitmap_off_y;
+        y2 -= bitmap_off_y;
+    }
+
+    bool bVideo = (dst_bitmap >= addr68kVideo);
+    uint8_t *pl;
+    if (bVideo)
+    {
+        //
+        // destination is host video memory in host-endian format
+        //
+
+        dst_bitmap -= addr68kVideo;
+        pl = hostVideoAddr + dst_bitmap + y1 * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+    }
+    else
+    {
+        //
+        // destination is Atari memory in big-endian format
+        //
+
+        pl = addrOffset68k + dst_bitmap + y1 * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+    }
+
+    //
+    // Check shortcut for solid rectangle: fast function
+    //
+
+    if ((wr_mode == 0) && ((col_index == 0) ||
+                           (f_interior == VDI_F_SOLID) ||
+                           ((f_interior == VDI_F_PATTERN) && (f_style == 8))))
+    {
+        //
+        // solid rectangle
+        //
+
+        if (bVideo)
+        {
+            //
+            // destination is host video memory in host-endian format
+            //
+
+            x2 -= x1;
+            y2 -= y1;
+            y2++;
+            while (y2)
+            {
+                uint32_t *p = (uint32_t *) pl;  // current line as word pointer
+                for (int x = x2; x >= 0; x--)
+                {
+                    *p++ = fg_col;
+                }
+                pl += dst_bitmap_width_bytes;   // next line
+                y2--;
+            }
+
+            atomic_store(&gbAtariVideoBufChanged, true);
+        }
+        else
+        {
+            //
+            // destination is Atari memory in big-endian format
+            //
+
+            x2 -= x1;
+            y2 -= y1;
+            y2++;
+            while (y2)
+            {
+                uint32_t *p = (uint32_t *) pl;  // current line as word pointer
+                for (int x = x2; x >= 0; x--)
+                {
+                    *p++ = htobe32(fg_col);
+                }
+                pl += dst_bitmap_width_bytes;   // next line
+                y2--;
+            }
+
+            return;
+        }
+    }
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Emulator callback: VDI draws patterned horizontal line to 32 bits
  *
  * @param[in] r                 CPU data and address registers
@@ -1579,6 +1717,10 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
 
         case 5:
             vline32(r, addrOffset68k);
+            break;
+
+        case 6:
+            fbox32(r, addrOffset68k);
             break;
     }
 
