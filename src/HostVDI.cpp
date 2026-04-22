@@ -1792,8 +1792,8 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
 {
     (void) params;
     uint32_t *r = m68k_get_regs_da();
-    const uint32_t *sp = (uint32_t *) (addrOffset68k + r[8 + 7]);
-    uint32_t fn = be32toh(sp[0]);
+    const int32_t *sp = (int32_t *) (addrOffset68k + r[8 + 7]);
+    int32_t fn = be32toh(sp[0]);
     //DebugWarning2("(%u)", fn);      // function number on stack
     //return 0;
 
@@ -1821,6 +1821,28 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
 
         case 6:
             fbox32(r, addrOffset68k);
+            break;
+
+        case -1:
+            #if defined(M68K_TRACE)
+            {
+            uint32_t wrkstn  = r[8 + 6];
+            uint16_t bitmap_off_x = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_x);
+            uint16_t bitmap_off_y = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_y);
+            printf("halo");
+            }
+            m68k_continuous_trace = 1;
+            #endif
+            break;
+
+        case -2:
+            #if defined(M68K_TRACE)
+            m68k_continuous_trace = 0;
+            #endif
+            break;
+
+        default:
+            DebugWarning2("(%d)", fn);      // function number on stack
             break;
     }
 

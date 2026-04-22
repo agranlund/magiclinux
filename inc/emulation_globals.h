@@ -47,6 +47,7 @@ extern const char *exception68k_to_name(uint32_t addr);
 //#define M68K_TRACE  256
 
 #if defined(M68K_TRACE)
+extern int m68k_continuous_trace;
 extern uint32_t m68k_trace[M68K_TRACE][3];
 #if defined(__cplusplus)
 extern "C" {

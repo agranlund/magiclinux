@@ -1203,6 +1203,7 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 #if defined(M68K_TRACE)
 uint32_t m68k_trace[M68K_TRACE][3];     // PC, d0, d1
 unsigned m68k_trace_i = 0;
+int m68k_continuous_trace = 0;
 void m68k_trace_print()
 {
 	// Note that addresses from MEMEXAMN include the header, i.e.
@@ -1336,11 +1337,42 @@ void m68k_execute(void)
         #endif  // M68K_BREAKPOINTS
 
 		#if defined(M68K_TRACE)
-		m68k_trace[m68k_trace_i][0] = REG_PC;
-		m68k_trace[m68k_trace_i][1] = REG_D[0];
-		m68k_trace[m68k_trace_i][2] = REG_A[0];
-        m68k_trace_i++;
-		m68k_trace_i %= M68K_TRACE;
+        if (m68k_continuous_trace)
+        {
+            printf("pc = 0x%08x\n", m68k_get_reg(NULL, M68K_REG_PC));
+            printf("sr = 0x%08x\n", m68k_get_reg(NULL, M68K_REG_SR));
+            printf("usp = 0x%08x\n", m68k_get_reg(NULL, M68K_REG_USP));
+
+            printf("dx = 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x\n",
+                        m68k_get_reg(NULL, M68K_REG_D0),
+                        m68k_get_reg(NULL, M68K_REG_D1),
+                        m68k_get_reg(NULL, M68K_REG_D2),
+                        m68k_get_reg(NULL, M68K_REG_D3),
+                        m68k_get_reg(NULL, M68K_REG_D4),
+                        m68k_get_reg(NULL, M68K_REG_D5),
+                        m68k_get_reg(NULL, M68K_REG_D6),
+                        m68k_get_reg(NULL, M68K_REG_D7));
+
+            printf("ax = 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x\n",
+                        m68k_get_reg(NULL, M68K_REG_A0),
+                        m68k_get_reg(NULL, M68K_REG_A1),
+                        m68k_get_reg(NULL, M68K_REG_A2),
+                        m68k_get_reg(NULL, M68K_REG_A3),
+                        m68k_get_reg(NULL, M68K_REG_A4),
+                        m68k_get_reg(NULL, M68K_REG_A5),
+                        m68k_get_reg(NULL, M68K_REG_A6),
+                        m68k_get_reg(NULL, M68K_REG_A7));
+
+            printf("\n");
+        }
+        else
+        {
+            m68k_trace[m68k_trace_i][0] = REG_PC;
+            m68k_trace[m68k_trace_i][1] = REG_D[0];
+            m68k_trace[m68k_trace_i][2] = REG_A[0];
+            m68k_trace_i++;
+            m68k_trace_i %= M68K_TRACE;
+        }
 		#endif
 
 		/* Read an instruction and call its handler */
