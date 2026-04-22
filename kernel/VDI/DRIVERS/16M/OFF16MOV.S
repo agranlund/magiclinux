@@ -15,7 +15,9 @@
 
 ENABLE_040				EQU 0												;1: Funktionen fr 040er ansprechen
 ENABLE_BITBLT_SCALE	EQU 0
-ENABLE_HOSTCALL		EQU 1
+
+ENABLE_HOSTCALL			EQU 0
+ENABLE_HOSTCALL_DEBUG	EQU 0
 
 VERSION				EQU $0413
 
@@ -27,7 +29,7 @@ INCLUDE "..\..\INC\SEEDFILL.I"
 INCLUDE "..\..\INC\NVDI_WK.I"
 INCLUDE "..\..\INC\VDI.I"
 
-	IF ENABLE_HOSTCALL
+	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
 INCLUDE "..\..\..\INC\MACXKER.INC"
 	ENDIF
 
@@ -90,7 +92,7 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						moveq 	#8,d2 			;8 Bit Blau-Anteil
 						bsr		init_rgb_tabs
 
-	IF ENABLE_HOSTCALL
+	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
 						move.l	#'MgMx',-(sp)
 						move.w	#4,-(sp)
 						move.l	#'AnKr',-(sp)
@@ -2301,14 +2303,25 @@ fbox_eor:			subq.w	#EX_OR-REPLACE,d7
 						* complicated case, with pattern handling
 						*
 						
-fbox_eor_buf:		move.w	d6,-(sp) 		;Bytes pro Zeile
-
-						lea		expand_tab(pc),a6
+fbox_eor_buf:
+	IF ENABLE_HOSTCALL_DEBUG
+						move.l	d0,-(sp)
+						move.l	a0,-(sp)
+						move.l	magic_syshdr(pc),a0
+						move.l	#-1,-(sp)					; switch-on trace
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						move.l	(sp)+,a0
+						move.l	(sp)+,d0
+	ENDIF
+						move.w	d6,-(sp) 		;Bytes pro Zeile
 
 						movea.l	a0,a5 			;Bufferadresse
 
 						moveq 	#31,d6
 						add.w		bitmap_off_y(a6),d1	;y1, vertikale Verschiebung bercksichtigen
+						lea		expand_tab(pc),a6
 						add.w 	d1,d1
 						and.w 	d6,d1 			;(y1 + y1) & 31
 						beq.s 	fbox_eor_fill2	; y1 dividable by 16 -> advance to second loop
@@ -2406,7 +2419,16 @@ fbox_eor_endmask: REPT 16
 
 						adda.w	a3,a1 			;n„chste Zeile
 						dbra		d3,fbox_eor_bloop
-fbox_eor_exit: 	rts
+fbox_eor_exit:
+	IF ENABLE_HOSTCALL_DEBUG
+						move.l	a0,-(sp)
+						move.l	magic_syshdr(pc),a0
+						move.l	#-2,-(sp)					; switch-off trace
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#8,sp
+	ENDIF
+					 	rts
 
 						*
 						* fbox in wrmode 3: MD_XOR
@@ -4684,7 +4706,7 @@ cpu040:				DS.W 1						;Prozessortyp
 nvdi_struct:		DS.L 1						;Zeiger auf nvdi_struct oder 0
 
 
-	IF ENABLE_HOSTCALL
+	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
 magic_syshdr:		DS.L	1
 	ENDIF
 
