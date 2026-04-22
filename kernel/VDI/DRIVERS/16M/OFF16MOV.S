@@ -2289,13 +2289,18 @@ fbox_eor:			subq.w	#EX_OR-REPLACE,d7
 						move.w	f_interior(a6),d7
 						beq		fbox_eor_exit	;leer?
 						subq.w	#F_SOLID,d7 	;voll?
-						beq		fbox_not
+						beq		fbox_not			; solid, no pattern handling, simple method
 
 						subq.w	#F_PATTERN-F_SOLID,d7
-						bne.s 	fbox_eor_buf
+						bne.s 	fbox_eor_buf	; no pattern, complicated method
 						cmpi.w	#8,f_style(a6)
-						beq		fbox_not
+						beq		fbox_not			; pattern 8 is also solid, simple method
 
+						*
+						* fbox in wrmode 3: MD_XOR
+						* complicated case, with pattern handling
+						*
+						
 fbox_eor_buf:		move.w	d6,-(sp) 		;Bytes pro Zeile
 
 						lea		expand_tab(pc),a6
@@ -2303,26 +2308,32 @@ fbox_eor_buf:		move.w	d6,-(sp) 		;Bytes pro Zeile
 						movea.l	a0,a5 			;Bufferadresse
 
 						moveq 	#31,d6
-						add.w		bitmap_off_y(a6),d1	;vertikale Verschiebung bercksichtigen
+						add.w		bitmap_off_y(a6),d1	;y1, vertikale Verschiebung bercksichtigen
 						add.w 	d1,d1
-						and.w 	d6,d1 			;y1 & 15
-						beq.s 	fbox_eor_fill2
+						and.w 	d6,d1 			;(y1 + y1) & 31
+						beq.s 	fbox_eor_fill2	; y1 dividable by 16 -> advance to second loop
 
-						movea.l	a4,a3
-						adda.w	d1,a3
+						movea.l	a4,a3				; a3 = fill pattern (16 x uint16_t)
+						adda.w	d1,a3				; pattern + ((y1 + y1) & 31), pointer to pattern line
 						move.w	d1,d6
 						eori.w	#31,d1
-						subq.w	#1,d6
+						subq.w	#1,d6				; d6 = ((y1 + y1) & 31) - 1
+
+						; First pattern expansion loop
+						; Example: if (y1 & 16) == 1, then expand lines 1..15 from pattern to buffer
 
 fbox_eor_fill1:	moveq 	#0,d7
-						move.b	(a3)+,d7
-						not.b 	d7
-						lsl.w 	#5,d7
-						lea		0(a6,d7.w),a2
+						move.b	(a3)+,d7			; fill pattern for 8 pixels
+						not.b 	d7					; invert pattern byte
+						lsl.w 	#5,d7				; 32 bytes per entry, 256 entries
+						lea		0(a6,d7.w),a2	; access expand_tab
 						REPT 8
-						move.l	(a2)+,(a5)+
+						move.l	(a2)+,(a5)+		; copy 8 32-bit values from expand_tab to buffer
 						ENDM
 						dbra		d1,fbox_eor_fill1
+
+						; Second pattern expansion loop
+						; Example: if (y1 & 16) == 1, then expand line 0 from pattern to buffer
 
 fbox_eor_fill2:	moveq 	#0,d7
 						move.b	(a4)+,d7
@@ -2330,31 +2341,31 @@ fbox_eor_fill2:	moveq 	#0,d7
 						lsl.w 	#5,d7
 						lea		0(a6,d7.w),a2
 						REPT 8
-						move.l	(a2)+,(a5)+
+						move.l	(a2)+,(a5)+		; copy 8 32-bit values from expand_tab to buffer
 						ENDM
 						dbra		d6,fbox_eor_fill2
 
-						movea.w	(sp)+,a3
+						movea.w	(sp)+,a3			; bytes per screen line
 
 						move.w	d2,d6 			;x2
 						lsr.w 	#4,d2 			;x2 / 16
 						move.w	d0,d4
 						lsr.w 	#4,d4 			;x1 / 16
-						sub.w 	d4,d2 			;(L„nge in 16 Pixeln) - 1
+						sub.w 	d4,d2 			;d2 = x2/16 - x1/16   ((L„nge in 16 Pixeln) - 1)
 
 						moveq 	#%1111,d1
 
-						move.w	d6,d7
+						move.w	d6,d7				; x2
 						sub.w 	d0,d7 			;dx
 						add.w 	d7,d7
 						add.w 	d7,d7
-						addq.w	#4,d7
+						addq.w	#4,d7				; d7 = 4 + 4 * (x2 - x1), rect width in bytes
 						suba.w	d7,a3 			;Zeilenbreite angleichen
 
-						and.w 	d1,d0
+						and.w 	d1,d0				; x1 & 15
 						add.w 	d0,d0
-						add.w 	d0,d0
-						adda.w	d0,a0 			;Quelladresse
+						add.w 	d0,d0				; d0 = 4 * (x1 & 15)
+						adda.w	d0,a0 			; a0 = buffer + 4 * (x1 & 15), Quelladresse
 
 						subq.w	#1,d2 			;kein Zwischenteil?
 						bpl.s 	fbox_eor_long
@@ -2396,6 +2407,11 @@ fbox_eor_endmask: REPT 16
 						adda.w	a3,a1 			;n„chste Zeile
 						dbra		d3,fbox_eor_bloop
 fbox_eor_exit: 	rts
+
+						*
+						* fbox in wrmode 3: MD_XOR
+						* simple case, without pattern handling
+						*
 
 fbox_not:			sub.w 	d0,d2 			;dx
 						move.w	d2,d1
