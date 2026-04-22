@@ -264,3 +264,7 @@ CHGRES tidy-up, resolution names now localised in resource file.
 2026-04-12
 
 Tried to avoid race condition on shutdown that sometimes caused a segfault.
+
+2026-04-22
+
+True-Colour video driver corrected: wrong vertical offset in XOR recfl pattern solved.
