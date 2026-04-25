@@ -653,9 +653,9 @@ color_to_vdi:		moveq		#-1,d0
 ;-
 transform:			move.l	a6,-(sp)
 						moveq 	#0,d0 			;Langwort l”schen
-						move.w	fd_nplanes(a0),d0 ;Anzahl der Ebenen
-						move.w	fd_h(a0),d1 	;Anzahl der Zeilen
-						mulu		fd_wdwidth(a0),d1 ;Wortanzahl pro Ebene
+						move.w	fd_nplanes(a0),d0 ; source n_planes
+						move.w	fd_h(a0),d1 		; Anzahl der Zeilen
+						mulu		fd_wdwidth(a0),d1 ; Wortanzahl pro Ebene
 						moveq 	#0,d2 			;ger„teabh„ngiges Zielformat
 						tst.w 	fd_stand(a0)	;ger„teabh„ngiges Quellformat?
 						bne.s 	vr_trnfm_frmt
@@ -668,9 +668,9 @@ vr_trnfm_frmt: 	move.w	d2,fd_stand(a1) ;Format des Zielblocks eintragen
 						bmi.s 	vr_trnfm_exit
 
 						subq.w	#1,d0 			;nur eine Ebene, monochrom?
-						beq		vr_trnfm_mono
+						beq		vr_trnfm_mono	; ja, monochrom
 						sub.w 	#32-1,d0 		;32 Ebenen?
-						bne.s 	vr_trnfm_exit
+						bne.s 	vr_trnfm_exit	; neither mono nor native -> exit
 
 						add.w 	d2,d2
 						add.w 	d2,d2
@@ -678,6 +678,8 @@ vr_trnfm_frmt: 	move.w	d2,fd_stand(a1) ;Format des Zielblocks eintragen
 
 						cmpa.l	a0,a1 			;Quell- und Zieladresse gleich?
 						bne.s 	vr_trnfm_diff
+
+						* source and destination share one buffer
 
 						move.l	d1,d3
 						addq.l	#1,d3 			;Wortanzahl pro Ebene
@@ -1747,6 +1749,8 @@ line_tab45: 		DC.W line_rep45-line_tab45
 						DC.W line_eor45-line_tab45
 						DC.W line_rev_trans45-line_tab45
 
+						* arbitrary line, REPLACE mode, angle <= 44ø
+
 line_rep:			cmp.w 	#$ffff,d6		;durchgehend schwarz?
 						beq.s 	line_solid
 						moveq 	#$ffffffff,d7
@@ -1767,6 +1771,8 @@ line_rep_ystep:	adda.w	d5,a1 			;n„chste Zeile
 						dbra		d0,line_rep_loop ;Punktez„hler dekrementieren
 line_rep_exit: 	rts
 
+						* arbitrary line, REPLACE mode, solid (no pattern), angle <= 44ø
+
 line_solid: 		move.l	d4,(a1)+ 		;schwarzen Punkt setzen
 						add.w 	d1,d3 			;e + 2dy
 						bpl.s 	line_sl_ystep	;wenn ja; Schritt nach unten
@@ -1777,7 +1783,12 @@ line_sl_ystep: 	adda.w	d5,a1 			;n„chste Zeile
 						dbra		d0,line_solid	;Punktez„hler dekrementieren
 						rts
 
+						* arbitrary line, REVERSE TRANSPARENT mode, angle <= 44ø
+
 line_rev_trans:	not.w 	d6
+
+						* arbitrary line, TRANSPARENT mode, angle <= 44ø
+
 line_trans: 		rol.w 	#1,d6 			;Punkt im Linienstil
 						bcc.s 	line_trans_next ;nicht gesetzt ?
 						move.l	d4,(a1)+ 		;schwarzen Punkt setzen
@@ -1796,6 +1807,8 @@ line_tr_ystep: 	adda.w	d5,a1 			;n„chste Zeile
 						dbra		d0,line_trans	;Punktez„hler dekrementieren
 line_tr_exit:		rts
 
+						* arbitrary line, XOR mode, angle <= 44ø
+
 line_eor:			moveq 	#$ffffffff,d4
 line_eor_loop: 	rol.w 	#1,d6 			;Punkt im Linienstil
 						bcc.s 	line_eor_next	;nicht gesetzt ?
@@ -1813,6 +1826,8 @@ line_eor_ystep:	adda.w	d5,a1 			;n„chste Zeile
 						add.w 	d2,d3 			;e - 2dx
 						dbra		d0,line_eor_loop ;Punktez„hler dekrementieren
 line_eor_exit: 	rts
+
+						* arbitrary line, REPLACE mode, angle > 44ø
 
 line_rep45: 		cmp.w 	#$ffff,d6		;durchgehend schwarz?
 						beq.s 	line_solid45
@@ -1837,6 +1852,8 @@ line_rep_x45:		add.w 	d1,d3 			;e - 2dy
 						dbra		d0,line_rep_loop45
 						rts
 
+						* arbitrary line, REPLACE mode, solid (no pattern), angle > 44ø
+
 line_solid45:		move.l	d4,(a1)			;schwarzen Punkt setzen
 						adda.w	d5,a1 			;n„chste Zeile
 						add.w 	d2,d3 			;e + 2dx
@@ -1849,7 +1866,12 @@ line_solid_x45:	add.w 	d1,d3 			;e - 2dy
 						dbra		d0,line_solid45
 						rts
 
+						* arbitrary line, REVERSE TRANSPARENT mode, angle > 44ø
+
 line_rev_trans45: not.w 	d6 				;Linienstil invertieren
+
+						* arbitrary line, TRANSPARENT mode, angle > 44ø
+
 line_trans45:		rol.w 	#1,d6 			;Punkt im Linienstil
 						bcc.s 	line_tr_next45 ;nicht gesetzt ?
 						move.l	d4,(a1)			;schwarzen Punkt setzen
@@ -1863,6 +1885,8 @@ line_trans_x45:	add.w 	d1,d3 			;e - 2dy
 						addq.l	#4,a1 			;n„chster Punkt
 						dbra		d0,line_trans45
 						rts
+
+						* arbitrary line, XOR mode, angle > 44ø
 
 line_eor45: 		moveq 	#$ffffffff,d4
 line_eor_loop45:	rol.w 	#1,d6 			;Punkt im Linienstil
