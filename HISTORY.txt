@@ -267,4 +267,8 @@ Tried to avoid race condition on shutdown that sometimes caused a segfault.
 
 2026-04-22
 
-True-Colour video driver corrected: wrong vertical offset in XOR recfl pattern solved.
+True-Colour video driver: wrong vertical offset in XOR recfl pattern resolved.
+
+2026-04-25
+
+True-Colour video driver: system crash on user-defined colour fill pattern resolved.

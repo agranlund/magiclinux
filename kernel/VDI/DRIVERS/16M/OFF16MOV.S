@@ -16,7 +16,7 @@
 ENABLE_040				EQU 0												;1: Funktionen fr 040er ansprechen
 ENABLE_BITBLT_SCALE	EQU 0
 
-ENABLE_HOSTCALL			EQU 1
+ENABLE_HOSTCALL			EQU 0
 ENABLE_HOSTCALL_DEBUG	EQU 0
 
 VERSION				EQU $0413
@@ -1157,7 +1157,7 @@ fline:
 						moveq 	#15,d4
 						and.w 	d1,d4					; pattern is bitmap with 16 lines (0..15)
 						lsl.w		#6,d4					; pattern has 16 columns with 4 bytes each -> 64 bytes
-						adda.w	d4,a0				;Zeiger auf die Musterzeile
+						adda.w	d4,a0				;a0 = Zeiger auf die Musterzeile
 
 						move.w	BYTES_LIN.w,d4	;Bytes pro Zeile
 						movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
@@ -1173,12 +1173,20 @@ fline:
 						move.w	bitmap_width(a6),d4	;Bytes pro Zeile
 						movea.l	bitmap_addr(a6),a1	;Adresse der Bitmap
 
+						* a1 = destination bitmap address
+						* d4 =  its stride in bytes
+						* d0 = x1
+						* d1 = y
+						* d2 = x2
+						* a0 = pattern line address
+
 fline_laddr:		sub.w 	d0,d2 			;dx (x2 - x1)
 						add.w		d0,d0
-						add.w		d0,d0				;Abstand vom Zeilenanfang in Bytes
+						add.w		d0,d0				; x1 * 4: Abstand vom Zeilenanfang in Bytes
 						mulu		d4,d1				; y offset in bytes, i.e. start of bitmap line
 						ext.l		d0
-						add.l		d0,d1				;Zieladresse
+						add.l		d0,d1
+						add.l		a1,d1				;Zieladresse
 
 						moveq 	#64,d7			;Abstand identischer Punkte des Musters: 16
 
@@ -1188,6 +1196,8 @@ fline_laddr:		sub.w 	d0,d2 			;dx (x2 - x1)
 						move.w	d2,d6
 
 						* „užere Schleife
+						* a0 zeigt aufs Muster, a1 in die Ziel-Bitmap
+						* d4 ist "stride" in Bytes, d2 ist Breite minus Eins, in Pixeln
 
 fline_color:		moveq		#63,d0
 						and.w		d1,d0					; get bits 2,3,4,5 of dest address (bits 0 and 1 are zero)
@@ -1196,8 +1206,11 @@ fline_color:		moveq		#63,d0
 						move.w	d2,d4
 						lsr.w 	#4,d4
 						movea.l	d1,a1
-fline_color_loop:	move.l	d5,(a1)
-						adda.w	d7,a1
+						
+						* inner loop: write same pixel value to p, p + 16, p + 32 etc.
+ 
+fline_color_loop:	move.l	d5,(a1)				; write pixel value
+						adda.w	d7,a1					; advance pointer by 16 columns
 						dbra		d4,fline_color_loop
 
 						addq.l	#4,d1				;zum n„chsten Punkt des Musters
