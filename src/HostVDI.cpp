@@ -1223,6 +1223,8 @@ void CHostVDI::fbox_solid32(uint32_t *r, uint8_t *addrOffset68k)
  * @param[in] r                 CPU data and address registers
  * @param[in] addrOffset68k     host address of 68k memory
  *
+ * Used for vr_recfl() for rectangles
+ *
  ************************************************************************************************/
 void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
 {
@@ -1443,6 +1445,133 @@ void CHostVDI::fbox32(uint32_t *r, uint8_t *addrOffset68k)
 
 /** **********************************************************************************************
  *
+ * @brief Emulator callback: VDI draws fill-patterned horizontal line to 32 bits
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ * Used for v_ellipse() and vr_recfl() for polygons (non-rectangles). These forms
+ * are drawn as sequence of horizontal lines.
+ *
+ * @note We ignore bitmap_off_x/y, because it seems to be unnecessary.
+ *
+ ************************************************************************************************/
+void CHostVDI::fline32(uint32_t *r, uint8_t *addrOffset68k)
+{
+    uint16_t x1 = (uint16_t) r[0];
+    uint16_t y  = (uint16_t) r[1];
+    uint16_t x2 = (uint16_t) r[2];
+    uint16_t wr_mode   = (uint16_t) r[7];
+    uint32_t wrkstn  = r[8 + 6];
+    uint16_t col_index = getAtariBE16(addrOffset68k + wrkstn + WK_f_color);
+    // get fill pattern: 16 x 16 bits or 16 x 16 32-bit values (possible only for user-defined pattern)
+    uint32_t f_pointer = getAtariBE32(addrOffset68k + wrkstn + WK_f_pointer);
+    uint16_t f_planes = getAtariBE16(addrOffset68k + wrkstn + WK_f_planes);     // 0 or 31
+    unsigned paty = y & 15;
+
+    if (f_planes == 0)
+    {
+        /*
+        * monochrome fill pattern: extract respective line and call hline()
+        */
+
+        const uint16_t *ppattern = (const uint16_t *) (addrOffset68k + f_pointer);
+        // get pattern for line
+        uint16_t pattern = be16toh(ppattern[paty]);
+
+        // write pattern to 68k register in order to call hline()
+        r[6] = pattern;
+
+        // hack l_color -> f_color and restore later
+        uint16_t l_col_index = getAtariBE16(addrOffset68k + wrkstn + WK_l_color);
+        uint16_t f_col_index = getAtariBE16(addrOffset68k + wrkstn + WK_f_color);
+        setAtariBE16(addrOffset68k + wrkstn + WK_l_color, f_col_index);
+        hline32(r, addrOffset68k);
+        setAtariBE16(addrOffset68k + wrkstn + WK_l_color, l_col_index);
+        return;
+    }
+
+    /*
+    * (user defined) colour fill pattern: write to bitmap
+    */
+
+    uint32_t dst_bitmap;
+    uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_width);
+    if (dst_bitmap_width_bytes == 0)
+    {
+        // screen (host-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + _v_bas_ad);
+        dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + BYTES_LIN);
+    }
+    else
+    {
+        // offscreen bitmap (big-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + wrkstn + WK_bitmap_addr);
+    }
+
+    //DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, interior 0x%04x, col 0x%08x", dst_bitmap, x1, y1, x2, y2, wr_mode, f_interior, fg_col);
+
+    bool bVideo = (dst_bitmap >= addr68kVideo);
+    uint8_t *pl;
+    if (bVideo)
+    {
+        //
+        // destination is host video memory in host-endian format
+        //
+
+        dst_bitmap -= addr68kVideo;
+        pl = hostVideoAddr + dst_bitmap + y * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+    }
+    else
+    {
+        //
+        // destination is Atari memory in big-endian format
+        //
+
+        pl = addrOffset68k + dst_bitmap + y * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+    }
+
+    x2 -= x1;       // x2 = w - 1
+    unsigned patx0 = x1 & 15;
+
+    if (col_index != 1)
+    {
+        DebugWarning2("() -- For user-defined colour pattern, fg colour should be 1, not %u", col_index);
+    }
+    if (wr_mode != 0)
+    {
+        DebugWarning2("() -- For user-defined colour pattern, write-mode must be REPLACE, not %u", wr_mode);
+    }
+
+    const uint32_t *ppattern = (const uint32_t *) (addrOffset68k + f_pointer);
+    uint32_t *ppl = (uint32_t *) pl;  // current line as word pointer
+    unsigned patx = patx0;
+
+    for (int x = x2; x >= 0; x--)
+    {
+        uint32_t pattern = ppattern[(paty << 4) + patx];        // big-endian
+        if (bVideo)
+        {
+            pattern = be32toh(pattern);     // host-endian
+        }
+
+        *ppl = pattern;
+
+        ppl++;      // next destination column
+        patx = (patx + 1) & 15;       // next pattern column
+    }
+
+    if (bVideo)
+    {
+        atomic_store(&gbAtariVideoBufChanged, true);
+    }
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Emulator callback: VDI draws patterned horizontal line to 32 bits
  *
  * @param[in] r                 CPU data and address registers
@@ -1455,7 +1584,7 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
     uint16_t y  = (uint16_t) r[1];
     uint16_t x2 = (uint16_t) r[2];
     uint16_t pattern = (uint16_t) r[6];
-    uint16_t wr_mode   = (uint16_t) r[7];
+    uint16_t wr_mode = (uint16_t) r[7];
     uint32_t wrkstn  = r[8 + 6];
 
     const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
@@ -1821,6 +1950,10 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
 
         case 6:
             fbox32(r, addrOffset68k);
+            break;
+
+        case 7:
+            fline32(r, addrOffset68k);
             break;
 
         case -1:

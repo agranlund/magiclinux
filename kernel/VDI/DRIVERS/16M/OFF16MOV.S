@@ -16,7 +16,7 @@
 ENABLE_040				EQU 0												;1: Funktionen fÅr 040er ansprechen
 ENABLE_BITBLT_SCALE	EQU 0
 
-ENABLE_HOSTCALL			EQU 0
+ENABLE_HOSTCALL			EQU 1
 ENABLE_HOSTCALL_DEBUG	EQU 0
 
 VERSION				EQU $0413
@@ -1137,7 +1137,18 @@ set_pixel_line:	add.l		d1,a0
 ;a6.l Zeiger auf die Workstation
 ;Ausgaben:
 ;-
-fline:				tst.w		f_planes(a6)		; number of planes for current fill pattern (0 or 31)
+fline:
+	IF ENABLE_HOSTCALL
+						move.l	a0,-(sp)
+						move.l	magic_syshdr(pc),a0
+						move.l	#7,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						move.l	(sp)+,a0
+						rts
+	ENDIF
+						tst.w		f_planes(a6)		; number of planes for current fill pattern (0 or 31)
 						beq.s		fline_mono_pat		; current fill pattern is monochrome
 
 						move.l	a0,-(sp)

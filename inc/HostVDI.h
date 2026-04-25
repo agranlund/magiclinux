@@ -41,6 +41,7 @@ class CHostVDI
     static void fbox_solid32(uint32_t *r, uint8_t *addrOffset68k);
     static void bitblt_expand32(uint32_t *r, uint8_t *addrOffset68k);
     static void bitblt_solid32(uint32_t *r, uint8_t *addrOffset68k);
+    static void fline32(uint32_t *r, uint8_t *addrOffset68k);
     static void hline32(uint32_t *r, uint8_t *addrOffset68k);
     static void vline32(uint32_t *r, uint8_t *addrOffset68k);
     static void fbox32(uint32_t *r, uint8_t *addrOffset68k);
