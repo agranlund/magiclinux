@@ -107,7 +107,7 @@ l_color				EQU	70							;.w Linienfarbe
 l_width				EQU	72							;.w Linienbreite
 l_start				EQU	74							;.w Linienanfang
 l_end 				EQU	76							;.w Linienende
-l_lastpix			EQU	78							;.w 1 = letzten Punkt nicht setzen
+l_lastpix			EQU	78							;.w -1 = letzten Punkt nicht setzen, otherwise zero
 l_style				EQU	80							;.w Linienstil
 l_styles 			EQU	82							;.w Linienmuster[6]
 l_sdstyle			EQU	94							;.w selbstdefinierter Linienstil
@@ -309,6 +309,7 @@ wk_owner				EQU	596						;.l Zeiger auf die Applikation, die zur WK gehört
 
 #define WK_wr_mode      60
 #define WK_l_color      70
+#define WK_l_lastpix    78
 #define WK_f_color      190
 #define WK_f_interior   192
 #define WK_f_style      194
@@ -1909,6 +1910,310 @@ void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
 
 /** **********************************************************************************************
  *
+ * @brief Emulator callback: VDI draws arbitrary line to 32 bits
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ * @note We ignore bitmap_off_x/y, because it seems to be unnecessary.
+ *
+ * Horizontal and vertical lines are handled separately
+ *
+ ************************************************************************************************/
+void CHostVDI::line32(uint32_t *r, uint8_t *addrOffset68k)
+{
+    uint16_t x1 = (uint16_t) r[0];
+    uint16_t y1 = (uint16_t) r[1];
+    uint16_t x2 = (uint16_t) r[2];      // x2 >= x1 always
+    uint16_t y2 = (uint16_t) r[3];
+    uint16_t pattern = (uint16_t) r[6];
+    uint16_t wr_mode = (uint16_t) r[7];
+    uint32_t wrkstn = r[8 + 6];
+
+    const uint32_t PATTERN_LENGTH = 32 * 32;    // specific for 32-bit graphics mode
+    const uint32_t c_palette = WK_f_saddr + PATTERN_LENGTH;
+    uint16_t col_index = getAtariBE16(addrOffset68k + wrkstn + WK_l_color);
+    uint32_t fg_col = getAtariBE32(addrOffset68k + wrkstn + c_palette + (col_index << 2));
+    uint32_t bg_col = 0xffffffff;       // full white
+    uint16_t l_lastpix = getAtariBE16(addrOffset68k + wrkstn + WK_l_lastpix);
+
+    uint32_t dst_bitmap;
+    uint16_t dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_width);
+    if (dst_bitmap_width_bytes == 0)
+    {
+        // screen (host-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + _v_bas_ad);
+        dst_bitmap_width_bytes = getAtariBE16(addrOffset68k + BYTES_LIN);
+    }
+    else
+    {
+        // offscreen bitmap (big-endian)
+
+        dst_bitmap = getAtariBE32(addrOffset68k + wrkstn + WK_bitmap_addr);
+    }
+
+    //DebugWarning2("() - 0x%08x[%u %u] up to [%u %u] mode %u, pat 0x%04x, col 0x%08x", dst_bitmap, x, y1, x, y2, wmode, pattern, fg_col);
+
+    /*
+    * Distinguish screen and offscreen buffer
+    */
+
+    uint8_t *pl;
+    bool bVideo = (dst_bitmap >= addr68kVideo);
+    if (bVideo)
+    {
+        dst_bitmap -= addr68kVideo;
+        pl = hostVideoAddr + dst_bitmap + y1 * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+    }
+    else
+    {
+        pl = addrOffset68k + dst_bitmap + y1 * dst_bitmap_width_bytes + (x1 << 2);   // line pointer in bytes
+        fg_col = htobe32(fg_col);     // offscreen bitmap is organised as big endian
+    }
+
+    /*
+    * write-mode simplifications
+    */
+
+    if (wr_mode == 3)
+    {
+        pattern = ~pattern;
+        wr_mode = 1;
+    }
+
+    if ((wr_mode == 1) && (pattern == 0xffff))
+    {
+        wr_mode = 0;      // transparent and all bits set is solid
+    }
+
+    /*
+    * We always go from left to right.
+    * Distinguish between going up or down.
+    */
+
+    if (x2 < x1)
+    {
+        return;
+    }
+    unsigned w = x2 - x1;   // in fact width minus one
+    int stride_bytes;
+
+    unsigned h;
+    if (y2 >= y1)
+    {
+        // go down
+        stride_bytes = dst_bitmap_width_bytes;
+        h = y2 - y1;   // in fact height minus one
+    }
+    else
+    {
+        // go up
+        h = y1 - y2;
+        stride_bytes = -dst_bitmap_width_bytes;
+    }
+
+    /*
+    * Distinguish angle: Do we mostly go horizontally or vertically?
+    */
+
+    if (w >= h)
+    {
+        /*
+        * main direction is horizontal: w
+        */
+
+        if (l_lastpix)
+        {
+            if (w == 0)
+            {
+                return;
+            }
+            w--;            // omit last pixel
+        }
+
+        int e = -w;
+        int xa = h + h;
+        int ya = -(w + w);
+
+        if ((wr_mode == 0) && (pattern == 0xffff))
+        {
+            //
+            // solid line, no pattern, main direction horizontal
+            //
+
+            uint32_t *ppixel = (uint32_t *) pl;
+            w++;
+            while(w)
+            {
+                *ppixel++ = fg_col;
+                e += xa;
+                if (e >= 0)
+                {
+                    e += ya;
+                    ppixel += (stride_bytes >> 2);  // one line up or down
+                }
+
+                w--;
+            }
+        }
+        else
+        {
+            //
+            // non-solid line, main direction horizontal
+            //
+
+            // rotate-left pattern by (x1 & 15)
+            unsigned n = x1 & 15;
+            pattern = (pattern << n) | (pattern >> (16 - n));
+
+            uint32_t *ppixel = (uint32_t *) pl;
+            w++;
+            while(w)
+            {
+                bool set = pattern & 0x8000;
+
+                switch(wr_mode)
+                {
+                    // replace mode
+                    case 0:
+                        *ppixel = (set) ? fg_col : bg_col;
+                        break;
+
+                    // transparent mode
+                    case 1:
+                        if (set)
+                        {
+                            *ppixel = fg_col;
+                        }
+                        break;
+
+                    // invert mode
+                    case 2:
+                        if (set)
+                        {
+                            *ppixel = ~*ppixel;
+                        }
+                        break;
+                }
+
+                ppixel++;
+                e += xa;
+                if (e >= 0)
+                {
+                    e += ya;
+                    ppixel += (stride_bytes >> 2);  // one line up or down
+                }
+
+                pattern = (pattern << 1) | (pattern >> (16 - 1));       // next pattern column
+                w--;
+            }
+        }
+    }
+    else
+    {
+        /*
+        * main direction is vertical: h
+        */
+
+        if (l_lastpix)
+        {
+            if (h == 0)
+            {
+                return;
+            }
+            h--;            // omit last pixel
+        }
+
+        int e = -h;
+        int xa = -(h + h);
+        int ya = w + w;
+
+        if ((wr_mode == 0) && (pattern == 0xffff))
+        {
+            //
+            // solid line, no pattern, main direction vertical
+            //
+
+            uint32_t *ppixel = (uint32_t *) pl;
+            h++;
+            while(h)
+            {
+                *ppixel = fg_col;
+                ppixel += (stride_bytes >> 2);  // one line up or down
+                e += ya;
+                if (e >= 0)
+                {
+                    e += xa;
+                    ppixel++;  // one column right
+                }
+
+                h--;
+            }
+        }
+        else
+        {
+            //
+            // non-solid line, main direction vertical
+            //
+
+            // rotate-left pattern by (x1 & 15)
+            unsigned n = x1 & 15;
+            pattern = (pattern << n) | (pattern >> (16 - n));
+
+            uint32_t *ppixel = (uint32_t *) pl;
+            h++;
+            while(h)
+            {
+                bool set = pattern & 0x8000;
+
+                switch(wr_mode)
+                {
+                    // replace mode
+                    case 0:
+                        *ppixel = (set) ? fg_col : bg_col;
+                        break;
+
+                    // transparent mode
+                    case 1:
+                        if (set)
+                        {
+                            *ppixel = fg_col;
+                        }
+                        break;
+
+                    // invert mode
+                    case 2:
+                        if (set)
+                        {
+                            *ppixel = ~*ppixel;
+                        }
+                        break;
+                }
+
+                ppixel += (stride_bytes >> 2);  // one line up or down
+                e += ya;
+                if (e >= 0)
+                {
+                    e += xa;
+                    ppixel++;  // one column right
+                }
+
+                pattern = (pattern << 1) | (pattern >> (16 - 1));       // next pattern column
+                h--;
+            }
+        }
+    }
+
+    if (bVideo)
+    {
+        atomic_store(&gbAtariVideoBufChanged, true);
+    }
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Emulator callback: VDI call
  *
  * @param[in] params            parameter block (here unused)
@@ -1956,13 +2261,17 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
             fline32(r, addrOffset68k);
             break;
 
+        case 8:
+            line32(r, addrOffset68k);
+            break;
+
         case -1:
             #if defined(M68K_TRACE)
             {
             uint32_t wrkstn  = r[8 + 6];
             uint16_t bitmap_off_x = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_x);
             uint16_t bitmap_off_y = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_y);
-            printf("halo");
+            printf("set BP here");
             }
             m68k_continuous_trace = 1;
             #endif

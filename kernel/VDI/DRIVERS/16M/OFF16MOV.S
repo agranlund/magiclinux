@@ -16,7 +16,7 @@
 ENABLE_040				EQU 0												;1: Funktionen fr 040er ansprechen
 ENABLE_BITBLT_SCALE	EQU 0
 
-ENABLE_HOSTCALL			EQU 0
+ENABLE_HOSTCALL			EQU 1
 ENABLE_HOSTCALL_DEBUG	EQU 0
 
 VERSION				EQU $0413
@@ -1669,7 +1669,18 @@ vline_solid_exit: rts
 ;a6.l Zeiger auf die Workstation
 ;Ausgaben
 ;d0-d7/a1 werden zerst”rt
-line:			 		movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
+line:
+	IF ENABLE_HOSTCALL
+						move.l	a0,-(sp)
+						move.l	magic_syshdr(pc),a0
+						move.l	#8,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						move.l	(sp)+,a0
+						rts
+	ENDIF
+				 		movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
 						move.w	BYTES_LIN.w,d5 ;Bytes pro Zeile
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
 						beq.s 	line_laddr
@@ -1711,15 +1722,17 @@ line_color: 		move.l	a0,-(sp)
 						cmp.w 	d3,d2 			;Winkel > 44ø ?
 						blt.s 	line_angle45
 
+						* main line direction is horizontal
+
 						move.w	d2,d0
 						add.w 	l_lastpix(a6),d0 ;Punktez„hler
 						bmi.s 	line_exit
 
 						move.w	d3,d1
-						add.w 	d1,d1 			;xa = 2dy
+						add.w 	d1,d1 			;d1 = xa = 2dy
 						neg.w 	d2
-						move.w	d2,d3 			;e  = -dx
-						add.w 	d2,d2 			;ya = -2dx
+						move.w	d2,d3 			;d3 = e  = -dx
+						add.w 	d2,d2 			;d2 = ya = -2dx
 
 						add.w 	d7,d7
 						move.w	line_tab0(pc,d7.w),d7 ;Sprungadresse
@@ -1731,14 +1744,16 @@ line_tab0:			DC.W line_rep-line_tab0
 						DC.W line_eor-line_tab0
 						DC.W line_rev_trans-line_tab0
 
+						* main line direction is vertical
+
 line_angle45:		move.w	d3,d0
 						add.w 	l_lastpix(a6),d0 ;Punktez„hler
 						bmi.s 	line_exit
 
-						neg.w 	d3 				;e  = -dy
+						neg.w 	d3 				;d3 = e  = -dy
 						move.w	d3,d1
-						add.w 	d1,d1 			;xa = -2dy
-						add.w 	d2,d2 			;ya = 2dx
+						add.w 	d1,d1 			;d1 = xa = -2dy
+						add.w 	d2,d2 			;d2 = ya = 2dx
 
 						add.w 	d7,d7
 						move.w	line_tab45(pc,d7.w),d7
@@ -1757,7 +1772,7 @@ line_rep:			cmp.w 	#$ffff,d6		;durchgehend schwarz?
 line_rep_loop: 	rol.w 	#1,d6 			;Punkt im Linienstil
 						bcc.s 	line_rep_white ;nicht gesetzt ?
 						move.l	d4,(a1)+ 		;schwarzen Punkt setzen
-						add.w 	d1,d3 			;e + 2dy
+						add.w 	d1,d3 			;e := e + xa  (= e + 2dy)
 						bpl.s 	line_rep_ystep ;wenn ja; Schritt nach unten
 						dbra		d0,line_rep_loop
 						rts
@@ -1774,12 +1789,12 @@ line_rep_exit: 	rts
 						* arbitrary line, REPLACE mode, solid (no pattern), angle <= 44ø
 
 line_solid: 		move.l	d4,(a1)+ 		;schwarzen Punkt setzen
-						add.w 	d1,d3 			;e + 2dy
+						add.w 	d1,d3 			;e := e + xa  (= e + 2dy)
 						bpl.s 	line_sl_ystep	;wenn ja; Schritt nach unten
 						dbra		d0,line_solid
 						rts
 line_sl_ystep: 	adda.w	d5,a1 			;n„chste Zeile
-						add.w 	d2,d3 			;e - 2dx
+						add.w 	d2,d3 			;e := e + ya (= e - 2dx)
 						dbra		d0,line_solid	;Punktez„hler dekrementieren
 						rts
 
@@ -1856,12 +1871,12 @@ line_rep_x45:		add.w 	d1,d3 			;e - 2dy
 
 line_solid45:		move.l	d4,(a1)			;schwarzen Punkt setzen
 						adda.w	d5,a1 			;n„chste Zeile
-						add.w 	d2,d3 			;e + 2dx
+						add.w 	d2,d3 			;e := e + ya  (= e + 2dx)
 						bpl.s 	line_solid_x45 ;wenn ja; Schritt nach rechts
 						dbra		d0,line_solid45 ;Punktez„hler dekrementieren
 						rts
 ;horizontaler Schritt
-line_solid_x45:	add.w 	d1,d3 			;e - 2dy
+line_solid_x45:	add.w 	d1,d3 			;e := e + xa (= e - 2dy)
 						addq.l	#4,a1 			;n„chster Punkt
 						dbra		d0,line_solid45
 						rts
