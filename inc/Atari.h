@@ -1369,6 +1369,19 @@ struct IMB
     }  __attribute__((packed)) HostXFS;
 } __attribute__((packed));
 
+/// Bitmap block
+struct MFDB
+{
+    PTR32_BE  fd_addr;
+    UINT16_BE fd_w;
+    UINT16_BE fd_h;
+    UINT16_BE fd_wdwidth;
+    UINT16_BE fd_stand;
+    UINT16_BE fd_nplanes;
+    UINT16_BE fd_r1;
+    UINT16_BE fd_r2;
+    UINT16_BE fd_r3;
+} __attribute__((packed));
 
 #pragma GCC diagnostic pop
 

@@ -2214,6 +2214,41 @@ void CHostVDI::line32(uint32_t *r, uint8_t *addrOffset68k)
 
 /** **********************************************************************************************
  *
+ * @brief Emulator callback: VDI transforms bitmaps via vr_trnfm arbitrary line to 32 bits
+ *
+ * @param[in] r                 CPU data and address registers
+ * @param[in] addrOffset68k     host address of 68k memory
+ *
+ ************************************************************************************************/
+void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
+{
+    uint32_t srcMFDB = r[8 + 2];
+    uint32_t dstMFDB = r[8 + 1];
+    uint32_t wrkstn = r[8 + 6];
+
+    const MFDB *pSrcMFDB = (const MFDB *) (addrOffset68k + srcMFDB);
+    uint8_t *pSrcData = addrOffset68k + be32toh(pSrcMFDB->fd_addr);
+    uint16_t fd_w = be16toh(pSrcMFDB->fd_w);
+    uint16_t fd_h = be16toh(pSrcMFDB->fd_h);
+    uint16_t fd_wdwidth = be16toh(pSrcMFDB->fd_wdwidth);
+    uint16_t fd_stand = be16toh(pSrcMFDB->fd_stand);
+    uint16_t fd_nplanes = be16toh(pSrcMFDB->fd_nplanes);
+
+    MFDB *pDstMFDB = (MFDB *) (addrOffset68k + dstMFDB);
+    uint8_t *pDstData = addrOffset68k + be32toh(pDstMFDB->fd_addr);
+
+    DebugWarning2("() - 0x%08x[%u %u x %u] %s -> 0x%08x %s %s",
+                         srcMFDB, fd_w, fd_h, fd_nplanes, fd_stand ? "stand" : "spec",
+                         dstMFDB, fd_stand ? "spec" : "stand",
+                        (srcMFDB == dstMFDB) ? "inplace" : "not-inplace");
+
+
+    (void) wrkstn;
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Emulator callback: VDI call
  *
  * @param[in] params            parameter block (here unused)
@@ -2263,6 +2298,10 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
 
         case 8:
             line32(r, addrOffset68k);
+            break;
+
+        case 9:
+            transform(r, addrOffset68k);
             break;
 
         case -1:
