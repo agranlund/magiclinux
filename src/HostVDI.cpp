@@ -2214,7 +2214,183 @@ void CHostVDI::line32(uint32_t *r, uint8_t *addrOffset68k)
 
 /** **********************************************************************************************
  *
- * @brief Emulator callback: VDI transforms bitmaps via vr_trnfm arbitrary line to 32 bits
+ * @brief Transform image from packed-pixel to separate monochrome planes
+ *
+ * @param[in] psrc          source image in packed-pixel format (word, halfword, byte, halfbyte)
+ * @param[in] pdst          destination image, nplanes subsequent monochrome images
+ * @param[in] stride_mono   number of bytes per line in monochrome image plane
+ * @param[in] stride_colour number of bytes per line in colour image
+ * @param[in] h             image height
+ * @param[in] nplanes       number of resulting monochrome images
+ *
+ ************************************************************************************************/
+void CHostVDI::transform_pp2s
+(
+    uint8_t *psrc,
+    uint8_t *pdst,
+    unsigned stride_mono,
+    unsigned stride_colour,
+    unsigned w,
+    unsigned h,
+    unsigned nplanes
+)
+{
+    uint32_t colour_mask = 1 << (nplanes - 1);
+
+    while(h > 0)
+    {
+        const uint8_t *src_linep = psrc;
+        uint8_t *dst_linep = pdst;
+        unsigned fracpixel;     // for 4-bit packed
+
+        for (unsigned x = 0; x < w; x += 16)
+        {
+            // clear 16 destination pixels
+            uint8_t *p = dst_linep;
+            for (int dy = nplanes; dy > 0; dy--)
+            {
+                *((uint16_t *) p) = 0;
+                p += stride_mono;
+            }
+
+            // loop over 16 source pixels, dst mask 0x8000, 0x4000, ..., 0x0001
+            uint16_t dst_mask = 0x8000;
+            fracpixel = 0;
+            do
+            {
+                //
+                // get source pixel and advance source pointer
+                //
+
+                uint32_t pixel;
+                if (nplanes > 16)
+                {
+                    // 32-bit pixels can hold 17..32 planes
+
+                    pixel = be32toh(*((const uint32_t *) src_linep));
+                    src_linep += 4;
+                    pixel >>= (32 - nplanes);
+                }
+                else
+                if (nplanes > 8)
+                {
+                    // 16-bit pixels can hold 9..16 planes
+
+                    pixel = be16toh(*((const uint16_t *) src_linep));
+                    src_linep += 2;
+                    pixel >>= (16 - nplanes);
+                }
+                else
+                if (nplanes > 4)
+                {
+                    // 8-bit pixels can hold 5..8 planes
+
+                    pixel = *((const uint8_t *) src_linep);
+                    src_linep += 1;
+                    pixel >>= (8 - nplanes);
+                }
+                else
+                {
+                    // two 4-bit pixels share one byte, if packed
+
+                    if (!fracpixel)
+                    {
+                        // even pixels in upper byte
+                        pixel = *((const uint8_t *) src_linep);
+                        pixel >>= 4;
+                    }
+                    else
+                    {
+                        // odd pixels in lower byte
+                        pixel = *((const uint8_t *) src_linep);
+                        pixel &= 15;
+                        src_linep += 1;
+                    }
+
+                    fracpixel = ~fracpixel;
+                }
+
+                //
+                // loop over nplanes
+                // set destination bits, same bit for each monochrome layer
+                //
+
+                uint32_t curr_srcmask = colour_mask;
+                uint8_t *p = dst_linep;
+                uint16_t h_dst_mask = htobe16(dst_mask);
+                for (int dy = nplanes; dy > 0; dy--)
+                {
+                    if (pixel & curr_srcmask)
+                    {
+                        *((uint16_t *) p) |= h_dst_mask;
+                    }
+
+                    p += stride_mono;
+                    curr_srcmask >>= 1;
+                }
+
+                dst_mask >>= 1;
+            }
+            while(dst_mask > 0);
+
+            dst_linep += 2; // next 16 pixels
+        }
+
+        psrc += stride_colour;
+        pdst += stride_mono;
+        h--;
+    }
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Transform image from separate monochrome planes to packed-pixel
+ *
+ * @param[in] psrc          source image in packed-pixel format (word, halfword, byte, halfbyte)
+ * @param[in] pdst          destination image, nplanes subsequent monochrome images
+ * @param[in] stride_mono   number of bytes per line in monochrome image plane
+ * @param[in] stride_colour number of bytes per line in colour image
+ * @param[in] h             image height
+ * @param[in] nplanes       number of resulting monochrome images
+ *
+ ************************************************************************************************/
+void CHostVDI::transform_s2pp
+(
+    uint8_t *psrc,
+    uint8_t *pdst,
+    unsigned stride_mono,
+    unsigned stride_colour,
+    unsigned w,
+    unsigned h,
+    unsigned nplanes
+)
+{
+    // unsupported
+    (void) nplanes;
+
+    while(h > 0)
+    {
+        uint8_t *src_linep = psrc;
+        for (unsigned x = 0; x < w; x += 16)
+        {
+            // get 16 monochrome pixels
+            uint16_t mono = be16toh(*((uint16_t *) src_linep));
+            (void) mono;
+
+            src_linep += 2;     // 2 bytes, 16 pixel in mono image
+        }
+
+        psrc += stride_mono;
+        pdst += stride_colour;
+        h--;
+    }
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Emulator callback: VDI transforms bitmaps via vr_trnfm
  *
  * @param[in] r                 CPU data and address registers
  * @param[in] addrOffset68k     host address of 68k memory
@@ -2242,6 +2418,53 @@ void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
                          dstMFDB, fd_stand ? "spec" : "stand",
                         (srcMFDB == dstMFDB) ? "inplace" : "not-inplace");
 
+    if ((fd_nplanes > 32) || (fd_nplanes == 0))
+    {
+        DebugWarning2("() - source nplanes = %u is invalid", fd_nplanes);
+        return;
+    }
+
+    uint32_t stride_colour;
+    if (fd_nplanes > 16)
+    {
+        stride_colour = ((uint32_t) fd_wdwidth) << 6;
+    }
+    else
+    if (fd_nplanes > 8)
+    {
+        stride_colour = ((uint32_t) fd_wdwidth) << 5;
+    }
+    else
+    if (fd_nplanes > 4)
+    {
+        stride_colour = ((uint32_t) fd_wdwidth) << 4;
+    }
+    else
+    {
+        stride_colour = ((uint32_t) fd_wdwidth) << 3;
+    }
+    uint32_t stride_mono = ((uint32_t) fd_wdwidth) << 1;
+
+    if (srcMFDB == dstMFDB)
+    {
+        pDstMFDB->fd_stand = -1;
+        DebugWarning2("() - in-place transformation not implemented");
+        return;
+    }
+
+    if (fd_stand)
+    {
+        transform_s2pp(pSrcData, pDstData, stride_mono, stride_colour, fd_w, fd_h, fd_nplanes);
+        pDstMFDB->fd_stand = 0;
+        DebugWarning2("() - not implemented");
+        return;
+    }
+    else
+    {
+        transform_pp2s(pSrcData, pDstData, stride_mono, stride_colour, fd_w, fd_h, fd_nplanes);
+        pDstMFDB->fd_stand = htobe16(1);
+    }
+    pDstMFDB->fd_wdwidth = pSrcMFDB->fd_wdwidth;
 
     (void) wrkstn;
 }
@@ -2301,7 +2524,7 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
             break;
 
         case 9:
-            transform(r, addrOffset68k);
+            //transform(r, addrOffset68k);
             break;
 
         case -1:
