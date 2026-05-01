@@ -2268,6 +2268,7 @@ void CHostVDI::transform_pp2s
                 if (nplanes > 16)
                 {
                     // 32-bit pixels can hold 17..32 planes
+                    // FWR MVDI treats 32-bit as little-endian
 
                     pixel = le32toh(*((const uint32_t *) src_linep));
                     src_linep += 4;
@@ -2276,8 +2277,9 @@ void CHostVDI::transform_pp2s
                 if (nplanes > 8)
                 {
                     // 16-bit pixels can hold 9..16 planes
+                    // FWR MVDI treats 16-bit as big-endian
 
-                    pixel = le16toh(*((const uint16_t *) src_linep));
+                    pixel = be16toh(*((const uint16_t *) src_linep));
                     src_linep += 2;
                 }
                 else
