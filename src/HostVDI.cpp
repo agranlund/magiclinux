@@ -2235,7 +2235,7 @@ void CHostVDI::transform_pp2s
     unsigned nplanes
 )
 {
-    uint32_t colour_mask = 1 << (nplanes - 1);
+    //uint32_t colour_mask = 1 << (nplanes - 1);
     stride_mono *= h;     // plane stride
     uint8_t *dst_linep = pdst;
 
