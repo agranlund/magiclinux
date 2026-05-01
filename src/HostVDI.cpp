@@ -2351,7 +2351,6 @@ void CHostVDI::transform_pp2s
  * @param[in] psrc          source image in packed-pixel format (word, halfword, byte, halfbyte)
  * @param[in] pdst          destination image, nplanes subsequent monochrome images
  * @param[in] stride_mono   number of bytes per line in monochrome image plane
- * @param[in] stride_colour number of bytes per line in colour image
  * @param[in] h             image height
  * @param[in] nplanes       number of resulting monochrome images
  *
@@ -2361,29 +2360,111 @@ void CHostVDI::transform_s2pp
     uint8_t *psrc,
     uint8_t *pdst,
     unsigned stride_mono,
-    unsigned stride_colour,
     unsigned w,
     unsigned h,
     unsigned nplanes
 )
 {
+    stride_mono *= h;     // plane stride
+    uint8_t *colour_linep = pdst;
+    const uint8_t *mono_linep = psrc;
     // unsupported
     (void) nplanes;
 
     while(h > 0)
     {
-        uint8_t *src_linep = psrc;
         for (unsigned x = 0; x < w; x += 16)
         {
-            // get 16 monochrome pixels
-            uint16_t mono = be16toh(*((uint16_t *) src_linep));
-            (void) mono;
 
-            src_linep += 2;     // 2 bytes, 16 pixel in mono image
+            // Handle 16 pixels, these are 16 16-bit values in standard format (source).
+            // According to GEM_0174.pdf (VDI), the width must be a multiple of 16.
+            // In case of e.g. w = 14, we could store the two rightmost columns to
+            // zero, but MVDI does not do so.
+
+            uint16_t mono_mask = 0x8000;        // leftmost pixel
+            unsigned fracpixel = 0;
+            while (mono_mask)       // runs 16 times
+            {
+                uint32_t colour_mask = 1;
+                uint32_t pixel = 0;
+
+                // get 16 monochrome pixels
+                const uint8_t *p = mono_linep;
+                for (int dy = nplanes; dy > 0; dy--)
+                {
+                    uint16_t mono = be16toh(*((uint16_t *) p));
+                    if (mono & mono_mask)
+                    {
+                        pixel |= colour_mask;
+                    }
+
+                    colour_mask <<= 1;       // next colour plane
+                    p += stride_mono;       // next mono plane
+                }
+
+                //
+                // store destination pixel
+                //
+
+                if (nplanes > 16)
+                {
+                    // 32-bit pixels can hold 17..32 planes
+                    // FWR MVDI treats 32-bit as little-endian
+
+                    *((uint32_t *) colour_linep) = htole32(pixel);
+                    colour_linep += 4;
+                }
+                else
+                if (nplanes > 8)
+                {
+                    // 16-bit pixels can hold 9..16 planes
+                    // FWR MVDI treats 16-bit as big-endian
+
+                    *((uint16_t *) colour_linep) = htobe32(pixel);
+                    colour_linep += 2;
+                }
+                else
+                if (nplanes > 4)
+                {
+                    // 8-bit pixels can hold 5..8 planes
+
+                    *((uint8_t *) colour_linep) = pixel;
+                    colour_linep += 1;
+                }
+                else
+                {
+                    // two 4-bit pixels share one byte, if packed
+
+                    if (!fracpixel)
+                    {
+                        // even pixels in upper halfbyte
+                        *((uint8_t *) colour_linep) = pixel << 4;
+                    }
+                    else
+                    {
+                        // odd pixels in lower halfbyte
+                        pixel &= 15;
+                        *((uint8_t *) colour_linep) |= pixel;
+                        colour_linep += 1;
+                    }
+
+                    fracpixel = ~fracpixel;
+                }
+
+                //
+                //  and advance source bit to next pixel in 16-pixel block
+                //
+
+                mono_mask >>= 1;
+            }
+
+            //
+            //  and advance source halfword (2 bytes, 16-bit)
+            //
+
+            mono_linep += 2;     // 2 bytes, 16 pixel in mono image
         }
 
-        psrc += stride_mono;
-        pdst += stride_colour;
         h--;
     }
 }
@@ -2425,25 +2506,6 @@ void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
         return;
     }
 
-    uint32_t stride_colour;
-    if (fd_nplanes > 16)
-    {
-        stride_colour = ((uint32_t) fd_wdwidth) << 6;
-    }
-    else
-    if (fd_nplanes > 8)
-    {
-        stride_colour = ((uint32_t) fd_wdwidth) << 5;
-    }
-    else
-    if (fd_nplanes > 4)
-    {
-        stride_colour = ((uint32_t) fd_wdwidth) << 4;
-    }
-    else
-    {
-        stride_colour = ((uint32_t) fd_wdwidth) << 3;
-    }
     uint32_t stride_mono = ((uint32_t) fd_wdwidth) << 1;
 
     if (srcMFDB == dstMFDB)
@@ -2455,13 +2517,31 @@ void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
 
     if (fd_stand)
     {
-        transform_s2pp(pSrcData, pDstData, stride_mono, stride_colour, fd_w, fd_h, fd_nplanes);
+        transform_s2pp(pSrcData, pDstData, stride_mono, fd_w, fd_h, fd_nplanes);
         pDstMFDB->fd_stand = 0;
-        DebugWarning2("() - not implemented");
-        return;
     }
     else
     {
+        uint32_t stride_colour;
+        if (fd_nplanes > 16)
+        {
+            stride_colour = ((uint32_t) fd_wdwidth) << 6;
+        }
+        else
+        if (fd_nplanes > 8)
+        {
+            stride_colour = ((uint32_t) fd_wdwidth) << 5;
+        }
+        else
+        if (fd_nplanes > 4)
+        {
+            stride_colour = ((uint32_t) fd_wdwidth) << 4;
+        }
+        else
+        {
+            stride_colour = ((uint32_t) fd_wdwidth) << 3;
+        }
+
         transform_pp2s(pSrcData, pDstData, stride_mono, stride_colour, fd_w, fd_h, fd_nplanes);
         pDstMFDB->fd_stand = htobe16(1);
         #if 0

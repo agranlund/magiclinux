@@ -50,7 +50,7 @@ class CHostVDI
                                unsigned stride_mono, unsigned stride_colour,
                                unsigned w, unsigned h, unsigned nplanes);
     static void transform_s2pp(uint8_t *psrc, uint8_t *pdst,
-                               unsigned stride_mono, unsigned stride_colour,
+                               unsigned stride_mono,
                                unsigned w, unsigned h, unsigned nplanes);
     static void transform(uint32_t *r, uint8_t *addrOffset68k);
 };
