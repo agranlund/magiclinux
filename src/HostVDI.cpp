@@ -2236,11 +2236,12 @@ void CHostVDI::transform_pp2s
 )
 {
     uint32_t colour_mask = 1 << (nplanes - 1);
+    stride_mono *= h;     // plane stride
+    uint8_t *dst_linep = pdst;
 
     while(h > 0)
     {
         const uint8_t *src_linep = psrc;
-        uint8_t *dst_linep = pdst;
         unsigned fracpixel;     // for 4-bit packed
 
         for (unsigned x = 0; x < w; x += 16)
@@ -2250,6 +2251,7 @@ void CHostVDI::transform_pp2s
             for (int dy = nplanes; dy > 0; dy--)
             {
                 *((uint16_t *) p) = 0;
+                //printf("dst[plane %d, rel %ld] = 0\n", nplanes - dy, p - pdst);
                 p += stride_mono;
             }
 
@@ -2323,6 +2325,7 @@ void CHostVDI::transform_pp2s
                     if (pixel & curr_srcmask)
                     {
                         *((uint16_t *) p) |= h_dst_mask;
+                        //printf("dst[plane %d, rel %ld] |= 0x%04x\n", nplanes - dy, p - pdst, h_dst_mask);
                     }
 
                     p += stride_mono;
@@ -2333,11 +2336,10 @@ void CHostVDI::transform_pp2s
             }
             while(dst_mask > 0);
 
-            dst_linep += 2; // next 16 pixels
+            dst_linep += 2; // next 16 pixels, this might also proceed to next line
         }
 
         psrc += stride_colour;
-        pdst += stride_mono;
         h--;
     }
 }
@@ -2463,8 +2465,26 @@ void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
     {
         transform_pp2s(pSrcData, pDstData, stride_mono, stride_colour, fd_w, fd_h, fd_nplanes);
         pDstMFDB->fd_stand = htobe16(1);
+        #if 0
+        for (int i = 0; i < (fd_w * fd_h * fd_nplanes) >> 3; i++)
+        {
+            if ((i % 14) == 0)
+            {
+                printf("%3d %p ", i, pDstData + i);
+            }
+
+            printf("%02x", pDstData[i]);
+            if ((i % 14) == 13)
+            {
+                printf("\n");
+            }
+        }
+        #endif
     }
+    pDstMFDB->fd_w = pSrcMFDB->fd_w;
+    pDstMFDB->fd_h = pSrcMFDB->fd_h;
     pDstMFDB->fd_wdwidth = pSrcMFDB->fd_wdwidth;
+    pDstMFDB->fd_nplanes = pSrcMFDB->fd_nplanes;
 
     (void) wrkstn;
 }
@@ -2524,7 +2544,7 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
             break;
 
         case 9:
-            //transform(r, addrOffset68k);
+            transform(r, addrOffset68k);
             break;
 
         case -1:
