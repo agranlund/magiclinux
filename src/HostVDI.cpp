@@ -2269,18 +2269,16 @@ void CHostVDI::transform_pp2s
                 {
                     // 32-bit pixels can hold 17..32 planes
 
-                    pixel = be32toh(*((const uint32_t *) src_linep));
+                    pixel = le32toh(*((const uint32_t *) src_linep));
                     src_linep += 4;
-                    pixel >>= (32 - nplanes);
                 }
                 else
                 if (nplanes > 8)
                 {
                     // 16-bit pixels can hold 9..16 planes
 
-                    pixel = be16toh(*((const uint16_t *) src_linep));
+                    pixel = le16toh(*((const uint16_t *) src_linep));
                     src_linep += 2;
-                    pixel >>= (16 - nplanes);
                 }
                 else
                 if (nplanes > 4)
@@ -2289,7 +2287,6 @@ void CHostVDI::transform_pp2s
 
                     pixel = *((const uint8_t *) src_linep);
                     src_linep += 1;
-                    pixel >>= (8 - nplanes);
                 }
                 else
                 {
@@ -2297,13 +2294,13 @@ void CHostVDI::transform_pp2s
 
                     if (!fracpixel)
                     {
-                        // even pixels in upper byte
+                        // even pixels in upper halfbyte
                         pixel = *((const uint8_t *) src_linep);
                         pixel >>= 4;
                     }
                     else
                     {
-                        // odd pixels in lower byte
+                        // odd pixels in lower halfbyte
                         pixel = *((const uint8_t *) src_linep);
                         pixel &= 15;
                         src_linep += 1;
@@ -2317,7 +2314,7 @@ void CHostVDI::transform_pp2s
                 // set destination bits, same bit for each monochrome layer
                 //
 
-                uint32_t curr_srcmask = colour_mask;
+                uint32_t curr_srcmask = 1;      // bit 0 to plane 0, bit 1 to plane 1 etc.
                 uint8_t *p = dst_linep;
                 uint16_t h_dst_mask = htobe16(dst_mask);
                 for (int dy = nplanes; dy > 0; dy--)
@@ -2329,7 +2326,7 @@ void CHostVDI::transform_pp2s
                     }
 
                     p += stride_mono;
-                    curr_srcmask >>= 1;
+                    curr_srcmask <<= 1;
                 }
 
                 dst_mask >>= 1;
