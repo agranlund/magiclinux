@@ -29,25 +29,25 @@ c_palette			EQU f_saddr+PATTERN_LENGTH ;Startadresse der Pseudo-Palette
 						TEXT
 
 start:
-header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
-						DC.B	'NVDIDRV',0			;ID des NVDI-Treibers
-						DC.W	VERSION				;Versionsnummer im BCD-Format
-						DC.W	header_end-header	;LÑnge des Headers
-						DC.W	N_SCREEN				;Bildschirmtreiber
-						DC.L	init					;Adresse der Installationsfkt.
-						DC.L	reset					;Adresse der Reinstallationsfkt.
-						DC.L	wk_init
-						DC.L	wk_reset
-						DC.L	get_opnwkinfo
-						DC.L	get_extndinfo
-						DC.L	get_scrninfo
-						DC.L	dev_name
-						DC.L	0,0,0,0				;reserviert
-organisation:		DC.L	16777216				;Farben
-						DC.W	32						;Planes
-						DC.W	2						;Pixelformat
-						DC.W	1						;Bitverteilung
-						DC.W	0,0,0					;reserviert
+header:				bra.s continue 			;DRVR_bra:        FÅr Aufrufe von normalen Treibern
+						DC.B	'NVDIDRV',0			;DRVR_magic:      ID des NVDI-Treibers
+						DC.W	VERSION				;DRVR_version:    Versionsnummer im BCD-Format
+						DC.W	header_end-header	;DRVR_header_len: LÑnge des Headers
+						DC.W	N_SCREEN				;DRVR_type:       hier: Bildschirmtreiber
+						DC.L	init					;DRVR_init:       Adresse der Installationsfkt.
+						DC.L	reset					;DRVR_reset:      Adresse der Reinstallationsfkt.
+						DC.L	wk_init				;DRVR_wk_init:
+						DC.L	wk_reset				;DRVR_wk_reset:
+						DC.L	get_opnwkinfo		;DRVR_opnwkinfo:
+						DC.L	get_extndinfo		;DRVR_extndinfo:
+						DC.L	get_scrninfo		;DRVR_scrninfo:
+						DC.L	dev_name				;DRVR_name:
+						DC.L	0,0,0,0				;DRVR_res:        reserviert
+organisation:		DC.L	16777216				;DRVR_colors:     Farben
+						DC.W	32						;DRVR_planes:     Planes
+						DC.W	2						;DRVR_format:     Pixelformat
+						DC.W	1						;DRVR_flags:      Bitverteilung
+						DC.W	0,0,0					;DRVR_res00/1/2:  reserviert
 header_end:
 
 continue:			rts

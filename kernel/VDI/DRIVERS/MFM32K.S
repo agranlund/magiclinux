@@ -29,7 +29,7 @@ c_palette			EQU f_saddr+PATTERN_LENGTH ;Startadresse der Pseudo-Palette
 						TEXT
 
 start:
-header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
+header:				bra.s continue 			;DRVR_bra:        FÅr Aufrufe von normalen Treibern
 						DC.B	'NVDIDRV',0			;ID des NVDI-Treibers
 						DC.W	VERSION				;Versionsnummer im BCD-Format
 						DC.W	header_end-header	;LÑnge des Headers
@@ -45,8 +45,8 @@ header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
 						DC.L	0,0,0,0				;reserviert
 organisation:		DC.L	32768					;Farben
 						DC.W	16						;Planes
-						DC.W	2						;Pixelformat
-						DC.W	1						;Bitverteilung
+						DC.W	2						;DRVR_format:     Pixelformat
+						DC.W	1						;DRVR_flags:      Bitverteilung
 						DC.W	0,0,0					;reserviert
 header_end:
 

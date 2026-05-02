@@ -26,7 +26,7 @@ PATTERN_LENGTH 	EQU (32*4)					;FÅllmusterlÑnge bei 4 Ebenen
 						TEXT
 
 start:
-header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
+header:				bra.s continue 			;DRVR_bra:        FÅr Aufrufe von normalen Treibern
 						DC.B	'NVDIDRV',0			;ID des NVDI-Treibers
 						DC.W	VERSION				;Versionsnummer im BCD-Format
 						DC.W	header_end-header	;LÑnge des Headers

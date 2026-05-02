@@ -27,7 +27,7 @@ SCROLL_LINE 		EQU 320						;LÑnge eines MOVEM-Bereichs
 						TEXT
 
 start:
-header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
+header:				bra.s continue 			;DRVR_bra:        FÅr Aufrufe von normalen Treibern
 						DC.B	'NVDIDRV',0			;ID des NVDI-Treibers
 						DC.W	VERSION				;Versionsnummer im BCD-Format
 						DC.W	header_end-header	;LÑnge des Headers
