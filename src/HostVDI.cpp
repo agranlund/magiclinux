@@ -2255,7 +2255,7 @@ void CHostVDI::transform_pp2s
 
             // loop over 16 source pixels, dst mask 0x8000, 0x4000, ..., 0x0001
             uint16_t dst_mask = 0x8000;
-            fracpixel = 0;
+            fracpixel = 0;      // counter for multiple pixels per byte
             do
             {
                 //
@@ -2365,8 +2365,6 @@ void CHostVDI::transform_s2pp
     stride_mono *= h;     // plane stride
     uint8_t *colour_linep = pdst;
     const uint8_t *mono_linep = psrc;
-    // unsupported
-    (void) nplanes;
 
     while(h > 0)
     {
@@ -2379,7 +2377,7 @@ void CHostVDI::transform_s2pp
             // zero, but MVDI does not do so.
 
             uint16_t mono_mask = 0x8000;        // leftmost pixel
-            unsigned fracpixel = 0;
+            unsigned fracpixel = 0;             // counter for multiple pixels per byte
             while (mono_mask)       // runs 16 times
             {
                 uint32_t colour_mask = 1;
@@ -2417,7 +2415,7 @@ void CHostVDI::transform_s2pp
                     // 16-bit pixels can hold 9..16 planes
                     // FWR MVDI treats 16-bit as big-endian
 
-                    *((uint16_t *) colour_linep) = htobe32(pixel);
+                    *((uint16_t *) colour_linep) = htobe16(pixel);
                     colour_linep += 2;
                 }
                 else
