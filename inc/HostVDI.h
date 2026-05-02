@@ -46,10 +46,16 @@ class CHostVDI
     static void hline32(uint32_t *r, uint8_t *addrOffset68k);
     static void vline32(uint32_t *r, uint8_t *addrOffset68k);
     static void fbox32(uint32_t *r, uint8_t *addrOffset68k);
-    static void transform_pp2s(uint8_t *psrc, uint8_t *pdst,
+    static void transform_pp2s(const uint8_t *psrc, uint8_t *pdst,
                                unsigned stride_mono,
                                unsigned w, unsigned h, unsigned nplanes);
-    static void transform_s2pp(uint8_t *psrc, uint8_t *pdst,
+    static void transform_s2pp(const uint8_t *psrc, uint8_t *pdst,
+                               unsigned stride_mono,
+                               unsigned w, unsigned h, unsigned nplanes);
+    static void transform_pp2s_inplace(uint8_t *psrc_dst,
+                               unsigned stride_mono,
+                               unsigned w, unsigned h, unsigned nplanes);
+    static void transform_s2pp_inplace(uint8_t *psrc_dst,
                                unsigned stride_mono,
                                unsigned w, unsigned h, unsigned nplanes);
     static void transform(uint32_t *r, uint8_t *addrOffset68k);

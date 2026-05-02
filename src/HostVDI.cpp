@@ -22,6 +22,7 @@
 *
 */
 
+#include <stdlib.h>
 #include <sys/param.h>
 #include "config.h"
 #include "emulation_globals.h"
@@ -316,6 +317,7 @@ wk_owner				EQU	596						;.l Zeiger auf die Applikation, die zur WK gehört
 #define WK_f_pointer    198
 #define WK_f_planes     202
 
+#define WK_bitmap_flags 418
 #define WK_bitmap_addr  430
 #define WK_bitmap_width	434
 #define WK_bitmap_off_x	438
@@ -1149,16 +1151,6 @@ void CHostVDI::fbox_solid32(uint32_t *r, uint8_t *addrOffset68k)
                     r[8 + 0], r[8 + 1], r[8 + 2], r[8 + 3], r[8 + 4], r[8 + 5], r[8 + 6], r[8 + 7]);
     */
 
-    /*
-        fbox_solid:
-        ;d0.w x1
-        ;d1.w y1
-        ;d2.w x2
-        ;d3.w y2
-        ;d4.w Bytes pro Zeile
-        ;d5.w RGB-Farbwert
-        ;a1.l Adresse
-    */
     uint16_t x1 = (uint16_t) r[0];
     uint16_t y1 = (uint16_t) r[1];
     uint16_t x2 = (uint16_t) r[2];
@@ -1676,7 +1668,6 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
     // rotate-left pattern by (x1 & 15)
     unsigned n = x1 & 15;
     pattern = (pattern << n) | (pattern >> (16 - n));
-    //DebugWarning2("() - rotated pattern = 0x%04x", pattern);
 
     //
     // outer loop: pattern bit 0..15
@@ -1697,7 +1688,6 @@ void CHostVDI::hline32(uint32_t *r, uint8_t *addrOffset68k)
         uint8_t *ppl = pl;
         do
         {
-            //DebugWarning2("() - x = %u, bit %u", x, set);
             uint32_t *ppixel = (uint32_t *) ppl;
             switch(wr_mode)
             {
@@ -1865,7 +1855,6 @@ void CHostVDI::vline32(uint32_t *r, uint8_t *addrOffset68k)
         uint8_t *ppl = pl;
         do
         {
-            //DebugWarning2("() - y = %u, bit %u", y, set);
             uint32_t *ppixel = (uint32_t *) ppl;
             switch(wr_mode)
             {
@@ -2217,7 +2206,7 @@ void CHostVDI::line32(uint32_t *r, uint8_t *addrOffset68k)
  * @brief Transform image from packed-pixel to separate monochrome planes
  *
  * @param[in] psrc          source image in packed-pixel format (word, halfword, byte, halfbyte)
- * @param[in] pdst          destination image, nplanes subsequent monochrome images
+ * @param[out] pdst         destination image, nplanes subsequent monochrome images
  * @param[in] stride_mono   number of bytes per line in monochrome image plane
  * @param[in] h             image height
  * @param[in] nplanes       number of resulting monochrome images
@@ -2225,7 +2214,7 @@ void CHostVDI::line32(uint32_t *r, uint8_t *addrOffset68k)
  ************************************************************************************************/
 void CHostVDI::transform_pp2s
 (
-    uint8_t *psrc,
+    const uint8_t *psrc,
     uint8_t *pdst,
     unsigned stride_mono,
     unsigned w,
@@ -2233,10 +2222,15 @@ void CHostVDI::transform_pp2s
     unsigned nplanes
 )
 {
-    //uint32_t colour_mask = 1 << (nplanes - 1);
     stride_mono *= h;     // plane stride
     uint8_t *dst_linep = pdst;
     const uint8_t *src_linep = psrc;
+
+    if (nplanes == 1)
+    {
+        memcpy(pdst, psrc, stride_mono * nplanes);
+        return;
+    }
 
     while(h > 0)
     {
@@ -2345,16 +2339,16 @@ void CHostVDI::transform_pp2s
  *
  * @brief Transform image from separate monochrome planes to packed-pixel
  *
- * @param[in] psrc          source image in packed-pixel format (word, halfword, byte, halfbyte)
- * @param[in] pdst          destination image, nplanes subsequent monochrome images
- * @param[in] stride_mono   number of bytes per line in monochrome image plane
- * @param[in] h             image height
- * @param[in] nplanes       number of resulting monochrome images
+ * @param[in]  psrc          source image in packed-pixel format (word, halfword, byte, halfbyte)
+ * @param[out] pdst          destination image, nplanes subsequent monochrome images
+ * @param[in]  stride_mono   number of bytes per line in monochrome image plane
+ * @param[in]  h             image height
+ * @param[in]  nplanes       number of resulting monochrome images
  *
  ************************************************************************************************/
 void CHostVDI::transform_s2pp
 (
-    uint8_t *psrc,
+    const uint8_t *psrc,
     uint8_t *pdst,
     unsigned stride_mono,
     unsigned w,
@@ -2365,6 +2359,12 @@ void CHostVDI::transform_s2pp
     stride_mono *= h;     // plane stride
     uint8_t *colour_linep = pdst;
     const uint8_t *mono_linep = psrc;
+
+    if (nplanes == 1)
+    {
+        memcpy(pdst, psrc, stride_mono * nplanes);
+        return;
+    }
 
     while(h > 0)
     {
@@ -2465,6 +2465,111 @@ void CHostVDI::transform_s2pp
 }
 
 
+
+/** **********************************************************************************************
+ *
+ * @brief Inplace transform image from packed-pixel to separate monochrome planes
+ *
+ * @param[in,out] psrc_dst  source image in packed-pixel format (word, halfword, byte, halfbyte)
+ *                          destination image, nplanes subsequent monochrome images
+ * @param[in] stride_mono   number of bytes per line in monochrome image plane
+ * @param[in] h             image height
+ * @param[in] nplanes       number of resulting monochrome images
+ *
+ ************************************************************************************************/
+void CHostVDI::transform_pp2s_inplace
+(
+    uint8_t *psrc_dst,
+    unsigned stride_mono,
+    unsigned w,
+    unsigned h,
+    unsigned nplanes
+)
+{
+    /*
+    * Possible inplace strategy:
+    *
+    * Colour conversion loop:
+    *
+    * 1. Copy 16 colour pixels (8..64 bytes, dependent from colour mode) to buffer
+    * 2. Generate <nplanes> 16-bit mono values at same position
+    * 3. advance to next 16 colour pixels
+    *
+    * Rearrangement loop:
+    *
+    * 1. Copy <nplanes-1> 16-bit mono values to buffer.
+    * 2. Run <nplanes-1> memmove operations to make space at the repective plane positions
+    * 3. Copy <nplanes-1> buffered mono values to their final positions.
+    * 4. Advance two bytes to next mono value and copy <nplanes-1> 16-bit mono values to buffer.
+    * 5. Run memmove operations to make space in the needed positions, but make sure that the
+    *    already stored mono values are not touched.
+    * 6. Loop to step 4.
+    * 5a./3a. Or find a way to copy the mono values not to their final position, but to a
+    *    position that will be the final one after all subsequent memmove operations.
+    */
+
+    if (nplanes == 1)
+    {
+        return;     // nothing to do
+    }
+
+    // For now, we use a brute-force implementation
+
+    unsigned buflen = stride_mono * h * nplanes;
+    void *buffer = malloc(buflen);
+//    memcpy(buffer, psrc_dst, buflen);
+    transform_pp2s(psrc_dst, (uint8_t *) buffer, stride_mono, w, h, nplanes);
+    memcpy(psrc_dst, buffer, buflen);
+    free(buffer);
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Inplace transform image from separate monochrome planes to packed-pixel
+ *
+ * @param[in,out] psrc_dst  source image in packed-pixel format (word, halfword, byte, halfbyte)
+ *                          destination image, nplanes subsequent monochrome images
+ * @param[in] stride_mono   number of bytes per line in monochrome image plane
+ * @param[in] h             image height
+ * @param[in] nplanes       number of resulting monochrome images
+ *
+ ************************************************************************************************/
+void CHostVDI::transform_s2pp_inplace
+(
+    uint8_t *psrc_dst,
+    unsigned stride_mono,
+    unsigned w,
+    unsigned h,
+    unsigned nplanes
+)
+{
+    /*
+    * Possible inplace strategy:
+    *
+    * 1. Copy <nplanes> 16-bit mono values to buffer (byte-distance is stride_mono)
+    * 2. Run <nplanes-1> memmove operations to make space for 16 colour pixels.
+    * 3. Generate 16 colour pixels from the mono values store in buffer.
+    * 4. Reduce stride_mono by two bytes, because the remaining mono image has been shrunken.
+    * 3. Advance to next 16 colour pixels
+    */
+
+    if (nplanes == 1)
+    {
+        return;     // nothing to do
+    }
+
+    // For now, we use a brute-force implementation
+
+    unsigned buflen = stride_mono * h * nplanes;
+    void *buffer = malloc(buflen);
+    memcpy(buffer, psrc_dst, buflen);
+    transform_s2pp(psrc_dst, (uint8_t *) buffer, stride_mono, w, h, nplanes);
+    memcpy(psrc_dst, buffer, buflen);
+    free(buffer);
+}
+
+
 /** **********************************************************************************************
  *
  * @brief Emulator callback: VDI transforms bitmaps via vr_trnfm
@@ -2478,6 +2583,7 @@ void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
     uint32_t srcMFDB = r[8 + 2];
     uint32_t dstMFDB = r[8 + 1];
     uint32_t wrkstn = r[8 + 6];
+    uint16_t bitmap_flags = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_flags);
 
     const MFDB *pSrcMFDB = (const MFDB *) (addrOffset68k + srcMFDB);
     uint8_t *pSrcData = addrOffset68k + be32toh(pSrcMFDB->fd_addr);
@@ -2490,7 +2596,12 @@ void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
     MFDB *pDstMFDB = (MFDB *) (addrOffset68k + dstMFDB);
     uint8_t *pDstData = addrOffset68k + be32toh(pDstMFDB->fd_addr);
 
-    DebugWarning2("() - 0x%08x[%u %u x %u] %s -> 0x%08x %s %s",
+    bool inplace = (pSrcData == pDstData);
+
+    DebugWarning("() - bitmap flags = 0x%04x (-> %s-endian)", bitmap_flags, (bitmap_flags & 0x0080) ? "big" : "little");
+    (void) bitmap_flags;
+
+    DebugInfo2("() - 0x%08x[%u %u x %u] %s -> 0x%08x %s %s",
                          srcMFDB, fd_w, fd_h, fd_nplanes, fd_stand ? "stand" : "spec",
                          dstMFDB, fd_stand ? "spec" : "stand",
                         (srcMFDB == dstMFDB) ? "inplace" : "not-inplace");
@@ -2503,38 +2614,36 @@ void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
 
     uint32_t stride_mono = ((uint32_t) fd_wdwidth) << 1;
 
-    if (srcMFDB == dstMFDB)
-    {
-        pDstMFDB->fd_stand = -1;
-        DebugWarning2("() - in-place transformation not implemented");
-        return;
-    }
-
     if (fd_stand)
     {
-        transform_s2pp(pSrcData, pDstData, stride_mono, fd_w, fd_h, fd_nplanes);
+        // standard -> device-specific transformation
+
+        if (inplace)
+        {
+            transform_s2pp_inplace(pSrcData, stride_mono, fd_w, fd_h, fd_nplanes);
+        }
+        else
+        {
+            transform_s2pp(pSrcData, pDstData, stride_mono, fd_w, fd_h, fd_nplanes);
+        }
         pDstMFDB->fd_stand = 0;
     }
     else
     {
-        transform_pp2s(pSrcData, pDstData, stride_mono, fd_w, fd_h, fd_nplanes);
-        pDstMFDB->fd_stand = htobe16(1);
-        #if 0
-        for (int i = 0; i < (fd_w * fd_h * fd_nplanes) >> 3; i++)
-        {
-            if ((i % 14) == 0)
-            {
-                printf("%3d %p ", i, pDstData + i);
-            }
+        // device-specific -> standard transformation
 
-            printf("%02x", pDstData[i]);
-            if ((i % 14) == 13)
-            {
-                printf("\n");
-            }
+        if (inplace)
+        {
+            transform_pp2s_inplace(pSrcData, stride_mono, fd_w, fd_h, fd_nplanes);
         }
-        #endif
+        else
+        {
+            transform_pp2s(pSrcData, pDstData, stride_mono, fd_w, fd_h, fd_nplanes);
+        }
+        pDstMFDB->fd_stand = htobe16(1);
     }
+
+    // This is not done my MVDI, however
     pDstMFDB->fd_w = pSrcMFDB->fd_w;
     pDstMFDB->fd_h = pSrcMFDB->fd_h;
     pDstMFDB->fd_wdwidth = pSrcMFDB->fd_wdwidth;

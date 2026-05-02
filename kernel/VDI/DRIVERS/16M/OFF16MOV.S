@@ -50,11 +50,11 @@ m6 					EQU 2 						;Offset mit 6 multiplizieren
 						TEXT
 
 start:
-header:				bra.s continue 			;FÅr Aufrufe von normalen Treibern
-						DC.B	'OFFSCRN',0			;
-						DC.W	VERSION				;Versionsnummer im BCD-Format
-						DC.W	header_end-header	;LÑnge des Headers
-						DC.W	N_OFFSCREEN			;Offscreen-Treiber
+header:				bra.s continue 			;DRVR_bra:        FÅr Aufrufe von normalen Treibern
+						DC.B	'OFFSCRN',0			;DRVR_magic
+						DC.W	VERSION				;DRVR_version:    Versionsnummer im BCD-Format
+						DC.W	header_end-header	;DRVR_header_len: LÑnge des Headers
+						DC.W	N_OFFSCREEN			;DRVR_type:       hier: Offscreen-Treiber
 						DC.L	init					;Adresse der Installationsfkt.
 						DC.L	reset					;Adresse der Reinstallationsfkt.
 						DC.L	wk_init
@@ -64,10 +64,10 @@ header:				bra.s continue 			;FÅr Aufrufe von normalen Treibern
 						DC.L	get_scrninfo
 						DC.L	get_resinfo
 						DC.L	0,0,0,0				;reserviert
-organisation:		DC.L	16777216				;Farben
-						DC.W	32						;Planes
-						DC.W	2						;Pixelformat
-						DC.W	128+1					;Bitverteilung
+organisation:		DC.L	16777216				;DRVR_colors:     Farben
+						DC.W	32						;DRVR_planes:     Planes
+						DC.W	2						;DRVR_format:     Pixelformat
+						DC.W	128+1					;DRVR_flags:      Bitverteilung (0x80: little-endian?)
 						DC.W	0,0,0					;reserviert
 header_end:
 
@@ -642,6 +642,7 @@ color_to_vdi:		moveq		#-1,d0
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						;4. Rasterfunktionen'
 
+; fd_w is ignored, only fd_wdwidth is used
 ;Raster transformieren
 ;Vorgaben:
 ;Register d0-d7/a0-a5 kînnen verÑndert werden
@@ -651,14 +652,24 @@ color_to_vdi:		moveq		#-1,d0
 ;a6.l Workstation
 ;Ausgaben:
 ;-
-transform:			move.l	a6,-(sp)
+transform:
+	IF ENABLE_HOSTCALL
+						move.l	a0,a2
+						move.l	magic_syshdr(pc),a0
+						move.l	#9,-(sp)						; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						rts
+	ELSE
+						move.l	a6,-(sp)
 						moveq 	#0,d0 			;Langwort lîschen
 						move.w	fd_nplanes(a0),d0 ; source n_planes
 						move.w	fd_h(a0),d1 		; Anzahl der Zeilen
-						mulu		fd_wdwidth(a0),d1 ; Wortanzahl pro Ebene
+						mulu		fd_wdwidth(a0),d1 ; d1 = Wortanzahl pro Ebene
 						moveq 	#0,d2 			;gerÑteabhÑngiges Zielformat
 						tst.w 	fd_stand(a0)	;gerÑteabhÑngiges Quellformat?
-						bne.s 	vr_trnfm_frmt
+						bne.s 	vr_trnfm_frmt	; source in standard format
 						moveq 	#1,d2 			;standardisiertes Zielformat
 vr_trnfm_frmt: 	move.w	d2,fd_stand(a1) ;Format des Zielblocks eintragen
 
@@ -1073,6 +1084,8 @@ vr_trnfm_cnext:	subq.l	#1,d1
 vr_trnfm_cexit:	movea.l	(sp)+,a6
 						rts
 
+	ENDIF		; ENABLE_HOSTCALL
+
 ;Pixel auslesen
 ;Vorgaben:
 ;Register d0-d1/a0 kînnen verÑndert werden
@@ -1149,7 +1162,7 @@ fline:
 						addq.l	#4,sp
 						move.l	(sp)+,a0
 						rts
-	ENDIF
+	ELSE
 						tst.w		f_planes(a6)		; number of planes for current fill pattern (0 or 31)
 						beq.s		fline_mono_pat		; current fill pattern is monochrome
 
@@ -1249,6 +1262,8 @@ fline_mono_pat:	movea.l	f_pointer(a6),a1		; current fill pattern (16 * 16 pixels
 						muls		bitmap_width(a6),d1
 						bra.s 	hline_laddr
 
+	ENDIF		; ENABLE_HOSTCALL
+
 ;horizontale Linie ohne Clipping zeichnen
 ;Vorgaben:
 ;d0-d2/d4-d7/a1 dÅrfen verÑndert werden
@@ -1271,7 +1286,7 @@ hline:
 						addq.l	#4,sp
 						move.l	(sp)+,a0
 						rts
-	ENDIF
+	ELSE
 						lea		c_palette(a6),a1
 						move.w	l_color(a6),d5			; colour index for drawing lines
 						add.w 	d5,d5
@@ -1435,6 +1450,8 @@ hline_solid:		move.l	d5,(a1)+
 						dbra		d2,hline_solid
 						rts
 
+	ENDIF		; ENABLE_HOSTCALL
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						;vertikale Linie'
 
@@ -1458,7 +1475,7 @@ vline:
 						addq.l	#4,sp
 						move.l	(sp)+,a0
 						rts
-	ENDIF
+	ELSE
 						sub.w 	d1,d3 			;ZÑhler
 
 ;Startadresse berechnen
@@ -1655,6 +1672,8 @@ vline_sld_loop:	REPT 16
 						dbra		d3,vline_sld_loop
 vline_solid_exit: rts
 
+	ENDIF		; ENABLE_HOSTCALL
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						;schrÑge Linie'
 
@@ -1679,7 +1698,7 @@ line:
 						addq.l	#4,sp
 						move.l	(sp)+,a0
 						rts
-	ENDIF
+	ELSE
 				 		movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
 						move.w	BYTES_LIN.w,d5 ;Bytes pro Zeile
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
@@ -1918,6 +1937,8 @@ line_eor_x45:		add.w 	d1,d3 			;e - 2dy
 						dbra		d0,line_eor_loop45
 						rts
 
+	ENDIF		; ENABLE_HOSTCALL
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						;Rechteck'
 
@@ -1937,7 +1958,7 @@ fbox_solid:
 						MACPPC
 						addq.l	#4,sp
 						rts
-	ENDIF
+	ELSE
 				 		sub.w 	d1,d3 			;dy
 
 						muls		d4,d1
@@ -1972,6 +1993,8 @@ fbox_sld_snxt: 	adda.w	d4,a1
 						dbra		d3,fbox_sld_sbloop
 fbox_sld_sexit:	rts
 
+	ENDIF		; ENABLE_HOSTCALL
+
 ;GefÅlltes Rechteck zeichnen
 ;Vorgaben:
 ;Register d0-a6 dÅrfen verÑndert werden
@@ -1991,7 +2014,7 @@ fbox:
 						MACPPC
 						addq.l	#4,sp
 						rts
-	ENDIF
+	ELSE
 						lea		c_palette(a6),a0
 						move.w	f_color(a6),d5		; fill colour index
 						add.w 	d5,d5
@@ -2667,6 +2690,8 @@ fbox_tr_next:		addq.l	#4,a5
 						addq.l	#2,sp
 						rts
 
+	ENDIF		; ENABLE_HOSTCALL
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Text fÅr 9 und 10 Punkte'
 
@@ -2749,7 +2774,7 @@ expand_blt:
 						MACPPC
 						addq.l	#4,sp
 						rts
-	ENDIF
+	ELSE
 						move.w	a2,d6 									;Bytes pro Quellzeile
 						move.w	a3,d7 									;Bytes pro Zielzeile
 
@@ -2955,6 +2980,8 @@ eblt_rtr_next:		moveq		#15,d1
 						dbra		d5,eblt_rtr_line
 						rts
 
+	ENDIF		; ENABLE_HOSTCALL
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						;Bitblocktransfer'
 
@@ -3005,7 +3032,7 @@ ENDIF
 						MACPPC
 						addq.l	#4,sp
 						rts
-	ENDIF
+	ELSE
 
 						moveq		#15,d7
 						and.w		r_wmode(a6),d7				; modes 0..15
@@ -3758,6 +3785,8 @@ blt14li_loop:		REPT 4
 						adda.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt14li_bloop
 						rts
+
+	ENDIF		; ENABLE_HOSTCALL
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

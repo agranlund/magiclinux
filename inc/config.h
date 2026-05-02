@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1990-2018/2025 Andreas Kromke, andreas.kromke@gmail.com
+ * Copyright (C) 1990-2018/2025-2026 Andreas Kromke, andreas.kromke@gmail.com
  *
  * This program is free software; you can redistribute it or
  * modify it under the terms of the GNU General Public License
@@ -20,9 +20,9 @@
 #define _CONFIG_H_
 
 #define PROGRAM_NAME "MagicOnLinux"
-#define VERSION_STRING "0.95"
+#define VERSION_STRING "0.96"
 #define PROGRAM_VERSION_MAJOR 0
-#define PROGRAM_VERSION_MINOR 95
+#define PROGRAM_VERSION_MINOR 96
 #define MAGIC_KERNEL_API_VERSION  3         // must match the API of the loaded kernel file
 #define MAGIC_KERNEL_API_VERSION_ALT  4     // alternative version, also supported
 
