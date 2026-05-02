@@ -2219,7 +2219,6 @@ void CHostVDI::line32(uint32_t *r, uint8_t *addrOffset68k)
  * @param[in] psrc          source image in packed-pixel format (word, halfword, byte, halfbyte)
  * @param[in] pdst          destination image, nplanes subsequent monochrome images
  * @param[in] stride_mono   number of bytes per line in monochrome image plane
- * @param[in] stride_colour number of bytes per line in colour image
  * @param[in] h             image height
  * @param[in] nplanes       number of resulting monochrome images
  *
@@ -2229,7 +2228,6 @@ void CHostVDI::transform_pp2s
     uint8_t *psrc,
     uint8_t *pdst,
     unsigned stride_mono,
-    unsigned stride_colour,
     unsigned w,
     unsigned h,
     unsigned nplanes
@@ -2238,10 +2236,10 @@ void CHostVDI::transform_pp2s
     //uint32_t colour_mask = 1 << (nplanes - 1);
     stride_mono *= h;     // plane stride
     uint8_t *dst_linep = pdst;
+    const uint8_t *src_linep = psrc;
 
     while(h > 0)
     {
-        const uint8_t *src_linep = psrc;
         unsigned fracpixel;     // for 4-bit packed
 
         for (unsigned x = 0; x < w; x += 16)
@@ -2338,7 +2336,6 @@ void CHostVDI::transform_pp2s
             dst_linep += 2; // next 16 pixels, this might also proceed to next line
         }
 
-        psrc += stride_colour;
         h--;
     }
 }
@@ -2522,27 +2519,7 @@ void CHostVDI::transform(uint32_t *r, uint8_t *addrOffset68k)
     }
     else
     {
-        uint32_t stride_colour;
-        if (fd_nplanes > 16)
-        {
-            stride_colour = ((uint32_t) fd_wdwidth) << 6;
-        }
-        else
-        if (fd_nplanes > 8)
-        {
-            stride_colour = ((uint32_t) fd_wdwidth) << 5;
-        }
-        else
-        if (fd_nplanes > 4)
-        {
-            stride_colour = ((uint32_t) fd_wdwidth) << 4;
-        }
-        else
-        {
-            stride_colour = ((uint32_t) fd_wdwidth) << 3;
-        }
-
-        transform_pp2s(pSrcData, pDstData, stride_mono, stride_colour, fd_w, fd_h, fd_nplanes);
+        transform_pp2s(pSrcData, pDstData, stride_mono, fd_w, fd_h, fd_nplanes);
         pDstMFDB->fd_stand = htobe16(1);
         #if 0
         for (int i = 0; i < (fd_w * fd_h * fd_nplanes) >> 3; i++)
