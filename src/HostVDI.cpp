@@ -2517,7 +2517,6 @@ void CHostVDI::transform_pp2s_inplace
 
     unsigned buflen = stride_mono * h * nplanes;
     void *buffer = malloc(buflen);
-//    memcpy(buffer, psrc_dst, buflen);
     transform_pp2s(psrc_dst, (uint8_t *) buffer, stride_mono, w, h, nplanes);
     memcpy(psrc_dst, buffer, buflen);
     free(buffer);
@@ -2563,7 +2562,6 @@ void CHostVDI::transform_s2pp_inplace
 
     unsigned buflen = stride_mono * h * nplanes;
     void *buffer = malloc(buflen);
-    memcpy(buffer, psrc_dst, buflen);
     transform_s2pp(psrc_dst, (uint8_t *) buffer, stride_mono, w, h, nplanes);
     memcpy(psrc_dst, buffer, buflen);
     free(buffer);
