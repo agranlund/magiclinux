@@ -92,6 +92,7 @@ To also remove the configuration file, root filesystem and the application itsel
 
 * Emulates MC68020 processor
 * Arbitrary screen sizes and colour depths, switchable via config file, command line or in MagiC.
+* Host-accelerated true-colour video driver.
 * Copy/paste clipboard text between host and emulated system.
 * Mouse wheel support (middle button toggles cursor and scroll modes).
 * Atari languages EN, DE and FR (emulator EN only).

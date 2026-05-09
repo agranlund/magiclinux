@@ -40,7 +40,7 @@ Prerequisites: A .zip file containing the installation files. Follow these steps
 - Open subdirectory Disk1 inside the unzipped directory and move its content, except NEXTDISK, to "MAGIC_C/NVDI5".
 - Open subdirectory Disk2 and move folder DOCS to folder "MAGIC_C/NVDI5".
 - Move Disk2/DISK2.SFX into folder MAGIC_C/NVDI5/INSTALL.DAT/.
-- The new directory structure should now look as follows:
+- The new directory structure should now look like this:
   NVDI5
     DOCS/
       DOCS.TOS
@@ -93,29 +93,35 @@ Graphics Modes
 MVDI (MagiC VDI) is a stripped and slower sibling of NVDI, by the Behne Brothers.
 These are the provided (M)VDI drivers:
 
-- *.OSD are offscreen drivers and not hardware related
-- *.NOD come from NVDI, they are faster than their OSD pendants.
-  They are preferably loaded during boot process if they are found.
+- *.OSD are called "offscreen drivers", but in fact are used for both on-screen and off-screen.
+  They are not hardware related and provide all basic, performance-critical drawing functions.
+- *.NOD belong NVDI, might be faster than their OSD pendants, but most of them,
+  e.g. OFF16MOV.NOD, apparently are ignored in this environment.
 - MFA*.SYS are Atari hardware related and not used by MagicOnLinux or predecessors.
 - MFM*.SYS are used by MagicOnLinux.
-- NFM*.SYS come from NVDI. They are currently ignored and are incompatible with MVDI.
+- NFM*.SYS come from NVDI. They are apparently ignored and incompatible with MVDI.
 
-In particular:
+In particular these drivers are used:
 
-- MFM2.SYS/NFM2.SYS:    monochrome mode (black/white)
-- MFM4IP.SYS:           4 colours in 2 interleaved planes
-- MFM16.SYS:            16 colours in 4 consecutive (?) planes
-- MFM16IP.SYS:          16 colours in 4 interlaved planes
-- MFM16M.SYS:           16 millions of colours, 32-bit pixel packed, 24 from which are used
-- MFM32K.SYS:           32768 colours, 16-bit pixel packed
-- MFM256.SYS:           256 colours, 8-bit pixel packed
+- MFM2.SYS and OFF002.OSD:      monochrome mode (black/white)
+- MFM4IP.SYS and OFF004IP.OSD:  4 colours in 2 interleaved planes
+- MFM16.SYS and OFF016PK.OSD:   16 colours in "packed" format, i.e. 2 pixels per byte
+- MFM16IP.SYS and OFF016IP.OSD: 16 colours in 4 interleaved planes
+- MFM16M.SYS and OFF16MOV.OSD:  16 millions of colours, 32-bit pixel packed, 24 from which are used
+- OFF16M_H.OSD:                 host-accelerated alternative to OFF16MOV.OSD
+- MFM32K.SYS and OFF32KPK.OSD:  32768 colours, 16-bit pixel packed
+- MFM256.SYS and OFF256PK.OSD:  256 colours, 8-bit pixel packed, i.e. 1 pixel per byte
+
+OFF256IP.OSD (256 colours, interleaved-plane)  OFF32KFL.OSD (32768 colour for Atari Falcon?)
+and OFF65KPK.OSD (65536 colours, packed) might be used for offscreen operations.
 
 Note that the 16M and 32K graphics formats are direct, i.e. without colour palette.
 All other modes are indirect, with a colour palette of different length.
 
 Note that 16M is the preferred solution. It is similar to the host graphics format and
-thus leads to the best performance. Also the 256-colour and monochrome modes are fast,
-because their colour representation is suitable for the 68k emulation.
+thus leads to the best performance. Additionally, the host-accelerated driver is faster than
+its 68k pendant. Also the 256-colour and monochrome modes are fast, because their colour
+representation is suitable for the 68k emulation.
 
 The -IP formats are impractical and thus are relatively slow. However, they are compatible
 with the ST graphics modes and useful for some old software (see below).
@@ -142,7 +148,7 @@ To avoid this effect, the geometry is adjusted accordingly.
 Contrary to other emulators, MagicOnLinux synchronises the mouse pointer positions of host and
 emulated Atari. Unfortunately at least Signum 3 and 4 move the mouse pointer inside the Atari,
 which then will be immediately moved back by the emulator. As workaround, a relative mouse
-mode was introduced. It can be activated in the config file or via command line switch.
+mode is available. It can be activated in the config file or via command line switch.
 Note that in standard (i.e. absolute) mode, the mouse emulation key combinations
 Alt-Cursor and Alt-Shift-Cursor must be emulated by the host. As side effect there will be no
 keypress click sound then, contrary to Alt-Ins for emulation of the left mouse button.
@@ -151,9 +157,10 @@ keypress click sound then, contrary to Alt-Ins for emulation of the left mouse b
 Limitations
 ===========
 
-Atari RAM size is limited to 2 GB, but, however, should be not larger than 14 MB.
-Otherwise the address range 0x00e00000..0x01000000 will be normal RAM, and any
-old or badly written program accessing the ST compatible I/O register range
+Atari RAM size is limited to 2 GB, but, however, should be not larger than about 14 MB,
+depending on the graphics resolution and screen size (video memory is located directly
+after the Atari RAM). Otherwise the address range 0x00e00000..0x01000000 will be normal RAM,
+and any old or badly written program accessing the ST compatible I/O register range
 will corrupt memory. For example, many programs write to address 0xfffffa42
 to check for an installed 68881 FPU, and if they instead use the 24-bit address
 0x00fffa42, they will undetectedly corrupt RAM.
