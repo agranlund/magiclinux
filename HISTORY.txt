@@ -282,3 +282,5 @@ Application version number increased to 0.96.
 2026-05-09
 
 The host-based driver OFF16M_H.OSD is now installed as default, its 68k version OFF16MOV.OSD is now optional.
+32k-colours video driver: unused parts removed
+
