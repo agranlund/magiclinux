@@ -16,7 +16,7 @@
 ENABLE_040				EQU 0												;1: Funktionen fÅr 040er ansprechen
 ENABLE_BITBLT_SCALE	EQU 0
 
-ENABLE_HOSTCALL			EQU 1
+ENABLE_HOSTCALL			EQU 0
 ENABLE_HOSTCALL_DEBUG	EQU 0
 
 VERSION				EQU $0413
@@ -4799,7 +4799,7 @@ nvdi_struct:		DS.L 1						;Zeiger auf nvdi_struct oder 0
 
 
 	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
-magic_syshdr:		DS.L	1
+magic_syshdr:		DS.L 1
 	ENDIF
 
 ;Farbumwandlungstabelle fÅr 256 Farben
@@ -4807,8 +4807,8 @@ color_map:			DS.B 256
 
 expand_tab: 		DS.B 32*256
 
-rgb_in_tab: 		DS.B	3006					;UBYTE	rgb_in_tab[3][1002];
-rgb_out_tab:		DS.W	768					;UWORD	rgb_out_tab[3][256];
+rgb_in_tab: 		DS.B 3006					;UBYTE	rgb_in_tab[3][1002];
+rgb_out_tab:		DS.W 768						;UWORD	rgb_out_tab[3][256];
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

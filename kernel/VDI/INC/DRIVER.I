@@ -2,12 +2,12 @@
 
 ;Die Offsets der nvdi_struct
 _nvdi_id						EQU	-4						;.l zu schreibende Kennung
-_nvdi_version				EQU	0 						;.w Versionsnummer im BDC-Format
+_nvdi_version				EQU	0 						;.w Versionsnummer im BCD-Format
 _nvdi_datum					EQU	2 						;.l Datum
 _nvdi_conf					EQU	6 						;.w Konfigurationswort
 _nvdi_aes_wk 				EQU	8 						;.l Zeiger auf die AES-Workstation
 _nvdi_fills					EQU	12						;.l Zeiger auf die FÅllmuster des Bildschirmtreibers
-_nvdi_wks 					EQU	16						;.l Zeiger auf Workstationtabelle
+_nvdi_wks 					EQU	16						;.l Zeiger auf Workstation-Tabelle
 _nvdi_path					EQU	20						;.l Zeiger auf den GDOS-Pfad
 _nvdi_drivers				EQU	24						;.l Zeiger auf die Treibertabelle
 _nvdi_fonts					EQU	28						;.l Zeiger auf die Bitmap-Fonttabelle
@@ -145,7 +145,7 @@ N_MEMORY				EQU	61
 N_IMAGE				EQU	91
 
 DRVR_bra				EQU	0						;anfÑnglicher bra.s
-DRVR_magic			EQU	2						;Magic
+DRVR_magic			EQU	2						;magic value
 DRVR_version		EQU	10
 DRVR_header_len	EQU	12
 DRVR_type			EQU	12
