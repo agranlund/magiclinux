@@ -285,3 +285,6 @@ The host-based driver OFF16M_H.OSD is now installed as default, its 68k version 
 32k-colours video driver: unused parts removed
 256-colours video driver: unused parts removed
 
+2026-05-10
+
+16-packed-colours driver: unused parts removed
