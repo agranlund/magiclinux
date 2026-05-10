@@ -1,0 +1,7 @@
+OFF002.OSD
+
+.L [-S=0]			;Stacksize 0
+
+=
+
+OFF002.S

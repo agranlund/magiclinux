@@ -287,4 +287,5 @@ The host-based driver OFF16M_H.OSD is now installed as default, its 68k version 
 
 2026-05-10
 
-16-colours drivers: unused parts removed
+16-colours, 4-colours and monochrome drivers: unused parts removed
+
