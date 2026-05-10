@@ -248,9 +248,9 @@ copy_map_loop:		move.l	(a0)+,(a1)+
 
 build_exp:			movem.l	d0-d2/a0-a1,-(sp)
 						lea		expand_tab(pc),a0
-						moveq 	#0,d0 			;Z„hler
+						moveq 	#0,d0 			;Z„hler 0..255
 build_exp_bloop:	move.w	d0,d1 			;Bitmuster
-						moveq 	#7,d2
+						moveq 	#7,d2				;Z„hler 7..0
 build_exp_loop:	clr.l 	(a0)+
 						add.b 	d1,d1 			;Bit gesetzt?
 						bcs.s 	build_exp_next
@@ -1221,9 +1221,9 @@ fline_color:		moveq		#63,d0
 						move.w	d2,d4
 						lsr.w 	#4,d4
 						movea.l	d1,a1
-						
+
 						* inner loop: write same pixel value to p, p + 16, p + 32 etc.
- 
+
 fline_color_loop:	move.l	d5,(a1)				; write pixel value
 						adda.w	d7,a1					; advance pointer by 16 columns
 						dbra		d4,fline_color_loop
@@ -2388,7 +2388,7 @@ fbox_eor:			subq.w	#EX_OR-REPLACE,d7
 						* fbox in wrmode 3: MD_XOR
 						* complicated case, with pattern handling
 						*
-						
+
 fbox_eor_buf:
 	IF ENABLE_HOSTCALL_DEBUG
 						move.l	d0,-(sp)

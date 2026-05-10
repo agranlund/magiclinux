@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;******************************************************************************;
 ;* 																									*;
-;* 						32768-Farb-Offscreen-Treiber fÅr NVDI 4.1						*;
+;* 				32768-Farb-Offscreen-Treiber fÅr MagicOnLinux						*;
 ;* 																									*;
 ;******************************************************************************;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -110,12 +110,12 @@ get_opnwkinfo:		movem.l	d0/a0-a2,-(sp)
 						lea		10(a2),a2		;work_out + 5
 work_out_int:		move.w	(a2)+,(a0)+
 						dbra		d0,work_out_int
-							
+
 						move.w	#256,26-90(a0)	;work_out[13]: Anzahl der Farben
 						move.w	#1,70-90(a0)	;work_out[35]: Farbe ist vorhanden
 						clr.w		78-90(a0)		;work_out[39]: mehr als 32767 Farbabstufungen in der Palette
 
-						moveq 	#11,d0			
+						moveq 	#11,d0
 work_out_pts:		move.w	(a2)+,(a1)+
 						dbra		d0,work_out_pts
 						movem.l	(sp)+,d0/a0-a2
@@ -144,7 +144,7 @@ ext_out_int:		move.w	(a2)+,(a0)+
 						move.w	#2200,12-90(a0)	;work_out[6]: Anzahl der Rasteroperationen
 						move.w	#1,38-90(a0)		;work_out[19]: Clipping an
 
-						moveq 	#11,d0			
+						moveq 	#11,d0
 ext_out_pts:		move.w	(a2)+,(a1)+
 						dbra		d0,ext_out_pts
 						lea		clip_xmin(a6),a2
@@ -205,7 +205,7 @@ scrninfo_clr:		clr.w		(a0)+
 build_color_maps:	movem.l	d0/a0-a2,-(sp)
 						movea.l	nvdi_struct(pc),a2
 						movea.l	_nvdi_colmaptab(a2),a2
-						
+
 						movea.l	_color_map_ptr(a2),a0
 						lea		color_map(pc),a1
 						moveq		#63,d0
@@ -217,9 +217,9 @@ copy_map_loop:		move.l	(a0)+,(a1)+
 
 build_exp:			movem.l	d0-d2/a0-a1,-(sp)
 						lea		expand_tab(pc),a0
-						moveq 	#0,d0 			;ZÑhler
+						moveq 	#0,d0 			;ZÑhler 0..255
 build_exp_bloop:	move.w	d0,d1 			;Bitmuster
-						moveq 	#7,d2
+						moveq 	#7,d2				;ZÑhler 7..0
 build_exp_loop:	clr.w 	(a0)+
 						add.b 	d1,d1 			;Bit gesetzt?
 						bcs.s 	build_exp_next
@@ -269,7 +269,7 @@ scrninfo_mot:     DC.W 10,11,12,13,14      ;Bits der Rot-IntensitÑt
                   DCB.W 16,-1             ;keine Bits fÅr Genlock
                   DC.W	15                ;Bit 15 ist unbenutzt
                   DCB.W 31,-1             ;unbenutzte Bits
-						
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Farbpalette'
 
@@ -306,8 +306,8 @@ DC.w $7f3f, $7fe0, $7fe6, $7fec, $7ff3, $7ff9, $7800, $7000
 DC.w $6000, $5800, $4000, $2400, $0c00, $03c0, $0380, $0300
 DC.w $02c0, $0200, $0120, $0060, $0003, $0009, $0010, $0016
 DC.w $18d3, $001c, $7bde, $739c, $6318, $5ad6, $2529, $0000
-						
-						
+
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Initialisierung'
 
@@ -345,7 +345,7 @@ init_rgbi_loop:	move.w	d3,d4
 						mulu		d0,d4 		;*hîchste IntensitÑt
 						add.l 	#500,d4		;runden
 						divu		#1000,d4
-						move.b	d4,(a0)+ 	
+						move.b	d4,(a0)+
 						addq.w	#1,d3
 						cmp.w 	#1000,d3
 						ble.s 	init_rgbi_loop
@@ -362,7 +362,7 @@ init_rgbi_loop:	move.w	d3,d4
 						moveq 	#2,d6
 init_rgbo_bloop:	moveq 	#0,d3
 						move.w	d0,d5 		;maximale IntensitÑt der CLUT
-						lsr.w 	#1,d5 		
+						lsr.w 	#1,d5
 						ext.l 	d5 			;Rundungswert
 init_rgbo_loop:	move.w	d3,d4 		;
 						mulu		#1000,d4 	;
@@ -480,7 +480,7 @@ get_color_rgb:		lea		c_palette(a6),a1
 						add.w 	d0,d0
 						move.w	0(a1,d0.w),d2
 						btst		#7,bitmap_flags+1(a6)	;Intel-Format?
-						beq.s		get_color_rgbs	
+						beq.s		get_color_rgbs
 						rol.w 	#8,d2				;Motorola-Format
 get_color_rgbs:	lea		rgb_out_tab(pc),a1
 						rol.w 	#7,d2
@@ -520,7 +520,7 @@ set_pattern_col:	movem.l	d1-d2,-(sp)
 						move.w	#255,d2			;PixelzÑhler
 						btst		#7,bitmap_flags+1(a6)	;Intel-Format?
 						bne.s		set_pattern_swap
-						
+
 set_pattern_loop:	move.l	(a0)+,d0 		;32-Bit-True-Color-FÅllmuster
 						move.l	d0,d1
 						lsr.l 	#3,d1 			;Rot-IntensitÑt auf 5 Bits verkleinern
@@ -530,7 +530,7 @@ set_pattern_loop:	move.l	(a0)+,d0 		;32-Bit-True-Color-FÅllmuster
 						lsr.l 	#3,d1 			;Blau-IntensitÑt auf 5 Bits verkleinern
 						move.w	d1,(a1)+
 						dbra		d2,set_pattern_loop
-												
+
 						movem.l	(sp)+,d1-d2
 						moveq		#15,d0			;FÅllmuster mit 16 Ebenen
 						rts
@@ -545,7 +545,7 @@ set_pattern_swap:	move.l	(a0)+,d0 		;32-Bit-True-Color-FÅllmuster
 						rol.w		#8,d1				;Bytereihenfolge umkehren
 						move.w	d1,(a1)+
 						dbra		d2,set_pattern_swap
-												
+
 						movem.l	(sp)+,d1-d2
 						moveq		#15,d0			;FÅllmuster mit 16 Ebenen
 						rts
@@ -1007,7 +1007,7 @@ set_pixel_line:	add.l		d1,a0
 						add.w		d0,a0
 						move.w	d2,(a0)
 						rts
-						
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Text fÅr 9 und 10 Punkte'
 
@@ -1061,7 +1061,7 @@ fline:				tst.w 	f_planes(a6)
 						beq.s 	fline_mono_pat
 
 						move.l	a0,-(sp)
-						
+
 						movea.l	f_pointer(a6),a0
 						moveq 	#15,d4
 						and.w 	d1,d4
@@ -1070,23 +1070,23 @@ fline:				tst.w 	f_planes(a6)
 
 						move.w	BYTES_LIN.w,d4 ;Bytes pro Zeile
 						movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
-						
+
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
 						beq.s 	fline_laddr
 
 						move.w	bitmap_width(a6),d4	;Bytes pro Zeile
 						movea.l	bitmap_addr(a6),a1	;Adresse der Bitmap
-						
+
 fline_laddr:		sub.w 	d0,d2 			;dx
 						add.w 	d0,d0 			;Abstand vom Zeilenanfang in Bytes
-						mulu		d4,d1 			
+						mulu		d4,d1
 						ext.l 	d0
 						add.l 	d0,d1 			;Zieladresse
 
 						move.l	a1,-(sp)
 
 						moveq 	#32,d7			;Abstand identischer Punkte des Musters
-						
+
 						moveq 	#15,d6			;PunktezÑhler fÅrs Muster
 						cmp.w 	d6,d2 			;mindestens 16 Punkte zeichnen?
 						bge.s 	fline_color
@@ -1103,7 +1103,7 @@ fline_color:		moveq 	#31,d0
 fline_color_loop: move.w	d5,(a1)
 						adda.w	d7,a1
 						dbra		d4,fline_color_loop
-					
+
 						addq.l	#2,d1 			;zum nÑchsten Punkt des Musters
 						subq.w	#1,d2
 						dbra		d6,fline_color
@@ -1129,7 +1129,7 @@ fline_mono_pat:	movea.l	f_pointer(a6),a1
 						movea.l	bitmap_addr(a6),a1	;Adresse der Bitmap
 						muls		bitmap_width(a6),d1
 						bra.s		hline_laddr
-						
+
 ;horizontalen Linie ohne Clipping zeichnen
 ;Vorgaben:
 ;d0-d2/d4-d7/a1 dÅrfen zerstîrt werden
@@ -1174,7 +1174,7 @@ hline_tab:			DC.W hline_replace-hline_tab
 
 hline_replace: 	cmp.w 	#$ffff,d6
 						beq		hline_solid
-						
+
 						move.l	a3,-(sp)
 						move.w	d5,-(sp)
 
@@ -1331,11 +1331,11 @@ hline_eor_next:	addq.l	#2,a1
 hline_solid:		sub.w 	d0,d2
 						lsr.w		#1,d2
 						bcs.s		hline_sld_loop
-						
+
 						move.w	d4,(a1)+
 						subq.w	#1,d2
 						bmi.s		hline_sld_exit
-						
+
 hline_sld_loop:	move.l	d4,(a1)+
 						dbra		d2,hline_sld_loop
 hline_sld_exit:	rts
@@ -1771,14 +1771,14 @@ fbox: 				lea		c_palette(a6),a0
 						move.w	BYTES_LIN.w,d4 ;Bytes pro Zeile
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
 						beq.s 	fbox_universal
-						
+
 						movea.l	bitmap_addr(a6),a1 ;Adresse der Bitmap
 						move.w	bitmap_width(a6),d4 ;Bytes pro Zeile
 
 fbox_universal:	move.w	wr_mode(a6),d7
 
 						movea.l	f_pointer(a6),a4 ;Zeiger aufs FÅllmuster
-						
+
 						movea.l	buffer_addr(a6),a0 ;Bufferadresse
 						sub.w 	d1,d3 			;ZeilenzÑhler in d3
 						move.w	d4,d6
@@ -1847,9 +1847,9 @@ fbox_repl_cfill2: REPT		8
 						move.l	(a4)+,(a5)+
 						ENDM
 						dbra		d6,fbox_repl_cfill2
-						
+
 						bra		fbox_repl_x2
-						
+
 fbox_repl_mono:	lea		expand_tab(pc),a6
 						and.w 	d6,d1 			;y1 & 15
 						beq.s 	fbox_repl_fill2
@@ -2217,7 +2217,7 @@ fbox_repl40_lnext:subq.w	#1,d2
 						lea		-32(a0),a2
 						tst.l		(a2)					;Datencache fÅllen - ist wichtig, da move16 nicht den Cache fÅllt!
 						tst.l		16(a2)
-						
+
 fbox_repl40_loop:	movea.l	a2,a0
 						move16	(a0)+,(a1)+
 						move16	(a0)+,(a1)+
@@ -2333,15 +2333,15 @@ fbox_repl_shrt2:	REPT 15
 ;a6.l Workstation
 ;(sp).w Bytes pro Zeile
 fbox_solid:			movea.w	(sp)+,a3
-						
+
 						move.w	d2,d6
 						sub.w		d0,d6						;dx
-						sub.w		d6,a3	
-						sub.w		d6,a3					
+						sub.w		d6,a3
+						sub.w		d6,a3
 						subq.w	#2,a3						;Abstand zur nÑchsten Zeile
 						cmp.w		#15,d6
 						ble		fbox_sld_short
-							
+
 	IF ENABLE_040
 
 						move.l	a1,d4
@@ -2352,7 +2352,7 @@ fbox_solid:			movea.w	(sp)+,a3
 
 						move.w	cpu040(pc),d4			;68040?
 						beq		fbox_solid_030
-						
+
 						moveq		#7,d4
 						moveq		#7,d5
 						and.w		d0,d4						;x1 & 15
@@ -2383,7 +2383,7 @@ fbox_solid:			movea.w	(sp)+,a3
 						movea.l	a2,a0
 
 						bra.s		fbox_sld_bloop
-						
+
 fbox_sld_smtab:	DC.B		-1, 3
 						DC.B		 0, 2
 						DC.B		-1, 2
@@ -2420,12 +2420,12 @@ fbox_sld_sm3:		move.w	d6,d0						;ZÑhler fÅr Mittelteil
 fbox_sld_loop40:	move16	(a0)+,(a1)+
 						movea.l	a2,a0
 						dbra		d0,fbox_sld_loop40
-						
+
 fbox_sld_ejmp:		move.w	d4,d0						;LangwortzÑhler fÅr Endmaske
 						bmi.s		fbox_sld_xx1
 fbox_sld_el:		move.l	d7,(a1)+
 						dbra		d0,fbox_sld_el
-						
+
 fbox_sld_xx1:		move.w	d5,d0						;LangwortzÑhler fÅr Endmaske
 						bmi.s		fbox_sld_next
 						move.w	d7,(a1)+
@@ -2444,7 +2444,7 @@ fbox_solid_030:
 fbox_sld_bloop30:	move.w	d6,d0
 						lsr.w		#1,d0
 						bcs.s		fbox_sld_loop30
-						
+
 						move.w	d7,(a1)+
 						subq.w	#1,d0
 						bmi.s		fbox_sld_next30
@@ -2843,7 +2843,7 @@ fbox_rtr_fill2:	move.w	(a4)+,d1
 						bra.s 	fbox_tr_color
 
 fbox_trans: 		sub.w 	d0,d2 			;dx
-							
+
 						ext.l 	d6
 						lsl.l 	#4,d6
 						movea.l	d6,a3 			;Bytes pro 16 Zeilen
@@ -2999,7 +2999,7 @@ expand_blt:			move.w	a2,d6 			;Bytes pro Quellzeile
 						moveq		#15,d1
 						and.w		d1,d0				;Shifts nach links fÅr das erste Wort
 						eor.w		d0,d1				;SchleifenzÑhler fÅr das erste Wort
-						
+
 						cmp.w		d1,d4				;SchleifenzÑhler grîûer als die Breite?
 						bge.s		expand_blt_wcnt
 						move.w	d4,d1				;SchleifenzÑhler begrenzen
@@ -3024,8 +3024,8 @@ expand_blt_wcnt:	swap		d0
 						move.w	r_fgcol(a6),d6	;Vordergrundfarbe
 						add.w 	d6,d6
 						adda.w	d6,a4
-						move.l	(a4),d6	
-						move.w	(a4),d6	
+						move.l	(a4),d6
+						move.w	(a4),d6
 
 						move.w	r_bgcol(a6),d7	;Hintergrundfarbe
 						add.w 	d7,d7
@@ -3037,7 +3037,7 @@ expand_blt_wcnt:	swap		d0
 						add.w		d2,d2
 						move.w	eblt_tab(pc,d2.w),d2
 						jmp		eblt_tab(pc,d2.w)
-						
+
 eblt_tab:			DC.W		eblt_repl-eblt_tab
 						DC.W		eblt_trans-eblt_tab
 						DC.W		eblt_eor-eblt_tab
@@ -3049,7 +3049,7 @@ eblt_repl:			move.l	d6,d2
 						move.l	d7,d3
 						move.w	d6,d3
 						movea.l	d3,a5
-						
+
 eblt_repl_bloop:	move.w	d4,d3				;dx
 
 						move.w	(a0)+,d2
@@ -3058,13 +3058,13 @@ eblt_repl_bloop:	move.w	d4,d3				;dx
 						move.l	d0,d1
 						swap		d1
 						bra.s		eblt_repl_dec
-						
+
 eblt_repl_read:	move.w	(a0)+,d2
 eblt_repl_dec:		sub.w		d1,d3
 						subq.w	#1,d3
 						addq.w	#2,d1
 						bra.s		eblt_repl_sub
-								
+
 eblt_repl_loop:	add.w		d2,d2
 						bcc.s		eblt_repl_white
 						add.w		d2,d2
@@ -3074,7 +3074,7 @@ eblt_repl_sub:		subq.w	#2,d1
 						bgt.s		eblt_repl_loop
 						beq.s		eblt_repl_last
 						bra.s		eblt_repl_next
-						
+
 eblt_repl_bw:		move.l	a4,(a1)+
 						subq.w	#2,d1
 						bgt.s		eblt_repl_loop
@@ -3089,7 +3089,7 @@ eblt_repl_white:	add.w		d2,d2
 						bgt.s		eblt_repl_loop
 						beq.s		eblt_repl_last
 						bra.s		eblt_repl_next
-						
+
 eblt_repl_wb:		move.l	a5,(a1)+
 						subq.w	#2,d1
 						bgt.s		eblt_repl_loop
@@ -3098,10 +3098,10 @@ eblt_repl_wb:		move.l	a5,(a1)+
 
 eblt_repl_last:	add.w		d2,d2
 						bcc.s		eblt_repl_lw
-						
-						move.w	d6,(a1)+						
+
+						move.w	d6,(a1)+
 						bra.s		eblt_repl_next
-						
+
 eblt_repl_lw:		move.w	d7,(a1)+
 
 eblt_repl_next:	moveq		#15,d1
@@ -3109,7 +3109,7 @@ eblt_repl_next:	moveq		#15,d1
 						bge.s		eblt_repl_read
 						move.w	d3,d1
 						bpl.s		eblt_repl_read
-						
+
 eblt_repl_nline:	adda.w	a2,a0
 						adda.w	a3,a1
 						dbra		d5,eblt_repl_bloop
@@ -3124,13 +3124,13 @@ eblt_trans_bloop:	move.w	d4,d3				;dx
 						move.l	d0,d1
 						swap		d1
 						bra.s		eblt_trans_dec
-						
+
 eblt_trans_read:	move.w	(a0)+,d2
 eblt_trans_dec:	sub.w		d1,d3
 						subq.w	#1,d3
 						addq.w	#2,d1
 						bra.s		eblt_trans_sub
-								
+
 eblt_trans_loop:	add.w		d2,d2
 						bcs.s		eblt_trans_black
 						add.w		d2,d2
@@ -3140,7 +3140,7 @@ eblt_trans_loop:	add.w		d2,d2
 						bgt.s		eblt_trans_loop
 						beq.s		eblt_trans_last
 						bra.s		eblt_trans_next
-						
+
 eblt_trans_wb:		addq.l	#2,a1
 						move.w	d6,(a1)+
 						subq.w	#2,d1
@@ -3150,13 +3150,13 @@ eblt_trans_wb:		addq.l	#2,a1
 
 eblt_trans_black:	add.w		d2,d2
 						bcc.s		eblt_trans_bw
-						
+
 						move.l	d6,(a1)+
 eblt_trans_sub:	subq.w	#2,d1
 						bgt.s		eblt_trans_loop
 						beq.s		eblt_trans_last
 						bra.s		eblt_trans_next
-						
+
 eblt_trans_bw:		move.w	d6,(a1)+
 						addq.l	#2,a1
 						subq.w	#2,d1
@@ -3166,9 +3166,9 @@ eblt_trans_bw:		move.w	d6,(a1)+
 
 eblt_trans_last:	add.w		d2,d2
 						bcc.s		eblt_trans_lw
-						
-						move.w	d6,(a1)						
-						
+
+						move.w	d6,(a1)
+
 eblt_trans_lw:		addq.l	#2,a1
 
 eblt_trans_next:	moveq		#15,d1
@@ -3176,7 +3176,7 @@ eblt_trans_next:	moveq		#15,d1
 						bge.s		eblt_trans_read
 						move.w	d3,d1
 						bpl.s		eblt_trans_read
-						
+
 eblt_trans_nline:	adda.w	a2,a0
 						adda.w	a3,a1
 						dbra		d5,eblt_trans_bloop
@@ -3190,13 +3190,13 @@ eblt_eor:			move.w	d4,d3				;dx
 						move.l	d0,d1
 						swap		d1
 						bra.s		eblt_eor_dec
-						
+
 eblt_eor_read:		move.w	(a0)+,d2
 eblt_eor_dec:		sub.w		d1,d3
 						subq.w	#1,d3
 						addq.w	#2,d1
 						bra.s		eblt_eor_sub
-								
+
 eblt_eor_loop:		add.w		d2,d2
 						bcs.s		eblt_eor_black
 						add.w		d2,d2
@@ -3206,7 +3206,7 @@ eblt_eor_loop:		add.w		d2,d2
 						bgt.s		eblt_eor_loop
 						beq.s		eblt_eor_last
 						bra.s		eblt_eor_next
-						
+
 eblt_eor_wb:		addq.l	#2,a1
 						not.w		(a1)+
 						subq.w	#2,d1
@@ -3216,13 +3216,13 @@ eblt_eor_wb:		addq.l	#2,a1
 
 eblt_eor_black:	add.w		d2,d2
 						bcc.s		eblt_eor_bw
-						
+
 						not.l		(a1)+
 eblt_eor_sub:		subq.w	#2,d1
 						bgt.s		eblt_eor_loop
 						beq.s		eblt_eor_last
 						bra.s		eblt_eor_next
-						
+
 eblt_eor_bw:		not.w		(a1)+
 						addq.l	#2,a1
 						subq.w	#2,d1
@@ -3232,9 +3232,9 @@ eblt_eor_bw:		not.w		(a1)+
 
 eblt_eor_last:		add.w		d2,d2
 						bcc.s		eblt_eor_lw
-						
+
 						not.w		(a1)
-						
+
 eblt_eor_lw:		addq.l	#2,a1
 
 eblt_eor_next:		moveq		#15,d1
@@ -3242,7 +3242,7 @@ eblt_eor_next:		moveq		#15,d1
 						bge.s		eblt_eor_read
 						move.w	d3,d1
 						bpl.s		eblt_eor_read
-						
+
 eblt_eor_nline:	adda.w	a2,a0
 						adda.w	a3,a1
 						dbra		d5,eblt_eor
@@ -3257,13 +3257,13 @@ eblt_rtr_bloop:	move.w	d4,d3				;dx
 						move.l	d0,d1
 						swap		d1
 						bra.s		eblt_rtr_dec
-						
+
 eblt_rtr_read:		move.w	(a0)+,d2
 eblt_rtr_dec:		sub.w		d1,d3
 						subq.w	#1,d3
 						addq.w	#2,d1
 						bra.s		eblt_rtr_sub
-								
+
 eblt_rtr_loop:		add.w		d2,d2
 						bcs.s		eblt_rtr_black
 						add.w		d2,d2
@@ -3273,7 +3273,7 @@ eblt_rtr_sub:		subq.w	#2,d1
 						bgt.s		eblt_rtr_loop
 						beq.s		eblt_rtr_last
 						bra.s		eblt_rtr_next
-						
+
 eblt_rtr_wb:		move.w	d7,(a1)+
 						addq.l	#2,a1
 						subq.w	#2,d1
@@ -3288,7 +3288,7 @@ eblt_rtr_black:	add.w		d2,d2
 						bgt.s		eblt_rtr_loop
 						beq.s		eblt_rtr_last
 						bra.s		eblt_rtr_next
-						
+
 eblt_rtr_bw:		addq.l	#2,a1
 						move.w	d7,(a1)+
 						subq.w	#2,d1
@@ -3298,9 +3298,9 @@ eblt_rtr_bw:		addq.l	#2,a1
 
 eblt_rtr_last:		add.w		d2,d2
 						bcs.s		eblt_rtr_lw
-						
-						move.w	d7,(a1)						
-						
+
+						move.w	d7,(a1)
+
 eblt_rtr_lw:		addq.l	#2,a1
 
 eblt_rtr_next:		moveq		#15,d1
@@ -3308,7 +3308,7 @@ eblt_rtr_next:		moveq		#15,d1
 						bge.s		eblt_rtr_read
 						move.w	d3,d1
 						bpl.s		eblt_rtr_read
-						
+
 eblt_rtr_nline:	adda.w	a2,a0
 						adda.w	a3,a1
 						dbra		d5,eblt_rtr_bloop
@@ -3353,7 +3353,7 @@ bitblt:				cmp.w		d4,d6										;horizontal skalieren?
 
 						bclr		#4,r_wmode+1(a6)						;vrt_cpyfm mit Schreibmodus 0-3?
 						bne		expblt
-						
+
 						moveq		#15,d7
 						and.w		r_wmode(a6),d7
 
@@ -3747,16 +3747,16 @@ bitblt_inc: 		cmp.w		#3,d7					;kopieren?
 						lsr.w		#1,d1
 						move.w	d1,d0
 						bne.s		blt040_start_mis
-						
+
 						moveq		#-1,d0
 						bra.s		blt040_end
-												
+
 blt040_start_mis:	not		d0
 						and.w		d6,d0				;Anzahl der anfÑnglich zu kopierenden Worte - 1
-						
+
 						sub.w		d0,d4
 						subq.w	#1,d4
-						
+
 blt040_end:			move.w	d4,d2
 						lsr.w		#3,d4
 						subq.w	#1,d4				;ZÑhler fÅr move16
@@ -3766,19 +3766,19 @@ blt040_end:			move.w	d4,d2
 						bne.s		blt3li_040_bloop
 
 						moveq		#-1,d2
-						addq.w	#1,d4					
+						addq.w	#1,d4
 						cmp.w		d0,d2				;ein Vielfaches von 16 Bytes kopieren?
 						bne.s		blt3li_040_bloop
-						addq.w	#1,d5	
+						addq.w	#1,d5
 						bra.s		blt3li_040_16nxt
-						
+
 						MC68040
-						
+
 						ALIGN 	16
-						
+
 blt3li_040_16:		move16	(a0)+,(a1)+
 						dbra		d6,blt3li_040_16
-						
+
 						adda.w	a2,a0 			;nÑchste Quellzeile
 						adda.w	a3,a1 			;nÑchste Zielzeile
 blt3li_040_16nxt:	move.w	d4,d6
@@ -3793,10 +3793,10 @@ blt3li_040_16nxt:	move.w	d4,d6
 
 blt3li_040_bloop:	move.w	d0,d6
 						bmi.s		blt3li_move16
-						
+
 blt3li_040_start:	move.w	(a0)+,(a1)+
 						dbra		d6,blt3li_040_start
-						
+
 blt3li_move16:		move.w	d4,d6
 
 blt3li_loop16:		move16	(a0)+,(a1)+
@@ -4166,7 +4166,7 @@ bitblt_scale:		lea	scale_buf_init(pc),a0
 						lea	write_line_init(pc),a3
 
 ;Skalierendes Bitblt
-;Vorgaben:						
+;Vorgaben:
 ;Register d0-d7/a0-a5 werden verÑndert
 ;Eingaben:
 ;Register d0-d7 enthalten im oberen Wort jeweils die nicht geclippten Werte
@@ -4201,7 +4201,7 @@ scale_blt:			move.l	a1,-(sp)									;Zeiger auf scale_buf_reset sichern
 						move.l	a0,write_buffer(sp)
 						move.l	a0,scale_buffer(sp)
 						beq.s		scale_blt_err							;lieû sich der Buffer nicht anlegen?
-						
+
 						movea.l	a2,a1
 						lea		noclip_registers(sp),a0				;Zeiger auf die ungeclippten Koordinaten
 						lea		scale_registers(sp),a2				;Zeiger auf Registerbuffer
@@ -4209,7 +4209,7 @@ scale_blt:			move.l	a1,-(sp)									;Zeiger auf scale_buf_reset sichern
 						movea.l	a0,a4										;Quelladresse
 						move.l	a1,scale_jump(sp)						;Zeiger auf scale_line
 						move.l	a2,scale_jump_trans(sp)				;Zeiger auf scale_line_trans
-						
+
 						lea		noclip_registers(sp),a0				;Zeiger auf die ungeclippten Koordinaten
 						lea		write_registers(sp),a2				;Zeiger auf Registerbuffer
 						jsr		(a3)										;write_line_init aufrufen
@@ -4220,10 +4220,10 @@ scale_blt:			move.l	a1,-(sp)									;Zeiger auf scale_buf_reset sichern
 						sub.w		noclip_zy(sp),d3						;Verschiebung der zy-Koordinate durch Clipping
 
 						move.w	d7,d4										;zdy
-						
+
 						move.w	noclip_zdy(sp),d6
 						move.w	noclip_qdy(sp),d7
-					
+
 						cmp.w		#32767,d6								;zu groû?
 						bhs.s		scale_ver_half
 						cmp.w		#32767,d7								;zu groû?
@@ -4231,8 +4231,8 @@ scale_blt:			move.l	a1,-(sp)									;Zeiger auf scale_buf_reset sichern
 
 scale_ver_half:	lsr.w		#1,d6										;halbieren, um öberlauf zu vermeiden
 						lsr.w		#1,d7										;halbieren, um öberlauf zu vermeiden
-						
-scale_ver_height:	addq.w	#1,d6										;zdy + 1 = dy + 1 
+
+scale_ver_height:	addq.w	#1,d6										;zdy + 1 = dy + 1
 						addq.w	#1,d7										;qdy + 1 = dx + 1
 
 						cmp.w		d7,d6										;dy <= dx?
@@ -4254,16 +4254,16 @@ scale_ver_height:	addq.w	#1,d6										;zdy + 1 = dy + 1
 grow_ver:			move.w	d6,d5
 						neg.w		d5											;e = - Zielhîhe = - ( dy + 1 )
 						ext.l		d5
-						
+
 						tst.w		d1											;Verschiebung der qy-Koordinate durch Clipping?
 						beq.s		grow_ver_offset
-						
+
 						mulu		d6,d1										;Verschiebung * xa = Verschiebung * ( dy + 1 )
 						sub.l		d1,d5										;e korrigieren
 
 grow_ver_offset:	tst.w		d3											;Verschiebung der zy-Koordinate durch Clipping
 						beq.s		grow_ver_loop
-						
+
 						mulu		d7,d3										;Verschiebung * ya = Verschiebung * ( dx + 1 )
 						add.l		d3,d5										;e korrigieren
 
@@ -4310,20 +4310,20 @@ grow_ver_exit:		movea.l	(sp),a0									;Zeiger auf den Buffer
 ;Ausgaben:
 ;-
 shrink_ver:			move.w	d5,d4										;Anzahl der einzulesenden Zeilen - 1
-						
+
 						move.w	d7,d5
 						neg.w		d5											;e = - Quellhîhe = - ( dx + 1 )
 						ext.l		d5
-						
+
 						tst.w		d1											;Verschiebung der qy-Koordinate durch Clipping?
 						beq.s		shrink_ver_off
-						
+
 						mulu		d6,d1										;Verschiebung * xa = Verschiebung * ( dy + 1 )
 						add.l		d1,d5										;e korrigieren
 
 shrink_ver_off:	tst.w		d3											;Verschiebung der zy-Koordinate durch Clipping
 						beq.s		shrink_ver_loop
-						
+
 						mulu		d7,d3										;Verschiebung * ya = Verschiebung  * ( dx + 1 )
 						sub.l		d3,d5										;e korrigieren
 
@@ -4340,7 +4340,7 @@ shrink_ver_err:	adda.w	r_swidth(a6),a4						;nÑchste Quellzeile
 						add.w 	d6,d5			 							;+ xa, nÑchste Quellzeile
 						bpl.s 	shrink_ver_next						;Fehler >= 0, nÑchste Zielzeile?
 						dbra		d4,shrink_ver_trans					;sind noch weitere Quellzeilen vorhanden?
-	
+
 						moveq		#0,d4										;Zeile ausgeben und Funktion verlassen
 
 shrink_ver_next:	movea.l	sp,a2										;lea	write_buffer(sp),a2
@@ -4376,21 +4376,21 @@ shrink_ver_next:	movea.l	sp,a2										;lea	write_buffer(sp),a2
 scale_buf_init:	move.l	d0,-(sp)
 						moveq		#15,d0
 						and.w		d2,d0
-						add.w		d6,d0										
+						add.w		d6,d0
 						add.w		#16,d0
 						add.w		d0,d0										;BufferlÑnge in Bytes
 
 						tst.w		r_splanes(a6)							;16 Bit?
 						bne.s		scale_buf_len
-						
+
 						lsr.w		#5,d0										;Anzahl der Worte
 						addq.w	#1,d0										;Anzahl der Worte + 1
 						add.w		d0,d0										;Anzahl der Bytes + 2
-						
+
 scale_buf_len:		movea.l	nvdi_struct(pc),a0
 						movea.l	_nvdi_nmalloc(a0),a0					;Zeiger auf nmalloc
 						jsr		(a0)
-						
+
 						move.l	(sp)+,d0
 						rts
 
@@ -4439,20 +4439,20 @@ scale_line_init:	movem.l	d0-d7,-(sp)
 scale_init_addr:	adda.l	d1,a1										;Quelladresse
 
 scale_init_zx:		move.w	d2,d7										;zx
-						
+
 						move.w	d4,d2										;qdx
 						move.w	d6,d3										;zdx
-						
+
 						move.w	d0,d6										;qx
 						moveq		#15,d4
 						and.w		d6,d4										;Verschiebung der Quelldaten nach links
-						
+
 						sub.w		(a0),d6									;Verschiebung der qx-Koordinate durch Clipping
 						sub.w		2*2(a0),d7								;Verschiebung der zx-Koordinate durch Clipping
 
 						move.w	4*2(a0),d0								;qdx ohne Clipping
 						move.w	6*2(a0),d1								;zdx ohne Clipping
-						
+
 						cmp.w		#32767,d0								;zu groû?
 						bhs.s		scale_init_half
 						cmp.w		#32767,d1								;zu groû?
@@ -4466,11 +4466,11 @@ scale_init_width:	addq.w	#1,d0										;Breite der Quelle ohne Clipping
 
 scale_init_cmp:	cmp.w		d0,d1
 						ble.s		scale_init_shr							;verkleinern?
-						
+
 						move.w	d1,d2
 						neg.w		d2											;e = - Zielbreite = - dy
 						ext.l		d2
-						
+
 						tst.w		d6											;Verschiebung der qx-Koordinate durch Clipping?
 						beq.s		scale_init_gya
 						mulu		d1,d6										;Verschiebung * xa
@@ -4495,10 +4495,10 @@ scale_init_sya:	tst.w		d7											;Verschiebung der zx-Koordinate durch Clippi
 						beq.s		scale_init_exit
 						mulu		d0,d7										;Verschiebung * ya
 						sub.l		d7,d3										;e korrigieren
-						
+
 scale_init_exit:	move.w	d1,d6										;xa = Zielbreite = dy + 1
 						move.w	d0,d7										;ya = Quellbreite = dx + 1
-						
+
 						movem.w	d2-d4/d6-d7,(a2)						;Register sichern
 						movea.l	a1,a0										;Quelladresse
 
@@ -4516,7 +4516,7 @@ scale_init16:		lea		scale_line16(pc),a1
 
 						movem.l	(sp)+,d0-d7
 						rts
-						
+
 ;Zeile skalieren
 ;Vorgaben:
 ;Register d4-d7.w mÅssen werden gesichert
@@ -4596,7 +4596,7 @@ grow_line1_exit:	movem.w	(sp)+,d4/d6-d7
 shrink_line1:		move.w	#$8000,d6
 						moveq 	#0,d7
 						bra.s 	shrink_line1_read
-						
+
 shrink_line1_next:sub.w 	a3,d3							 			;- ya, nÑchstes Zielpixel
 						ror.w 	#1,d6
 						dbcs		d2,shrink_line1_loop					;sind noch weitere Quellpixel vorhanden, muû evtl. ein Wort ausgegeben werden?
@@ -4605,7 +4605,7 @@ shrink_line1_next:sub.w 	a3,d3							 			;- ya, nÑchstes Zielpixel
 						subq.w	#1,d2										;sind noch weitere Quellpixel vorhanden?
 						bmi.s 	shrink_line1_exit
 shrink_line1_loop:dbra		d0,shrink_line1_test
-shrink_line1_read:moveq 	#15,d0									;PixelzÑhler fÅr ein Wort	
+shrink_line1_read:moveq 	#15,d0									;PixelzÑhler fÅr ein Wort
 						move.l	(a0),d1									;16 + 16 Pixel einlesen
 						addq.l	#2,a0
 						lsl.l 	d4,d1										;nach links schieben
@@ -4706,17 +4706,17 @@ write_line_init:	movem.l	d0-d3,-(sp)
 						adda.l	d3,a0
 						adda.w	d2,a0
 						adda.w	d2,a0										;Zieladresse
-						
+
 						tst.w		r_splanes(a6)							;16 Bit?
 						bne.s		write_line_init16
-						
+
 						moveq		#15,d0
 						and.w		d6,d0										;Anzahl der restlichen Pixel - 1
 						swap		d0
 						move.w	d6,d0
 						lsr.w		#4,d0										;Anzahl der Worte - 1
 						move.l	d0,(a2)+
-						
+
 						lea		c_palette(a6),a1
 						move.w	r_fgcol(a6),d0
 						add.w		d0,d0
@@ -4737,17 +4737,17 @@ wl_1_16_tab:		DC.W	wl_1_16_repl-wl_1_16_tab
 						DC.W	wl_1_16_trans-wl_1_16_tab
 						DC.W	wl_1_16_eor-wl_1_16_tab
 						DC.W	wl_1_16_rev_trans-wl_1_16_tab
-						
+
 write_line_init16:moveq		#15,d0
 						and.w		r_wmode(a6),d0
-					
+
 						moveq		#0,d1
 						move.w	d6,d1
 						swap		d1
 
 						cmp.w		#3,d0										;nicht ersetzend?
 						bne.s		write_line_cnt16
-						
+
 						moveq		#1,d1
 						and.w		d6,d1
 						swap		d1
@@ -4755,7 +4755,7 @@ write_line_init16:moveq		#15,d0
 						lsr.w		#1,d1
 
 write_line_cnt16:	move.l	d1,(a2)+
-						
+
 						add.w		d0,d0
 						move.w	wl_16_16_tab(pc,d0.w),d0			;Offset der Funktion
 						lea		wl_16_16_tab(pc,d0.w),a1			;Zeiger auf Ausgabefunktion
@@ -4779,7 +4779,7 @@ wl_16_16_tab:		DC.W	wl_16_16_mode0-wl_16_16_tab
 						DC.W	wl_16_16_mode13-wl_16_16_tab
 						DC.W	wl_16_16_mode14-wl_16_16_tab
 						DC.W	wl_16_16_mode15-wl_16_16_tab
-										
+
 ;Zeile ausgeben, von 1 Bit auf 16 Bit expandieren, REPLACE
 ;Vorgaben:
 ;Register d0-d3/a0-a2 werden verÑndert
@@ -4803,7 +4803,7 @@ wl_1_16_rpl_word:	add.w		d1,d1
 						bcc.s		wl_1_16_rpl_bg
 						move.w	d2,(a1)+									;Vordergrundfarbe
 						dbra		d4,wl_1_16_rpl_word
-						
+
 						dbra		d0,wl_1_16_rpl_loop
 						bra.s		wl_1_16_rpl_end
 
@@ -5133,7 +5133,7 @@ lblE0:				rts
 
 						DATA
 
-						
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Laufzeitdaten'
 
@@ -5150,8 +5150,8 @@ color_map:			DS.B 256
 
 expand_tab: 		DS.B 16*256
 
-rgb_in_tab: 		DS.B	3006					;UBYTE	rgb_in_tab[3][1002];
-rgb_out_tab:		DS.W	96						;UWORD	rgb_out_tab[3][32];
+rgb_in_tab: 		DS.B 3006					;UBYTE	rgb_in_tab[3][1002];
+rgb_out_tab:		DS.W 96						;UWORD	rgb_out_tab[3][32];
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
