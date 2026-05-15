@@ -289,3 +289,7 @@ The host-based driver OFF16M_H.OSD is now installed as default, its 68k version 
 
 16-colours, 4-colours and monochrome drivers: unused parts removed
 
+2026-05-15
+
+32k-colours driver corrected: Modes 0 and 15 were exchanged, leading to black background in some applications.
+

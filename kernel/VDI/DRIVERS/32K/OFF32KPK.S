@@ -14,8 +14,12 @@
 						;Header'
 
 ENABLE_040			EQU	0												;1: Funktionen fÅr 040er ansprechen
+ENABLE_BITBLT_SCALE	EQU 0
 
-VERSION				EQU $0412
+ENABLE_HOSTCALL			EQU 0
+ENABLE_HOSTCALL_DEBUG	EQU 0
+
+VERSION				EQU $0413
 
 INCLUDE "..\..\INC\LINEA.I"
 INCLUDE "..\..\INC\TOS.I"
@@ -27,6 +31,10 @@ INCLUDE "..\..\INC\VDI.I"
 
 INCLUDE "..\..\INC\DRIVER.I"
 
+	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
+INCLUDE "..\..\..\INC\MACXKER.INC"
+	ENDIF
+
 PATTERN_LENGTH 	EQU (32*16)					;FÅllmusterlÑnge bei 16 Ebenen
 PAL_LENGTH			EQU 512						;LÑnge der Pseudo-Palette
 
@@ -37,7 +45,7 @@ m4 					EQU 1 						;Offset mit 4 multiplizieren
 m6 					EQU 2 						;Offset mit 6 multiplizieren
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'NVDI-Treiber initialisieren'
+						;'NVDI-Treiber initialisieren'
 						TEXT
 
 start:
@@ -69,13 +77,12 @@ init: 				movem.l	d0-d2/a0-a2,-(sp)
 						move.l	a0,nvdi_struct
 
 	IF ENABLE_040
-						movea.l	nvdi_struct(pc),a0
 						move.w	_nvdi_cookie_CPU+2(a0),d0
 						cmp.w		#40,d0
 						seq		d0
 						ext.w		d0
 						move.w	d0,cpu040
-	ENDIF
+	ENDIF ; ENABLE_040
 
 						bsr		build_exp		;Expandier-Tabelle erstellen
 						bsr		build_color_maps	;Farbcodierungstabellen erstellen
@@ -110,7 +117,7 @@ get_opnwkinfo:		movem.l	d0/a0-a2,-(sp)
 work_out_int:		move.w	(a2)+,(a0)+
 						dbra		d0,work_out_int
 
-						move.w	#256,26-90(a0)	;work_out[13]: Anzahl der Farben
+						move.w	#256,26-90(a0)	;work_out[13]: Anzahl der Farbstifte
 						move.w	#1,70-90(a0)	;work_out[35]: Farbe ist vorhanden
 						clr.w		78-90(a0)		;work_out[39]: mehr als 32767 Farbabstufungen in der Palette
 
@@ -231,86 +238,9 @@ build_exp_next:	dbra		d2,build_exp_loop
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'Daten fÅr vq_scrninfo()'
-
-scrninfo:			DC.W 2						;Packed Pixels
-						DC.W 2						;Software-CLUT
-						DC.W 16						;16 Ebenen
-						DC.L 32768					;32768 Farben
-						DC.W 0,0,0
-						DC.W 5						;5 Bits fÅr die Rot-IntensitÑt
-						DC.W 5						;5 Bits fÅr die GrÅn-IntensitÑt
-						DC.W 5						;5 Bits fÅr die Blau-IntensitÑt
-						DC.W 0						;kein Bit fÅr Alpha-Channel
-						DC.W 0						;kein Bit fÅr Genlock
-						DC.W 1						;1 unbenutztes Bit
-						DC.W 1						;Bitorganisation
-						DC.W	0
-
-scrninfo_int:		DC.W 2,3,4,5,6			 	;Bits der Rot-IntensitÑt
-						DCB.W 11,-1
-						DC.W 13,14,15,0,1 		;Bits der GrÅn-IntensitÑt
-						DCB.W 11,-1
-						DC.W 8,9,10,11,12 		;Bits der Blau-IntensitÑt
-						DCB.W 11,-1
-						DCB.W 16,-1 				;kein Alpha-Channel
-						DCB.W 16,-1 				;keine Bits fÅr Genlock
-						DC.W 7						;Bit 7 ist unbenutzt
-						DCB.W 31,-1 				;unbenutzte Bits
-
-scrninfo_mot:		DC.W 10,11,12,13,14		;Bits der Rot-IntensitÑt
-						DCB.W 11,-1
-						DC.W 5,6,7,8,9				;Bits der GrÅn-IntensitÑt
-						DCB.W 11,-1
-						DC.W 0,1,2,3,4				;Bits der Blau-IntensitÑt
-						DCB.W 11,-1
-						DCB.W 16,-1 				;kein Alpha-Channel
-						DCB.W 16,-1 				;keine Bits fÅr Genlock
-						DC.W	15						;Bit 15 ist unbenutzt
-						DCB.W 31,-1 				;unbenutzte Bits
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'Farbpalette'
-
-palette_data:
-DC.w $7fff, $7800, $0380, $7fe0, $001e, $70d3, $0f37, $6f7b
-DC.w $4210, $4000, $0200, $5a87, $0010, $4010, $0210, $0c63
-DC.w $0006, $000c, $0013, $0019, $001f, $00c0, $00c6, $00cc
-DC.w $00d3, $00d9, $00df, $0180, $0186, $018c, $0193, $0199
-DC.w $019f, $0260, $0266, $026c, $0273, $0279, $027f, $0320
-DC.w $0326, $032c, $0333, $0339, $033f, $03e0, $03e6, $03ec
-DC.w $03f3, $03f9, $03ff, $1800, $1806, $180c, $1813, $1819
-DC.w $181f, $18c0, $18c6, $18cc, $0018, $18d9, $18df, $1980
-DC.w $1986, $198c, $1993, $1999, $199f, $1a60, $1a66, $1a6c
-DC.w $1a73, $1a79, $1a7f, $1b20, $1b26, $1b2c, $1b33, $1b39
-DC.w $1b3f, $1be0, $1be6, $1bec, $1bf3, $1bf9, $1bff, $3000
-DC.w $3006, $300c, $3013, $3019, $301f, $30c0, $30c6, $30cc
-DC.w $30d3, $30d9, $30df, $3180, $3186, $318c, $3193, $3199
-DC.w $319f, $3260, $3266, $326c, $3273, $3279, $327f, $3320
-DC.w $3326, $332c, $3333, $3339, $333f, $33e0, $33e6, $33ec
-DC.w $33f3, $33f9, $33ff, $4c00, $4c06, $4c0c, $4c13, $4c19
-DC.w $4c1f, $4cc0, $4cc6, $4ccc, $4cd3, $4cd9, $4cdf, $4d80
-DC.w $4d86, $4d8c, $4d93, $4d99, $4d9f, $4e60, $4e66, $4e6c
-DC.w $4e73, $4e79, $4e7f, $4f20, $4f26, $4f2c, $4f33, $4f39
-DC.w $4f3f, $4fe0, $4fe6, $4fec, $4ff3, $4ff9, $4fff, $6400
-DC.w $6406, $640c, $6413, $6419, $641f, $64c0, $64c6, $64cc
-DC.w $64d3, $64d9, $64df, $6580, $6586, $658c, $6593, $6599
-DC.w $659f, $6660, $6666, $666c, $6673, $6679, $667f, $6720
-DC.w $6726, $672c, $6733, $6739, $673f, $67e0, $67e6, $67ec
-DC.w $67f3, $67f9, $67ff, $7c00, $7c06, $7c0c, $7c13, $7c19
-DC.w $7c1f, $7cc0, $7cc6, $7ccc, $7cd3, $7cd9, $7cdf, $7d80
-DC.w $7d86, $7d8c, $7d93, $7d99, $7d9f, $7e60, $7e66, $7e6c
-DC.w $7e73, $7e79, $7e7f, $7f20, $7f26, $7f2c, $7f33, $7f39
-DC.w $7f3f, $7fe0, $7fe6, $7fec, $7ff3, $7ff9, $7800, $7000
-DC.w $6000, $5800, $4000, $2400, $0c00, $03c0, $0380, $0300
-DC.w $02c0, $0200, $0120, $0060, $0003, $0009, $0010, $0016
-DC.w $18d3, $001c, $7bde, $739c, $6318, $5ad6, $2529, $0000
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Initialisierung'
 
-;Die Felder rgb_in_tab, rgb_calib_tab und rgb_out_tab fÅr vs_color/vq_color initialisieren
+;Die Felder rgb_in_tab und rgb_out_tab fÅr vs_color/vq_color initialisieren
 ;Vorgaben:
 ;kein Register wird verÑndert
 ;Eingaben:
@@ -375,6 +305,7 @@ init_rgbo_loop:	move.w	d3,d4 		;
 						move.w	d1,d0 		;maximale IntensitÑt der nÑchsten Grundfarbe
 						move.w	d2,d1
 						dbra		d6,init_rgbo_bloop
+
 						movem.l	(sp)+,d0-d6/a0-a1
 						rts
 
@@ -423,9 +354,9 @@ set_palette:		moveq 	#0,d0
 						add.w 	d0,d0
 						move.w	0(a0,d0.w),d0
 						btst		#7,bitmap_flags+1(a6)	;Intel-Format?
-						beq.s		set_pal_next
+						beq.s		set_palette_mot
 						rol.w		#8,d0
-set_pal_next:		move.w	d0,(a1)+
+set_palette_mot:	move.w	d0,(a1)+
 						dbra		d1,set_palette
 						movem.l	(sp)+,d0-d1/a0-a2
 						rts
@@ -497,7 +428,7 @@ get_color_rgbs:	lea		rgb_out_tab(pc),a1
 						move.w	0(a1,d2.w),d2	;Blau-IntensitÑt in Promille
 						rts
 
-;Muster setzen
+;Muster setzen (16 x 16 Pixel, 16-Bit oder monochrom)
 ;Vorgaben:
 ;Register d0/a0-a1 kînnen verÑndert werden
 ;Eingaben:
@@ -578,6 +509,7 @@ color_to_vdi:		moveq		#-1,d0
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						;4. Rasterfunktionen'
 
 ;Raster transformieren
 ;Vorgaben:
@@ -615,6 +547,8 @@ vr_trnfm_frmt: 	move.w	d2,fd_stand(a1) ;Format des Zielblocks eintragen
 
 						cmpa.l	a0,a1 			;Quell- und Zieladresse gleich?
 						bne.s 	vr_trnfm_diff
+
+						* source and destination share one buffer
 
 						move.l	d1,d3
 						addq.l	#1,d3 			;Wortanzahl pro Ebene
@@ -703,6 +637,7 @@ vr_trnfm_sdev3:	swap		d0
 						add.w 	d2,d2
 						addx.b	d7,d7
 						add.w 	d3,d3
+
 						addx.b	d7,d7
 						add.w 	d4,d4
 						addx.b	d7,d7
@@ -854,6 +789,7 @@ vr_trnfm_sloop:	swap		d0
 						add.b 	d7,d7
 						addx.w	d5,d5
 						add.b 	d7,d7
+
 						addx.w	d6,d6
 						add.b 	d7,d7
 						swap		d7
@@ -1008,44 +944,9 @@ set_pixel_line:	add.l		d1,a0
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'Text fÅr 9 und 10 Punkte'
-
-textblt_exit:		rts
-
-;Textausgabe mit Clipping ab Bufferstart
-;Eingaben
-;d0.w x-Quelle (xs1)
-;d1.w y-Quelle (ys1)
-;d2.w x-Ziel (xd1)
-;d3.w y-Ziel (yd1)
-;d4.w Breite -1
-;d5.w Hîhe -1
-;a0.l Bufferadresse
-;a2.w Bytes pro Bufferzeile
-;a6.l Workstation
-;Ausgaben
-;d0-a5 werden zerstîrt
-textblt:				movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
-						movea.w	BYTES_LIN.w,a3 ;Bytes pro Zeile
-						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
-						beq.s 	textblt_color
-						movea.l	bitmap_addr(a6),a1 ;Adresse der Bitmap
-						movea.w	bitmap_width(a6),a3 ;Bytes pro Zeile
-textblt_color: 	clr.w 	r_bgcol(a6)
-						move.w	t_color(a6),r_fgcol(a6)
-						move.w	wr_mode(a6),r_wmode(a6)
-						move.w	#0,r_splanes(a6)
-						move.w 	planes(a6),r_dplanes(a6)
-						cmpi.w	#REV_TRANS-REPLACE,r_wmode(a6) ;REVERS TRANSPARENT?
-						bne		expand_blt
-						clr.w 	r_fgcol(a6) 	;r_wmode nur wortweise nutzen!
-						move.w	t_color(a6),r_bgcol(a6) ;Textfarbe
-						bra		expand_blt
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'horizontale Linie'
 
-;horizontalen Linie mit FÅllmuster ohne Clipping zeichnen
+;horizontale Linie mit FÅllmuster ohne Clipping zeichnen
 ;Vorgaben:
 ;d0-d2/d4-d7/a1 dÅrfen verÑndert werden
 ;Eingaben:
@@ -1056,8 +957,8 @@ textblt_color: 	clr.w 	r_bgcol(a6)
 ;a6.l Zeiger auf die Workstation
 ;Ausgaben:
 ;-
-fline:				tst.w 	f_planes(a6)
-						beq.s 	fline_mono_pat
+fline:				tst.w 	f_planes(a6)		; number of planes for current fill pattern (0 or 15)
+						beq.s 	fline_mono_pat		; current fill pattern is monochrome
 
 						move.l	a0,-(sp)
 
@@ -1219,7 +1120,16 @@ hline_repl_points:REPT 16
 						movea.l	(sp)+,a3
 						rts
 
+						*
+						* hline, mode 4: leave fg, write bg
+						*
+
 hline_rev_trans:	not.w 	d6
+
+						*
+						* hline, mode 2: only write fg, leave bg
+						*
+
 hline_trans:		cmp.w 	#$ffff,d6
 						beq		 hline_solid
 
@@ -1380,8 +1290,16 @@ vline_tab:			DC.W vline_replace-vline_tab
 						DC.W vline_eor-vline_tab
 						DC.W vline_rev_trans-vline_tab
 
+						*
+						* vline, mode 4: leave fg, write bg
+						*
 
 vline_rev_trans:	not.w 	d6
+
+						*
+						* vline, mode 2: only write fg, leave bg
+						*
+
 vline_trans:		move.w	d5,-(sp)
 						ext.l 	d5
 						lsl.l 	#4,d5 			;Abstand identischer Punkte des Musters
@@ -1429,6 +1347,10 @@ vloop_eor_grow:	eor.w 	d4,(a1)
 						dbra		d3,vloop_eor_grow
 						rts
 
+						*
+						* vline, mode 3: invert fg, leave bg
+						*
+
 vline_eor:			moveq 	#$ffffffff,d4
 						cmp.w 	#$aaaa,d6
 						beq.s 	vline_eor_grow
@@ -1470,6 +1392,10 @@ vline_eor_next:	movea.l	d2,a1
 						dbra		d0,vline_eor_loop
 						addq.l	#2,sp
 						rts
+
+						*
+						* vline, mode 1: replace pixels either with fg or bg colour
+						*
 
 vline_replace: 	cmp.w 	#$ffff,d6
 						beq		vline_solid
@@ -1576,6 +1502,8 @@ line_color: 		move.l	a0,-(sp)
 						cmp.w 	d3,d2 			;Winkel > 44¯ ?
 						blt.s 	line_angle45
 
+						* main line direction is horizontal
+
 						move.w	d2,d0
 						add.w 	l_lastpix(a6),d0 ;PunktezÑhler
 						bmi.s 	line_exit
@@ -1596,6 +1524,8 @@ line_tab0:			DC.W line_rep-line_tab0
 						DC.W line_eor-line_tab0
 						DC.W line_rev_trans-line_tab0
 
+						* main line direction is vertical
+
 line_angle45:		move.w	d3,d0
 						add.w 	l_lastpix(a6),d0 ;PunktezÑhler
 						bmi.s 	line_exit
@@ -1613,6 +1543,8 @@ line_tab45: 		DC.W line_rep45-line_tab45
 						DC.W line_trans45-line_tab45
 						DC.W line_eor45-line_tab45
 						DC.W line_rev_trans45-line_tab45
+
+						* arbitrary line, REPLACE mode, angle <= 44¯
 
 line_rep:			cmp.w 	#$ffff,d6		;durchgehend schwarz?
 						beq.s 	line_solid
@@ -1644,7 +1576,12 @@ line_sl_ystep: 	adda.w	d5,a1 			;nÑchste Zeile
 						dbra		d0,line_solid	;PunktezÑhler dekrementieren
 						rts
 
+						* arbitrary line, REVERSE TRANSPARENT mode, angle <= 44¯
+
 line_rev_trans:	not.w 	d6
+
+						* arbitrary line, TRANSPARENT mode, angle <= 44¯
+
 line_trans: 		rol.w 	#1,d6 			;Punkt im Linienstil
 						bcc.s 	line_trans_next ;nicht gesetzt ?
 						move.w	d4,(a1)+ 		;schwarzen Punkt setzen
@@ -1664,6 +1601,8 @@ line_tr_ystep: 	adda.w	d5,a1 			;nÑchste Zeile
 						dbra		d0,line_trans	;PunktezÑhler dekrementieren
 line_tr_exit:		rts
 
+						* arbitrary line, XOR mode, angle <= 44¯
+
 line_eor:			moveq 	#$ffffffff,d4
 line_eor_loop: 	rol.w 	#1,d6 			;Punkt im Linienstil
 						bcc.s 	line_eor_next	;nicht gesetzt ?
@@ -1681,6 +1620,8 @@ line_eor_ystep:	adda.w	d5,a1 			;nÑchste Zeile
 						add.w 	d2,d3 			;e + 2dx
 						dbra		d0,line_eor_loop ;PunktezÑhler dekrementieren
 line_eor_exit: 	rts
+
+						* arbitrary line, REPLACE mode, angle > 44¯
 
 line_rep45: 		cmp.w 	#$ffff,d6		;durchgehend schwarz?
 						beq.s 	line_solid45
@@ -1717,7 +1658,12 @@ line_solid_x45:	add.w 	d1,d3 			;e + 2dx-2dy
 						dbra		d0,line_solid45
 						rts
 
+						* arbitrary line, REVERSE TRANSPARENT mode, angle > 44¯
+
 line_rev_trans45: not.w 	d6 				;Linienstil invertieren
+
+						* arbitrary line, TRANSPARENT mode, angle > 44¯
+
 line_trans45:		rol.w 	#1,d6 			;Punkt im Linienstil
 						bcc.s 	line_tr_next45 ;nicht gesetzt ?
 						move.w	d4,(a1)			;schwarzen Punkt setzen
@@ -1731,6 +1677,8 @@ line_trans_x45:	add.w 	d1,d3 			;e + 2dx-2dy
 						addq.l	#2,a1 			;nÑchster Punkt
 						dbra		d0,line_trans45
 						rts
+
+						* arbitrary line, XOR mode, angle > 44¯
 
 line_eor45: 		moveq 	#$ffffffff,d4
 line_eor_loop45:	rol.w 	#1,d6 			;Punkt im Linienstil
@@ -1750,6 +1698,152 @@ line_eor_x45:		add.w 	d1,d3 			;e + 2dx-2dy
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Rechteck'
 
+Eingaben:
+;d0.w x1
+;d2.w y1
+;d3.w dy
+;d7.l Farbwert
+;a0.l Buffer
+;a1.l Startadresse
+;a6.l Workstation
+;(sp).w Bytes pro Zeile
+fbox_solid:			movea.w	(sp)+,a3
+
+						move.w	d2,d6
+						sub.w		d0,d6						;dx
+						sub.w		d6,a3
+						sub.w		d6,a3
+						subq.w	#2,a3						;Abstand zur nÑchsten Zeile
+						cmp.w		#15,d6
+						ble		fbox_sld_short
+
+	IF ENABLE_040
+
+						move.l	a1,d4
+						sub.w		d0,d4
+						sub.w		d0,d4
+						and.w		#15,d4					;Adresse fÅr move16 auf 16-Byte-Grenze?
+						bne		fbox_solid_030
+						move.w	cpu040(pc),d4			;68040?
+						beq		fbox_solid_030
+
+						moveq		#7,d4
+						moveq		#7,d5
+						and.w		d0,d4						;x1 & 15
+						and		d2,d5						;x2 & 15
+						add.w		d4,d6
+						lsr.w		#3,d6
+						subq.w	#2,d6						;ZÑhler fÅr den Mittelteil
+
+						add.w		d4,d4
+						move.b	fbox_sld_smtab(pc,d4.w),d1		;BytezÑhler fÅr Startmaske
+						move.b	fbox_sld_smtab+1(pc,d4.w),d2	;LangwortzÑhler fÅr Startmaske
+						ext.w		d1
+						ext.w		d2
+
+						add.w		d5,d5
+						move.b	fbox_sld_emtab+1(pc,d5.w),d4	;LangwortzÑhler fÅr Endmaske
+						move.b	fbox_sld_emtab(pc,d5.w),d5		;BytezÑhler fÅr Endmaske
+						ext.w		d4
+						ext.w		d5
+
+						movea.l	a0,a2					;Zeiger aufs FÅllmuster
+
+						move.l	d7,(a0)+
+						move.l	d7,(a0)+
+						move.l	d7,(a0)+
+						move.l	d7,(a0)+
+
+						movea.l	a2,a0
+
+						bra.s		fbox_sld_bloop
+
+fbox_sld_smtab:	DC.B		-1, 3
+						DC.B		 0, 2
+						DC.B		-1, 2
+						DC.B		 0, 1
+						DC.B		-1, 1
+						DC.B		 0, 0
+						DC.B		-1, 0
+						DC.B		 0,-1
+
+fbox_sld_emtab:	DC.B		 0,-1
+						DC.B		-1, 0
+						DC.B		 0, 0
+						DC.B		-1, 1
+						DC.B		 0, 1
+						DC.B		-1, 2
+						DC.B		 0, 2
+						DC.B		-1, 3
+
+						MC68040
+
+fbox_sld_bloop:	move.w	d1,d0						;BytezÑhler fÅr Startmaske
+						bmi.s		fbox_sld_sm1
+						move.w	d7,(a1)+
+
+fbox_sld_sm1:		move.w	d2,d0						;LangwortzÑhler fÅr Startmaske
+						bmi.s		fbox_sld_sm3
+fbox_sld_sl:		move.l	d7,(a1)+
+						dbra		d0,fbox_sld_sl
+
+fbox_sld_sm3:		move.w	d6,d0						;ZÑhler fÅr Mittelteil
+						bmi.s		fbox_sld_ejmp
+
+						move.l	(a0),d7					;Datencache fÅllen - besonders wichtig!
+fbox_sld_loop40:	move16	(a0)+,(a1)+
+						movea.l	a2,a0
+						dbra		d0,fbox_sld_loop40
+
+fbox_sld_ejmp:		move.w	d4,d0						;LangwortzÑhler fÅr Endmaske
+						bmi.s		fbox_sld_xx1
+fbox_sld_el:		move.l	d7,(a1)+
+						dbra		d0,fbox_sld_el
+
+fbox_sld_xx1:		move.w	d5,d0						;LangwortzÑhler fÅr Endmaske
+						bmi.s		fbox_sld_next
+						move.w	d7,(a1)+
+
+fbox_sld_next:		adda.w	a3,a1						;nÑchste Zeile
+						dbra		d3,fbox_sld_bloop
+
+						rts
+
+						MC68000
+
+fbox_solid_030:
+
+	ENDIF
+
+fbox_sld_bloop30:	move.w	d6,d0
+						lsr.w		#1,d0
+						bcs.s		fbox_sld_loop30
+
+						move.w	d7,(a1)+
+						subq.w	#1,d0
+						bmi.s		fbox_sld_next30
+
+fbox_sld_loop30:	move.l	d7,(a1)+
+						dbra		d0,fbox_sld_loop30
+
+fbox_sld_next30:	adda.w	a3,a1						;nÑchste Zeile
+						dbra		d3,fbox_sld_bloop30
+
+						rts
+
+
+fbox_sld_short:	eor.w		#15,d6
+						add.w		d6,d6
+						lea		fbox_sld_shrt2(pc,d6.w),a2
+
+fbox_sld_shrt0:	jmp		(a2)
+fbox_sld_shrt2:	REPT 16
+						move.w	d7,(a1)+
+						ENDM
+						adda.w	a3,a1				;nÑchste Zeile
+						dbra		d3,fbox_sld_shrt0
+						rts
+
 ;GefÅlltes Rechteck zeichnen
 ;Vorgaben:
 ;Register d0-a6 dÅrfen verÑndert werden
@@ -1761,15 +1855,24 @@ line_eor_x45:		add.w 	d1,d3 			;e + 2dx-2dy
 ;a6.l Workstation (wr_mode, f_pointer, f_interior, f_color)
 ;Ausgaben
 ;-
-fbox: 				lea		c_palette(a6),a0
-						move.w	f_color(a6),d5
+fbox:
+	IF ENABLE_HOSTCALL
+						move.l	magic_syshdr(pc),a0
+						move.l	#26,-(sp)					; host VDI function number
+						lea		MacSysX_VDI(a0),a0		; host VDI call
+						MACPPC
+						addq.l	#4,sp
+						rts
+	ELSE
+		 				lea		c_palette(a6),a0
+						move.w	f_color(a6),d5		; fill colour index
 						add.w 	d5,d5
-						move.w	0(a0,d5.w),d5	;RGB-Farbwert
+						move.w	0(a0,d5.w),d5	;RGB-Farbwert (fill colour value)
 
 						movea.l	v_bas_ad.w,a1	;Bildadresse
 						move.w	BYTES_LIN.w,d4 ;Bytes pro Zeile
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
-						beq.s 	fbox_universal
+						beq.s 	fbox_universal	; nein
 
 						movea.l	bitmap_addr(a6),a1 ;Adresse der Bitmap
 						move.w	bitmap_width(a6),d4 ;Bytes pro Zeile
@@ -1789,6 +1892,10 @@ fbox_universal:	move.w	wr_mode(a6),d7
 
 						tst.w 	d7 				;REPLACE?
 						bne		fbox_eor
+
+						*
+						* fbox in wrmode 1: MD_REPLACE
+						*
 
 						move.w	d5,d7
 						swap		d7
@@ -1819,11 +1926,16 @@ fbox_line_offset:	moveq 	#$fffffff0,d5
 						sub.l 	d5,d6
 						movea.l	d6,a3 			;Abstand zu 17. Zeile
 
-						movea.l	a0,a5 			;Bufferadresse
+						movea.l	a0,a5 			;Pufferadresse
 						moveq 	#15,d6
 
-						tst.w 	f_planes(a6)		;Farbmuster?
-						beq		fbox_repl_mono
+						tst.w 	f_planes(a6)		; number of planes for current pattern (0 or 15)
+						beq		fbox_repl_mono		; none, i.e. monochrome
+
+						*
+						* fbox in wrmode 1: MD_REPLACE
+						* colour pattern (colour pattern is always user-defined and always 32-bit)
+						*
 
 						and.w 	d6,d1 			;y1 & 15
 						beq.s 	fbox_repl_cfill2
@@ -1839,17 +1951,22 @@ fbox_line_offset:	moveq 	#$fffffff0,d5
 fbox_repl_cfill1: REPT		8
 						move.l	(a4)+,(a5)+
 						ENDM
-						dbra		d5,fbox_repl_cfill1
+						dbra		d5,fbox_repl_cfill1	; copy from fill pattern to buffer
 						movea.l	(sp)+,a4
 
 fbox_repl_cfill2: REPT		8
-						move.l	(a4)+,(a5)+
+						move.l	(a4)+,(a5)+				; copy from fill pattern to buffer
 						ENDM
 						dbra		d6,fbox_repl_cfill2
 
 						bra		fbox_repl_x2
 
-fbox_repl_mono:	lea		expand_tab(pc),a6
+						*
+						* fbox in wrmode 1: MD_REPLACE
+						* monochrome pattern
+						*
+
+fbox_repl_mono:	lea		expand_tab(pc),a6		; table with 16 * 256 bytes
 						and.w 	d6,d1 			;y1 & 15
 						beq.s 	fbox_repl_fill2
 
@@ -1901,6 +2018,11 @@ fbox_repl_fill2:	moveq 	#0,d1
 						move.l	d1,(a5)+
 						ENDM
 						dbra		d6,fbox_repl_fill2
+
+						*
+						* fbox in wrmode 1: MD_REPLACE
+						* colour or monochrome pattern (common part)
+						*
 
 fbox_repl_x2:		move.w	d2,d6 			;x2
 						lsr.w 	#4,d2 			;x2 / 16
@@ -2324,154 +2446,14 @@ fbox_repl_shrt2:	REPT 15
 						dbra		d3,fbox_repl_shrt0
 						rts
 
-;d0.w x1
-;d2.w y1
-;d3.w dy
-;d7.l Farbwert
-;a0.l Buffer
-;a1.l Startadresse
-;a6.l Workstation
-;(sp).w Bytes pro Zeile
-fbox_solid:			movea.w	(sp)+,a3
-
-						move.w	d2,d6
-						sub.w		d0,d6						;dx
-						sub.w		d6,a3
-						sub.w		d6,a3
-						subq.w	#2,a3						;Abstand zur nÑchsten Zeile
-						cmp.w		#15,d6
-						ble		fbox_sld_short
-
-	IF ENABLE_040
-
-						move.l	a1,d4
-						sub.w		d0,d4
-						sub.w		d0,d4
-						and.w		#15,d4					;Adresse fÅr move16 auf 16-Byte-Grenze?
-						bne		fbox_solid_030
-						move.w	cpu040(pc),d4			;68040?
-						beq		fbox_solid_030
-
-						moveq		#7,d4
-						moveq		#7,d5
-						and.w		d0,d4						;x1 & 15
-						and		d2,d5						;x2 & 15
-						add.w		d4,d6
-						lsr.w		#3,d6
-						subq.w	#2,d6						;ZÑhler fÅr den Mittelteil
-
-						add.w		d4,d4
-						move.b	fbox_sld_smtab(pc,d4.w),d1		;BytezÑhler fÅr Startmaske
-						move.b	fbox_sld_smtab+1(pc,d4.w),d2	;LangwortzÑhler fÅr Startmaske
-						ext.w		d1
-						ext.w		d2
-
-						add.w		d5,d5
-						move.b	fbox_sld_emtab+1(pc,d5.w),d4	;LangwortzÑhler fÅr Endmaske
-						move.b	fbox_sld_emtab(pc,d5.w),d5		;BytezÑhler fÅr Endmaske
-						ext.w		d4
-						ext.w		d5
-
-						movea.l	a0,a2					;Zeiger aufs FÅllmuster
-
-						move.l	d7,(a0)+
-						move.l	d7,(a0)+
-						move.l	d7,(a0)+
-						move.l	d7,(a0)+
-
-						movea.l	a2,a0
-
-						bra.s		fbox_sld_bloop
-
-fbox_sld_smtab:	DC.B		-1, 3
-						DC.B		 0, 2
-						DC.B		-1, 2
-						DC.B		 0, 1
-						DC.B		-1, 1
-						DC.B		 0, 0
-						DC.B		-1, 0
-						DC.B		 0,-1
-
-fbox_sld_emtab:	DC.B		 0,-1
-						DC.B		-1, 0
-						DC.B		 0, 0
-						DC.B		-1, 1
-						DC.B		 0, 1
-						DC.B		-1, 2
-						DC.B		 0, 2
-						DC.B		-1, 3
-
-						MC68040
-
-fbox_sld_bloop:	move.w	d1,d0						;BytezÑhler fÅr Startmaske
-						bmi.s		fbox_sld_sm1
-						move.w	d7,(a1)+
-
-fbox_sld_sm1:		move.w	d2,d0						;LangwortzÑhler fÅr Startmaske
-						bmi.s		fbox_sld_sm3
-fbox_sld_sl:		move.l	d7,(a1)+
-						dbra		d0,fbox_sld_sl
-
-fbox_sld_sm3:		move.w	d6,d0						;ZÑhler fÅr Mittelteil
-						bmi.s		fbox_sld_ejmp
-
-						move.l	(a0),d7					;Datencache fÅllen - besonders wichtig!
-fbox_sld_loop40:	move16	(a0)+,(a1)+
-						movea.l	a2,a0
-						dbra		d0,fbox_sld_loop40
-
-fbox_sld_ejmp:		move.w	d4,d0						;LangwortzÑhler fÅr Endmaske
-						bmi.s		fbox_sld_xx1
-fbox_sld_el:		move.l	d7,(a1)+
-						dbra		d0,fbox_sld_el
-
-fbox_sld_xx1:		move.w	d5,d0						;LangwortzÑhler fÅr Endmaske
-						bmi.s		fbox_sld_next
-						move.w	d7,(a1)+
-
-fbox_sld_next:		adda.w	a3,a1						;nÑchste Zeile
-						dbra		d3,fbox_sld_bloop
-
-						rts
-
-						MC68000
-
-fbox_solid_030:
-
-	ENDIF
-
-fbox_sld_bloop30:	move.w	d6,d0
-						lsr.w		#1,d0
-						bcs.s		fbox_sld_loop30
-
-						move.w	d7,(a1)+
-						subq.w	#1,d0
-						bmi.s		fbox_sld_next30
-
-fbox_sld_loop30:	move.l	d7,(a1)+
-						dbra		d0,fbox_sld_loop30
-
-fbox_sld_next30:	adda.w	a3,a1						;nÑchste Zeile
-						dbra		d3,fbox_sld_bloop30
-
-						rts
-
-
-fbox_sld_short:	eor.w		#15,d6
-						add.w		d6,d6
-						lea		fbox_sld_shrt2(pc,d6.w),a2
-
-fbox_sld_shrt0:	jmp		(a2)
-fbox_sld_shrt2:	REPT 16
-						move.w	d7,(a1)+
-						ENDM
-						adda.w	a3,a1				;nÑchste Zeile
-						dbra		d3,fbox_sld_shrt0
-						rts
-
 fbox_eor:			subq.w	#EX_OR-REPLACE,d7
 						blt		fbox_trans		;TRANSPARENT?
 						bne		fbox_rev_trans ;REVERS TRANSPARENT?
+
+						*
+						* fbox in wrmode 3: MD_XOR
+						*
+
 						move.w	f_interior(a6),d7
 						beq		fbox_eor_exit	;leer?
 						subq.w	#F_SOLID,d7 	;voll?
@@ -2480,6 +2462,11 @@ fbox_eor:			subq.w	#EX_OR-REPLACE,d7
 						bne.s 	fbox_eor_buf
 						cmpi.w	#8,f_style(a6)
 						beq		fbox_not
+
+						*
+						* fbox in wrmode 3: MD_XOR
+						* complicated case, with pattern handling
+						*
 
 fbox_eor_buf:		moveq 	#$fffffff0,d5
 						and.w 	d2,d5
@@ -2768,6 +2755,11 @@ fbox_eor_shrt2:	REPT 15
 						dbra		d3,fbox_eor_shrt0
 						rts
 
+						*
+						* fbox in wrmode 3: MD_XOR
+						* simple case, without pattern handling
+						*
+
 fbox_not:			sub.w 	d0,d2 			;dx
 						sub.w 	d2,d6
 						sub.w 	d2,d6
@@ -2807,6 +2799,10 @@ fbox_not_next: 	adda.w	d6,a1 			;nÑchste Zeile
 						addq.l	#2,sp
 						rts
 
+						*
+						* fbox in wrmode 4: MD_ERASE (reverse transparent)
+						*
+
 fbox_rev_trans:	sub.w 	d0,d2 			;dx
 
 						ext.l 	d6
@@ -2840,6 +2836,10 @@ fbox_rtr_fill2:	move.w	(a4)+,d1
 						dbra		d6,fbox_rtr_fill2
 
 						bra.s 	fbox_tr_color
+
+						*
+						* fbox in wrmode 2: MD_TRANS
+						*
 
 fbox_trans: 		sub.w 	d0,d2 			;dx
 
@@ -2941,6 +2941,43 @@ fbox_tr_next:		addq.l	#2,a5
 						addq.l	#2,sp
 						rts
 
+	ENDIF		; ENABLE_HOSTCALL
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						; 'Text fÅr 9 und 10 Punkte'
+
+textblt_exit:		rts
+
+;Textausgabe mit Clipping ab Bufferstart
+;Eingaben
+;d0.w x-Quelle (xs1)
+;d1.w y-Quelle (ys1)
+;d2.w x-Ziel (xd1)
+;d3.w y-Ziel (yd1)
+;d4.w Breite -1
+;d5.w Hîhe -1
+;a0.l Bufferadresse
+;a2.w Bytes pro Bufferzeile
+;a6.l Workstation
+;Ausgaben
+;d0-a5 werden zerstîrt
+textblt:				movea.l	v_bas_ad.w,a1	;Adresse des Bildschirms
+						movea.w	BYTES_LIN.w,a3 ;Bytes pro Zeile
+						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
+						beq.s 	textblt_color
+						movea.l	bitmap_addr(a6),a1 ;Adresse der Bitmap
+						movea.w	bitmap_width(a6),a3 ;Bytes pro Zeile
+textblt_color: 	clr.w 	r_bgcol(a6)
+						move.w	t_color(a6),r_fgcol(a6)
+						move.w	wr_mode(a6),r_wmode(a6)
+						clr.w		r_splanes(a6)
+						move.w 	planes(a6),r_dplanes(a6)
+						cmpi.w	#REV_TRANS-REPLACE,r_wmode(a6) ;REVERS TRANSPARENT?
+						bne		expand_blt
+						clr.w 	r_fgcol(a6) 	;r_wmode nur wortweise nutzen!
+						move.w	t_color(a6),r_bgcol(a6) ;Textfarbe
+						bra		expand_blt
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Expand-Blt'
 
@@ -2956,8 +2993,6 @@ fbox_tr_next:		addq.l	#2,a5
 ;d4.w dx
 ;d5.w dy
 ;a6.l r_wmode, r_fgcol, r_bgcol, r_saddr, r_daddr, r_swidth, r_dwidth, r_dplanes
-;Ausgaben:
-;-
 expblt: 				movea.l	r_saddr(a6),a0
 						movea.l	r_daddr(a6),a1
 						movea.w	r_swidth(a6),a2
@@ -2981,7 +3016,7 @@ expblt: 				movea.l	r_saddr(a6),a0
 ;a3.w Breite einer Zielzeile in Bytes
 ;a6.l r_wmode, r_fgcol, r_bgcol, r_dplanes
 expand_blt:			move.w	a2,d6 			;Bytes pro Quellzeile
-						move.w	a3,d7 			;Bytes pro Quellzeile
+						move.w	a3,d7 			;Bytes pro Zielzeile
 
 						muls		d6,d1
 						adda.l	d1,a0
@@ -3042,6 +3077,10 @@ eblt_tab:			DC.W		eblt_repl-eblt_tab
 						DC.W		eblt_eor-eblt_tab
 						DC.W		eblt_rev_trans-eblt_tab
 
+						*
+						* vrt_cpyfm, mode 1: replace pixels either with fg or bg colour
+						*
+
 eblt_repl:			move.l	d6,d2
 						move.w	d7,d2
 						movea.l	d2,a4
@@ -3053,7 +3092,6 @@ eblt_repl_bloop:	move.w	d4,d3				;dx
 
 						move.w	(a0)+,d2
 						rol.w		d0,d2				;ÅberzÑhlige Pixel wegrotieren
-
 						move.l	d0,d1
 						swap		d1
 						bra.s		eblt_repl_dec
@@ -3114,12 +3152,15 @@ eblt_repl_nline:	adda.w	a2,a0
 						dbra		d5,eblt_repl_bloop
 						rts
 
+						*
+						* vrt_cpyfm, mode 2: only write fg, leave bg
+						*
+
 eblt_trans:
 eblt_trans_bloop:	move.w	d4,d3				;dx
 
 						move.w	(a0)+,d2
 						rol.w		d0,d2				;ÅberzÑhlige Pixel wegrotieren
-
 						move.l	d0,d1
 						swap		d1
 						bra.s		eblt_trans_dec
@@ -3180,6 +3221,10 @@ eblt_trans_nline:	adda.w	a2,a0
 						adda.w	a3,a1
 						dbra		d5,eblt_trans_bloop
 						rts
+
+						*
+						* vrt_cpyfm, mode 3: invert fg, leave bg
+						*
 
 eblt_eor:			move.w	d4,d3				;dx
 
@@ -3247,12 +3292,15 @@ eblt_eor_nline:	adda.w	a2,a0
 						dbra		d5,eblt_eor
 						rts
 
+						*
+						* vrt_cpyfm, mode 4: leave fg, write bg
+						*
+
 eblt_rev_trans:
 eblt_rtr_bloop:	move.w	d4,d3				;dx
 
 						move.w	(a0)+,d2
 						rol.w		d0,d2				;ÅberzÑhlige Pixel wegrotieren
-
 						move.l	d0,d1
 						swap		d1
 						bra.s		eblt_rtr_dec
@@ -3316,8 +3364,6 @@ eblt_rtr_nline:	adda.w	a2,a0
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Bitblocktransfer'
 
-bitblt_exit:		rts
-
 ;Bitblocktransfer ohne Clipping
 ;Vorgaben:
 ;Register d0-d7/a0-a6 kînnen verÑndert werden
@@ -3345,16 +3391,21 @@ bitblt_exit:		rts
 ;18(sp).w zdy ohne Clipping
 ;Ausgaben:
 ;-
-bitblt:				cmp.w		d4,d6										;horizontal skalieren?
-;						bne		bitblt_scale
+bitblt:
+IF ENABLE_BITBLT_SCALE
+						cmp.w		d4,d6										;horizontal skalieren?
+						bne		bitblt_scale
 						cmp.w		d5,d7										;vertikal skalieren?
-;						bne		bitblt_scale
+						bne		bitblt_scale
+ENDIF
 
 						bclr		#4,r_wmode+1(a6)						;vrt_cpyfm mit Schreibmodus 0-3?
 						bne		expblt
 
+						* vro_cpyfm()
+
 						moveq		#15,d7
-						and.w		r_wmode(a6),d7
+						and.w		r_wmode(a6),d7				; modes 0..15
 
 						movea.l	r_saddr(a6),a0
 						movea.l	r_daddr(a6),a1
@@ -3365,7 +3416,7 @@ bitblt:				cmp.w		d4,d6										;horizontal skalieren?
 						cmp.w 	r_dplanes(a6),d6
 						bne		bitblt_exit
 						subi.w	#15,d6
-						bne.s		bitblt_exit
+						bne		bitblt_exit
 
 ;Bitblocktransfer
 ;Vorgaben:
@@ -3399,6 +3450,8 @@ bitblt_in:			ext.l 	d0
 						add.l 	d2,d3
 						add.l 	d2,d3
 						adda.l	d3,a1 			;Zieladresse
+
+						* destination before source and may overlap -> incremental necessary
 
 						cmpa.l	a1,a0 			;Quelladresse > Zieladresse?
 						bhi		bitblt_inc
@@ -3476,24 +3529,29 @@ bltld_m4:			add.w 	d0,d0
 
 bltld_jmp:			move.w	(a4)+,d7
 						jmp		bltld_tab(pc,d7.w)
+bitblt_exit:		rts
 
-bltld_tab:			DC.W m2,blt0li-bltld_tab
-						DC.W m4,blt1ld-bltld_tab
-						DC.W m6,blt2ld-bltld_tab
-						DC.W m2,blt3ld-bltld_tab
-						DC.W m6,blt4ld-bltld_tab
-						DC.W m2,blt5-bltld_tab
-						DC.W m4,blt6ld-bltld_tab
-						DC.W m4,blt7ld-bltld_tab
-						DC.W m6,blt8ld-bltld_tab
-						DC.W m6,blt9ld-bltld_tab
-						DC.W m2,blt10li-bltld_tab
-						DC.W m6,blt11ld-bltld_tab
-						DC.W m6,blt12ld-bltld_tab
-						DC.W m6,blt13ld-bltld_tab
-						DC.W m6,blt14ld-bltld_tab
-						DC.W m2,blt15li-bltld_tab
+bltld_tab:			DC.W m2,blt0li-bltld_tab		; mode 0: all white
+						DC.W m4,blt1ld-bltld_tab		; mode 1: src AND dest
+						DC.W m6,blt2ld-bltld_tab		; mode 2: src AND (NOT dest)
+						DC.W m2,blt3ld-bltld_tab		; mode 3: src (replace)
+						DC.W m6,blt4ld-bltld_tab		; mode 4: (NOT src) AND dest (erase)
+						DC.W m2,blt5-bltld_tab			; mode 5: dest (nop, dummy)
+						DC.W m4,blt6ld-bltld_tab		; mode 6: src XOR dest
+						DC.W m4,blt7ld-bltld_tab		; mode 7: src OR dest
+						DC.W m6,blt8ld-bltld_tab		; mode 8: NOT (src OR dest)
+						DC.W m6,blt9ld-bltld_tab		; mode 9: NOT (src XOR dest)
+						DC.W m2,blt10li-bltld_tab		; mode 10: NOT dest
+						DC.W m6,blt11ld-bltld_tab		; mode 11: src OR (NOT dest)
+						DC.W m6,blt12ld-bltld_tab		; mode 12: NOT src
+						DC.W m6,blt13ld-bltld_tab		; mode 13: (NOT src) OR dest
+						DC.W m6,blt14ld-bltld_tab		; mode 14: NOT (src AND dest)
+						DC.W m2,blt15li-bltld_tab		; mode 15: all black
 
+
+						*
+						* mode 1: src AND dest (decremental)
+						*
 
 blt1ld:				lea		blt1ld_jmp1(pc,d2.w),a4
 						lea		blt1ld_loop(pc,d1.w),a5
@@ -3512,6 +3570,10 @@ blt1ld_loop:		REPT 4
 						suba.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt1ld_bloop
 						rts
+
+						*
+						* mode 2: src AND (NOT dest, decremental)
+						*
 
 blt2ld:				lea		blt2ld_jmp1(pc,d0.w),a4
 						lea		blt2ld_loop(pc,d1.w),a5
@@ -3532,6 +3594,10 @@ blt2ld_loop:		REPT 4
 						dbra		d5,blt2ld_bloop
 						rts
 
+						*
+						* mode 3: src (replace, decremental)
+						*
+
 blt3ld:				lea		blt3ld_jmp1(pc,d0.w),a4
 						lea		blt3ld_loop(pc,d1.w),a5
 blt3ld_bloop:		jmp		(a4)
@@ -3546,6 +3612,10 @@ blt3ld_loop:		REPT 4
 						suba.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt3ld_bloop
 						rts
+
+						*
+						* mode 4: (NOT src) AND dest (erase), decremental
+						*
 
 blt4ld:				lea		blt4ld_jmp1(pc,d0.w),a4
 						lea		blt4ld_loop(pc,d1.w),a5
@@ -3567,6 +3637,10 @@ blt4ld_loop:		REPT 4
 						dbra		d5,blt4ld_bloop
 blt5: 				rts
 
+						*
+						* mode 6: src XOR dest, decremental
+						*
+
 blt6ld:				lea		blt6ld_jmp1(pc,d0.w),a4
 						lea		blt6ld_loop(pc,d1.w),a5
 blt6ld_bloop:		jmp		(a4)
@@ -3585,6 +3659,10 @@ blt6ld_loop:		REPT 4
 						dbra		d5,blt6ld_bloop
 						rts
 
+						*
+						* mode 7: src OR dest, decremental
+						*
+
 blt7ld:				lea		blt7ld_jmp1(pc,d0.w),a4
 						lea		blt7ld_loop(pc,d1.w),a5
 blt7ld_bloop:		jmp		(a4)
@@ -3601,6 +3679,10 @@ blt7ld_loop:		REPT 4
 						suba.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt7ld_bloop
 						rts
+
+						*
+						* mode 8: NOT (src OR dest), decremental
+						*
 
 blt8ld:				lea		blt8ld_jmp1(pc,d0.w),a4
 						lea		blt8ld_loop(pc,d1.w),a5
@@ -3621,6 +3703,10 @@ blt8ld_loop:		REPT 4
 						dbra		d5,blt8ld_bloop
 						rts
 
+						*
+						* mode 9: NOT (src XOR dest), decremental
+						*
+
 blt9ld:				lea		blt9ld_jmp1(pc,d0.w),a4
 						lea		blt9ld_loop(pc,d1.w),a5
 blt9ld_bloop:		jmp		(a4)
@@ -3639,6 +3725,10 @@ blt9ld_loop:		REPT 4
 						suba.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt9ld_bloop
 						rts
+
+						*
+						* mode 11: src OR (NOT dest), decremental
+						*
 
 blt11ld: 			lea		blt11ld_jmp1(pc,d0.w),a4
 						lea		blt11ld_loop(pc,d1.w),a5
@@ -3659,6 +3749,10 @@ blt11ld_loop:		REPT 4
 						dbra		d5,blt11ld_bloop
 						rts
 
+						*
+						* mode 12: NOT src, decremental
+						*
+
 blt12ld: 			lea		blt12ld_jmp1(pc,d0.w),a4
 						lea		blt12ld_loop(pc,d1.w),a5
 blt12ld_bloop: 	jmp		(a4)
@@ -3677,6 +3771,10 @@ blt12ld_loop:		REPT 4
 						suba.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt12ld_bloop
 						rts
+
+						*
+						* mode 13: (NOT src) OR dest, decremental
+						*
 
 blt13ld: 			lea		blt13ld_jmp1(pc,d0.w),a4
 						lea		blt13ld_loop(pc,d1.w),a5
@@ -3697,6 +3795,10 @@ blt13ld_loop:		REPT 4
 						dbra		d5,blt13ld_bloop
 						rts
 
+						*
+						* mode 14: NOT (src AND dest), decremental
+						*
+
 blt14ld: 			lea		blt14ld_jmp1(pc,d0.w),a4
 						lea		blt14ld_loop(pc,d1.w),a5
 blt14ld_bloop: 	jmp		(a4)
@@ -3715,6 +3817,10 @@ blt14ld_loop:		REPT 4
 						suba.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt14ld_bloop
 						rts
+
+						*
+						* incremental loops (default, if possible
+						*
 
 bitblt_inc:
 
@@ -3815,7 +3921,7 @@ blt3li_040_next:	adda.w	a2,a0 			;nÑchste Quellzeile
 bitblt_inc_0x0:
 						MC68000
 
-	ENDIF
+	ENDIF	; IF ENABLE_040
 
 						move.w	d4,d6
 						addq.w	#1,d6
@@ -3860,26 +3966,37 @@ bltli_m4:			add.w 	d0,d0
 bltli_jmp:			move.w	(a4)+,d7
 						jmp		bltli_tab(pc,d7.w)
 
-bltli_tab:			DC.W m2,blt0li-bltli_tab
-						DC.W m4,blt1li-bltli_tab
-						DC.W m6,blt2li-bltli_tab
-						DC.W m2,blt3li-bltli_tab
-						DC.W m6,blt4li-bltli_tab
-						DC.W m2,blt5-bltli_tab
-						DC.W m4,blt6li-bltli_tab
-						DC.W m4,blt7li-bltli_tab
-						DC.W m6,blt8li-bltli_tab
-						DC.W m6,blt9li-bltli_tab
-						DC.W m2,blt10li-bltli_tab
-						DC.W m6,blt11li-bltli_tab
-						DC.W m6,blt12li-bltli_tab
-						DC.W m6,blt13li-bltli_tab
-						DC.W m6,blt14li-bltli_tab
-						DC.W m2,blt15li-bltli_tab
+bltli_tab:			DC.W m2,blt0li-bltli_tab		; mode 0: all white
+						DC.W m4,blt1li-bltli_tab		; mode 1: src AND dest
+						DC.W m6,blt2li-bltli_tab		; mode 2: src AND (NOT dest)
+						DC.W m2,blt3li-bltli_tab		; mode 3: src (replace)
+						DC.W m6,blt4li-bltli_tab		; mode 4: (NOT src) AND dest (erase)
+						DC.W m2,blt5-bltli_tab			; mode 5: dest (nop, dummy)
+						DC.W m4,blt6li-bltli_tab		; mode 6: src XOR dest
+						DC.W m4,blt7li-bltli_tab		; mode 7: src OR dest
+						DC.W m6,blt8li-bltli_tab		; mode 8: NOT (src OR dest)
+						DC.W m6,blt9li-bltli_tab		; mode 9: NOT (src XOR dest)
+						DC.W m2,blt10li-bltli_tab		; mode 10: NOT dest
+						DC.W m6,blt11li-bltli_tab		; mode 11: src OR (NOT dest)
+						DC.W m6,blt12li-bltli_tab		; mode 12: NOT src
+						DC.W m6,blt13li-bltli_tab		; mode 13: (NOT src) OR dest
+						DC.W m6,blt14li-bltli_tab		; mode 14: NOT (src AND dest)
+						DC.W m2,blt15li-bltli_tab		; mode 15: all black
 
-blt15li: 			moveq 	#$ffffffff,d7
+						*
+						* mode 15: all black (incremental, does not matter)
+						*
+
+blt15li: 			moveq 	#0,d7
+			 			;moveq 	#$ffffffff,d7
 						bra.s 	blt0li_jmp
-blt0li:				moveq		#$00000000,d7
+
+						*
+						* mode 0: all white (incremental, does not matter)
+						*
+
+blt0li:				moveq 	#$ffffffff,d7				; white
+						;moveq		#$00000000,d7
 blt0li_jmp: 		lea		blt0li_jmp1(pc,d0.w),a4
 						lea		blt0li_loop(pc,d1.w),a5
 blt0li_bloop:		jmp		(a4)
@@ -3893,6 +4010,10 @@ blt0li_loop:		REPT 4
 						adda.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt0li_bloop
 						rts
+
+						*
+						* mode 1: src AND dest (incremental)
+						*
 
 blt1li:				lea		blt1li_jmp1(pc,d0.w),a4
 						lea		blt1li_loop(pc,d1.w),a5
@@ -3910,6 +4031,10 @@ blt1li_loop:		REPT 4
 						adda.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt1li_bloop
 						rts
+
+						*
+						* mode 2: src AND (NOT dest), decremental
+						*
 
 blt2li:				lea		blt2li_jmp1(pc,d0.w),a4
 						lea		blt2li_loop(pc,d1.w),a5
@@ -3930,6 +4055,10 @@ blt2li_loop:		REPT 4
 						dbra		d5,blt2li_bloop
 						rts
 
+						*
+						* mode 3: src (replace), incremental
+						*
+
 blt3li:				lea		blt3li_jmp1(pc,d0.w),a4
 						lea		blt3li_loop(pc,d1.w),a5
 blt3li_bloop:		jmp		(a4)
@@ -3944,6 +4073,10 @@ blt3li_loop:		REPT 4
 						adda.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt3li_bloop
 						rts
+
+						*
+						* mode 4: (NOT src) AND dest (erase), incremental
+						*
 
 blt4li:				lea		blt4li_jmp1(pc,d0.w),a4
 						lea		blt4li_loop(pc,d1.w),a5
@@ -3964,6 +4097,10 @@ blt4li_loop:		REPT 4
 						dbra		d5,blt4li_bloop
 						rts
 
+						*
+						* mode 6: src XOR dest, incremental
+						*
+
 blt6li:				lea		blt6li_jmp1(pc,d0.w),a4
 						lea		blt6li_loop(pc,d1.w),a5
 blt6li_bloop:		jmp		(a4)
@@ -3981,6 +4118,10 @@ blt6li_loop:		REPT 4
 						dbra		d5,blt6li_bloop
 						rts
 
+						*
+						* mode 7: src OR dest, incremental
+						*
+
 blt7li:				lea		blt7li_jmp1(pc,d0.w),a4
 						lea		blt7li_loop(pc,d1.w),a5
 blt7li_bloop:		jmp		(a4)
@@ -3997,6 +4138,10 @@ blt7li_loop:		REPT 4
 						adda.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt7li_bloop
 						rts
+
+						*
+						* mode 8: NOT (src OR dest), incremental
+						*
 
 blt8li:				lea		blt8li_jmp1(pc,d0.w),a4
 						lea		blt8li_loop(pc,d1.w),a5
@@ -4017,6 +4162,9 @@ blt8li_loop:		REPT 4
 						dbra		d5,blt8li_bloop
 						rts
 
+						*
+						* mode 9: NOT (src XOR dest), incremental
+						*
 
 blt9li:				lea		blt9li_jmp1(pc,d0.w),a4
 						lea		blt9li_loop(pc,d1.w),a5
@@ -4037,6 +4185,10 @@ blt9li_loop:		REPT 4
 						dbra		d5,blt9li_bloop
 						rts
 
+						*
+						* mode 10: NOT dest (incremental, does not matter)
+						*
+
 blt10li: 			lea		blt10li_jmp1(pc,d0.w),a4
 						lea		blt10li_loop(pc,d1.w),a5
 blt10li_bloop: 	jmp		(a4)
@@ -4050,6 +4202,10 @@ blt10li_loop:		REPT 4
 						adda.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt10li_bloop
 						rts
+
+						*
+						* mode 11: src OR (NOT dest), incremental
+						*
 
 blt11li: 			lea		blt11li_jmp1(pc,d0.w),a4
 						lea		blt11li_loop(pc,d1.w),a5
@@ -4069,6 +4225,10 @@ blt11li_loop:		REPT 4
 						adda.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt11li_bloop
 						rts
+
+						*
+						* mode 12: NOT src, incremental
+						*
 
 blt12li: 			lea		blt12li_jmp1(pc,d0.w),a4
 						lea		blt12li_loop(pc,d1.w),a5
@@ -4090,6 +4250,10 @@ blt12li_loop:		REPT 4
 						dbra		d5,blt12li_bloop
 						rts
 
+						*
+						* mode 13: (NOT src) OR dest, incremental
+						*
+
 blt13li: 			lea		blt13li_jmp1(pc,d0.w),a4
 						lea		blt13li_loop(pc,d1.w),a5
 blt13li_bloop: 	jmp		(a4)
@@ -4108,6 +4272,10 @@ blt13li_loop:		REPT 4
 						adda.w	a3,a1 			;nÑchste Zielzeile
 						dbra		d5,blt13li_bloop
 						rts
+
+						*
+						* mode 14: NOT (src AND dest), incremental
+						*
 
 blt14li: 			lea		blt14li_jmp1(pc,d0.w),a4
 						lea		blt14li_loop(pc,d1.w),a5
@@ -4130,7 +4298,8 @@ blt14li_loop:		REPT 4
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-IF 0
+IF ENABLE_BITBLT_SCALE
+
 scale_blt_err:		lea	SCALE_STACK+4(sp),sp
 						rts
 
@@ -4141,7 +4310,7 @@ scale_blt_err:		lea	SCALE_STACK+4(sp),sp
 ;Vorgaben:
 ;Register d0-d7/a0-a5 kînnen verÑndert werden
 ;Eingaben:
-;Die Paramter 4(sp) bis 18(sp) sind nur vorhanden, wenn skaliert werden muû
+;Die Parameter 4(sp) bis 18(sp) sind nur vorhanden, wenn skaliert werden muû
 ;d0.w qx, linke x-Koordinate des Quellrechtecks
 ;d1.w qy, obere y-Koordinate des Quellrechtecks
 ;d2.w zx, linke x-Koordinate des Zielrechtecks
@@ -4403,9 +4572,11 @@ scale_buf_len:		movea.l	nvdi_struct(pc),a0
 ;Ausgaben:
 ;-
 scale_buf_reset:	movem.l	d0/a0-a1,-(sp)
+
 						movea.l	nvdi_struct(pc),a1
 						movea.l	_nvdi_nmfree(a1),a1					;Zeiger auf nmfree
 						jsr		(a1)
+
 						movem.l	(sp)+,d0/a0-a1
 						rts
 
@@ -5053,7 +5224,7 @@ wl_16_16_mode15:	move.w	(a2),d0									;Anzahl der Pixel - 1
 wl_16_16_m15_loop:move.w	d1,(a1)+
 						dbra		d0,wl_16_16_m15_loop
 						rts
-ENDIF
+ENDIF ; IF ENABLE_BITBLT_SCALE
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'v_contourfill'
@@ -5072,7 +5243,7 @@ ENDIF
 ;d0.w RÅckgabewert
 scanline:			move.w	d0,d3 			;X-Start merken
 						swap		d3
-						move.w	d0,d3 			;wird 2 mal gebraucht
+						move.w	d0,d3 			;wird zweimal gebraucht
 
 						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
 						beq.s 	scanline_screen
@@ -5131,8 +5302,84 @@ fnd_limits: 		move.w	d3,(a0)			;linke Begrenzung
 lblE0:				rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 						DATA
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						; 'Daten fÅr vq_scrninfo()'
+
+scrninfo:			DC.W 2						;Packed Pixels
+						DC.W 2						;Software-CLUT
+						DC.W 16						;16 Ebenen
+						DC.L 32768					;32768 Farben
+						DC.W 0,0,0
+						DC.W 5						;5 Bits fÅr die Rot-IntensitÑt
+						DC.W 5						;5 Bits fÅr die GrÅn-IntensitÑt
+						DC.W 5						;5 Bits fÅr die Blau-IntensitÑt
+						DC.W 0						;kein Bit fÅr Alpha-Channel
+						DC.W 0						;kein Bit fÅr Genlock
+						DC.W 1						;1 unbenutztes Bit
+						DC.W 1						;Bitorganisation
+						DC.W 0
+
+scrninfo_mot:		DC.W 10,11,12,13,14		;Bits der Rot-IntensitÑt
+						DCB.W 11,-1
+						DC.W 5,6,7,8,9				;Bits der GrÅn-IntensitÑt
+						DCB.W 11,-1
+						DC.W 0,1,2,3,4				;Bits der Blau-IntensitÑt
+						DCB.W 11,-1
+						DCB.W 16,-1 				;kein Alpha-Channel
+						DCB.W 16,-1 				;keine Bits fÅr Genlock
+						DC.W	15						;Bit 15 ist unbenutzt
+						DCB.W 31,-1 				;unbenutzte Bits
+
+scrninfo_int:		DC.W 2,3,4,5,6			 	;Bits der Rot-IntensitÑt
+						DCB.W 11,-1
+						DC.W 13,14,15,0,1 		;Bits der GrÅn-IntensitÑt
+						DCB.W 11,-1
+						DC.W 8,9,10,11,12 		;Bits der Blau-IntensitÑt
+						DCB.W 11,-1
+						DCB.W 16,-1 				;kein Alpha-Channel
+						DCB.W 16,-1 				;keine Bits fÅr Genlock
+						DC.W 7						;Bit 7 ist unbenutzt
+						DCB.W 31,-1 				;unbenutzte Bits
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						; 'Farbpalette'
+
+palette_data:
+DC.w $7fff, $7800, $0380, $7fe0, $001e, $70d3, $0f37, $6f7b
+DC.w $4210, $4000, $0200, $5a87, $0010, $4010, $0210, $0c63
+DC.w $0006, $000c, $0013, $0019, $001f, $00c0, $00c6, $00cc
+DC.w $00d3, $00d9, $00df, $0180, $0186, $018c, $0193, $0199
+DC.w $019f, $0260, $0266, $026c, $0273, $0279, $027f, $0320
+DC.w $0326, $032c, $0333, $0339, $033f, $03e0, $03e6, $03ec
+DC.w $03f3, $03f9, $03ff, $1800, $1806, $180c, $1813, $1819
+DC.w $181f, $18c0, $18c6, $18cc, $0018, $18d9, $18df, $1980
+DC.w $1986, $198c, $1993, $1999, $199f, $1a60, $1a66, $1a6c
+DC.w $1a73, $1a79, $1a7f, $1b20, $1b26, $1b2c, $1b33, $1b39
+DC.w $1b3f, $1be0, $1be6, $1bec, $1bf3, $1bf9, $1bff, $3000
+DC.w $3006, $300c, $3013, $3019, $301f, $30c0, $30c6, $30cc
+DC.w $30d3, $30d9, $30df, $3180, $3186, $318c, $3193, $3199
+DC.w $319f, $3260, $3266, $326c, $3273, $3279, $327f, $3320
+DC.w $3326, $332c, $3333, $3339, $333f, $33e0, $33e6, $33ec
+DC.w $33f3, $33f9, $33ff, $4c00, $4c06, $4c0c, $4c13, $4c19
+DC.w $4c1f, $4cc0, $4cc6, $4ccc, $4cd3, $4cd9, $4cdf, $4d80
+DC.w $4d86, $4d8c, $4d93, $4d99, $4d9f, $4e60, $4e66, $4e6c
+DC.w $4e73, $4e79, $4e7f, $4f20, $4f26, $4f2c, $4f33, $4f39
+DC.w $4f3f, $4fe0, $4fe6, $4fec, $4ff3, $4ff9, $4fff, $6400
+DC.w $6406, $640c, $6413, $6419, $641f, $64c0, $64c6, $64cc
+DC.w $64d3, $64d9, $64df, $6580, $6586, $658c, $6593, $6599
+DC.w $659f, $6660, $6666, $666c, $6673, $6679, $667f, $6720
+DC.w $6726, $672c, $6733, $6739, $673f, $67e0, $67e6, $67ec
+DC.w $67f3, $67f9, $67ff, $7c00, $7c06, $7c0c, $7c13, $7c19
+DC.w $7c1f, $7cc0, $7cc6, $7ccc, $7cd3, $7cd9, $7cdf, $7d80
+DC.w $7d86, $7d8c, $7d93, $7d99, $7d9f, $7e60, $7e66, $7e6c
+DC.w $7e73, $7e79, $7e7f, $7f20, $7f26, $7f2c, $7f33, $7f39
+DC.w $7f3f, $7fe0, $7fe6, $7fec, $7ff3, $7ff9, $7800, $7000
+DC.w $6000, $5800, $4000, $2400, $0c00, $03c0, $0380, $0300
+DC.w $02c0, $0200, $0120, $0060, $0003, $0009, $0010, $0016
+DC.w $18d3, $001c, $7bde, $739c, $6318, $5ad6, $2529, $0000
+
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -5145,6 +5392,11 @@ cpu040:				DS.W 1						;Prozessortyp
 	ENDIF
 
 nvdi_struct:		DS.L 1						;Zeiger auf nvdi_struct oder 0
+
+
+	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
+magic_syshdr:		DS.L 1
+	ENDIF
 
 ;Farbumwandlungstabelle fÅr 256 Farben
 color_map:			DS.B 256
