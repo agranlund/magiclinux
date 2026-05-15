@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;******************************************************************************;
 ;* 																									*;
-;* 				32768-Farb-Offscreen-Treiber fÅr MagicOnLinux						*;
+;* 				32768-Farb-Offscreen-Treiber fÅr MagiC									*;
 ;* 																									*;
 ;******************************************************************************;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -25,10 +25,9 @@ INCLUDE "..\..\INC\SEEDFILL.I"
 INCLUDE "..\..\INC\NVDI_WK.I"
 INCLUDE "..\..\INC\VDI.I"
 
-PATTERN_LENGTH 	EQU (32*16)					;FÅllmusterlÑnge bei 16 Ebenen
-
 INCLUDE "..\..\INC\DRIVER.I"
 
+PATTERN_LENGTH 	EQU (32*16)					;FÅllmusterlÑnge bei 16 Ebenen
 PAL_LENGTH			EQU 512						;LÑnge der Pseudo-Palette
 
 c_palette			EQU f_saddr+PATTERN_LENGTH ;Startadresse der Pseudo-Palette
@@ -42,7 +41,7 @@ m6 					EQU 2 						;Offset mit 6 multiplizieren
 						TEXT
 
 start:
-header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
+header:				bra.s continue 			;fÅr Aufrufe von normalen Treibern
 						DC.B	'OFFSCRN',0			;
 						DC.W	VERSION				;Versionsnummer im BCD-Format
 						DC.W	header_end-header	;LÑnge des Headers
@@ -54,7 +53,7 @@ header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
 						DC.L	get_opnwkinfo
 						DC.L	get_extndinfo
 						DC.L	get_scrninfo
-						DC.L	0
+						DC.L	0 						;anscheinend unbenutzt
 						DC.L	0,0,0,0				;reserviert
 organisation:		DC.L	32768					;Farben
 						DC.W	16						;Planes
@@ -234,41 +233,41 @@ build_exp_next:	dbra		d2,build_exp_loop
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Daten fÅr vq_scrninfo()'
 
-scrninfo:         DC.W 2                  ;Packed Pixels
-                  DC.W 2                  ;Software-CLUT
-                  DC.W 16                 ;16 Ebenen
-                  DC.L 32768              ;32768 Farben
-                  DC.W 0,0,0
-                  DC.W 5                  ;5 Bits fÅr die Rot-IntensitÑt
-                  DC.W 5                  ;5 Bits fÅr die GrÅn-IntensitÑt
-                  DC.W 5                  ;5 Bits fÅr die Blau-IntensitÑt
-                  DC.W 0                  ;kein Bit fÅr Alpha-Channel
-                  DC.W 0                  ;kein Bit fÅr Genlock
-                  DC.W 1                  ;1 unbenutztes Bit
-                  DC.W 1						;Bitorganisation
-                  DC.W	0
+scrninfo:			DC.W 2						;Packed Pixels
+						DC.W 2						;Software-CLUT
+						DC.W 16						;16 Ebenen
+						DC.L 32768					;32768 Farben
+						DC.W 0,0,0
+						DC.W 5						;5 Bits fÅr die Rot-IntensitÑt
+						DC.W 5						;5 Bits fÅr die GrÅn-IntensitÑt
+						DC.W 5						;5 Bits fÅr die Blau-IntensitÑt
+						DC.W 0						;kein Bit fÅr Alpha-Channel
+						DC.W 0						;kein Bit fÅr Genlock
+						DC.W 1						;1 unbenutztes Bit
+						DC.W 1						;Bitorganisation
+						DC.W	0
 
-scrninfo_int:      DC.W 2,3,4,5,6          ;Bits der Rot-IntensitÑt
-                  DCB.W 11,-1
-                  DC.W 13,14,15,0,1       ;Bits der GrÅn-IntensitÑt
-                  DCB.W 11,-1
-                  DC.W 8,9,10,11,12       ;Bits der Blau-IntensitÑt
-                  DCB.W 11,-1
-                  DCB.W 16,-1             ;kein Alpha-Channel
-                  DCB.W 16,-1             ;keine Bits fÅr Genlock
-                  DC.W 7                  ;Bit 7 ist unbenutzt
-                  DCB.W 31,-1             ;unbenutzte Bits
+scrninfo_int:		DC.W 2,3,4,5,6			 	;Bits der Rot-IntensitÑt
+						DCB.W 11,-1
+						DC.W 13,14,15,0,1 		;Bits der GrÅn-IntensitÑt
+						DCB.W 11,-1
+						DC.W 8,9,10,11,12 		;Bits der Blau-IntensitÑt
+						DCB.W 11,-1
+						DCB.W 16,-1 				;kein Alpha-Channel
+						DCB.W 16,-1 				;keine Bits fÅr Genlock
+						DC.W 7						;Bit 7 ist unbenutzt
+						DCB.W 31,-1 				;unbenutzte Bits
 
-scrninfo_mot:     DC.W 10,11,12,13,14      ;Bits der Rot-IntensitÑt
-                  DCB.W 11,-1
-                  DC.W 5,6,7,8,9				;Bits der GrÅn-IntensitÑt
-                  DCB.W 11,-1
-                  DC.W 0,1,2,3,4				;Bits der Blau-IntensitÑt
-                  DCB.W 11,-1
-                  DCB.W 16,-1             ;kein Alpha-Channel
-                  DCB.W 16,-1             ;keine Bits fÅr Genlock
-                  DC.W	15                ;Bit 15 ist unbenutzt
-                  DCB.W 31,-1             ;unbenutzte Bits
+scrninfo_mot:		DC.W 10,11,12,13,14		;Bits der Rot-IntensitÑt
+						DCB.W 11,-1
+						DC.W 5,6,7,8,9				;Bits der GrÅn-IntensitÑt
+						DCB.W 11,-1
+						DC.W 0,1,2,3,4				;Bits der Blau-IntensitÑt
+						DCB.W 11,-1
+						DCB.W 16,-1 				;kein Alpha-Channel
+						DCB.W 16,-1 				;keine Bits fÅr Genlock
+						DC.W	15						;Bit 15 ist unbenutzt
+						DCB.W 31,-1 				;unbenutzte Bits
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Farbpalette'
@@ -1601,7 +1600,7 @@ line_angle45:		move.w	d3,d0
 						add.w 	l_lastpix(a6),d0 ;PunktezÑhler
 						bmi.s 	line_exit
 
-						neg.w 	d3 				;e  = -dy
+						neg.w 	d3 				;e	= -dy
 						move.w	d3,d1
 						add.w 	d1,d1 			;xa = -2dy
 						add.w 	d2,d2 			;ya = 2dx
@@ -1800,7 +1799,7 @@ fbox_universal:	move.w	wr_mode(a6),d7
 						beq 		fbox_solid
 						tst.w 	d6 				;weiûes FÅllmuster?
 						bne.s 	fbox_opt
-						move.l	#$7fff7fff,d7	;weiû als Farbe benutzen
+						move.l	#$7fff7fff,d7	;Weiû als Farbe benutzen
 						bra		fbox_solid
 
 fbox_opt:			subq.w	#F_SOLID,d5 	;volles Muster?
@@ -1924,9 +1923,10 @@ fbox_repl_x2:		move.w	d2,d6 			;x2
 						sub.w		d5,d4
 						and.w		#15,d4					;Adresse fÅr move16 auf 16-Byte-Grenze?
 						beq		fbox_repl_040
-	ENDIF
+fbox_repl_cnt:
 
-fbox_repl_cnt:		and.w 	#15,d6
+	ENDIF
+						and.w 	#15,d6
 						add.w 	d6,d6
 						movea.w	d6,a4
 						addq.w	#2,a4
@@ -2349,7 +2349,6 @@ fbox_solid:			movea.w	(sp)+,a3
 						sub.w		d0,d4
 						and.w		#15,d4					;Adresse fÅr move16 auf 16-Byte-Grenze?
 						bne		fbox_solid_030
-
 						move.w	cpu040(pc),d4			;68040?
 						beq		fbox_solid_030
 
@@ -2956,7 +2955,7 @@ fbox_tr_next:		addq.l	#2,a5
 ;d3.w yz
 ;d4.w dx
 ;d5.w dy
-;a6.l r_wmode, r_fgcol, r_bgcol, r_saddr, r_daddr, r_swidth, r_wwidth, r_dplanes
+;a6.l r_wmode, r_fgcol, r_bgcol, r_saddr, r_daddr, r_swidth, r_dwidth, r_dplanes
 ;Ausgaben:
 ;-
 expblt: 				movea.l	r_saddr(a6),a0
@@ -3717,11 +3716,12 @@ blt14ld_loop:		REPT 4
 						dbra		d5,blt14ld_bloop
 						rts
 
-bitblt_inc: 		cmp.w		#3,d7					;kopieren?
-						bne		bitblt_inc_0x0
+bitblt_inc:
 
 	IF ENABLE_040
 
+ 						cmp.w		#3,d7					;kopieren?
+						bne		bitblt_inc_0x0
 						move.w 	cpu040(pc),d1		;68040-Prozessor?
 						beq		bitblt_inc_0x0
 
@@ -3812,11 +3812,12 @@ blt3li_040_next:	adda.w	a2,a0 			;nÑchste Quellzeile
 						dbra		d5,blt3li_040_bloop
 						rts
 
+bitblt_inc_0x0:
 						MC68000
 
 	ENDIF
 
-bitblt_inc_0x0:	move.w	d4,d6
+						move.w	d4,d6
 						addq.w	#1,d6
 						add.w 	d6,d6
 						suba.w	d6,a2 			;Abstand zur nÑchsten Quellzeile
@@ -5046,7 +5047,7 @@ wl_16_16_m14_loop:move.w	(a0)+,d1
 						dbra		d0,wl_16_16_m14_loop
 						rts
 
-;Zeile ausgeben, Modus 15  (ALL_ONE)
+;Zeile ausgeben, Modus 15	(ALL_ONE)
 wl_16_16_mode15:	move.w	(a2),d0									;Anzahl der Pixel - 1
 						moveq		#$ffffffff,d1
 wl_16_16_m15_loop:move.w	d1,(a1)+
@@ -5055,9 +5056,9 @@ wl_16_16_m15_loop:move.w	d1,(a1)+
 ENDIF
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						; 'v_countourfill'
+						; 'v_contourfill'
 
-;Zeile absuchen bis sich die Pixelfarbe Ñndert
+;Zeile absuchen, bis sich die Pixelfarbe Ñndert
 ;Vorgaben:
 ;Register d0-d4/a3-a4 kînnen verÑndert werden
 ;Eingaben:
