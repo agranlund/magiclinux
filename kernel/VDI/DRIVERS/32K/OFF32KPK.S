@@ -13,11 +13,8 @@
 ;Labels und Konstanten
 						;Header'
 
-ENABLE_040			EQU	0												;1: Funktionen fÅr 040er ansprechen
+ENABLE_040				EQU 0	;1: Funktionen fÅr 68040 versuchen zu verwenden
 ENABLE_BITBLT_SCALE	EQU 0
-
-ENABLE_HOSTCALL			EQU 0
-ENABLE_HOSTCALL_DEBUG	EQU 0
 
 VERSION				EQU $0413
 
@@ -30,10 +27,6 @@ INCLUDE "..\..\INC\NVDI_WK.I"
 INCLUDE "..\..\INC\VDI.I"
 
 INCLUDE "..\..\INC\DRIVER.I"
-
-	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
-INCLUDE "..\..\..\INC\MACXKER.INC"
-	ENDIF
 
 PATTERN_LENGTH 	EQU (32*16)					;FÅllmusterlÑnge bei 16 Ebenen
 PAL_LENGTH			EQU 512						;LÑnge der Pseudo-Palette
@@ -151,11 +144,11 @@ ext_out_int:		move.w	(a2)+,(a0)+
 						move.w	#1,38-90(a0)		;work_out[19]: Clipping an
 
 						moveq 	#11,d0
-ext_out_pts:		move.w	(a2)+,(a1)+
+ext_out_pts:		move.w	(a2)+,(a1)+			;ptsout[0..11]
 						dbra		d0,ext_out_pts
 						lea		clip_xmin(a6),a2
-						move.l	(a2)+,0-24(a1) 	;work_out[46/47]: clip_xmin/clip_ymin
-						move.l	(a2)+,4-24(a1) 	;work_out[48/49]: clip_xmax/clip_ymax
+						move.l	(a2)+,0-24(a1) 	;ptsout[12/23]: clip_xmin/clip_ymin
+						move.l	(a2)+,4-24(a1) 	;ptsout[14/15]: clip_xmax/clip_ymax
 
 						movem.l	(sp)+,d0/a0-a2
 						rts
@@ -1855,16 +1848,7 @@ fbox_sld_shrt2:	REPT 16
 ;a6.l Workstation (wr_mode, f_pointer, f_interior, f_color)
 ;Ausgaben
 ;-
-fbox:
-	IF ENABLE_HOSTCALL
-						move.l	magic_syshdr(pc),a0
-						move.l	#26,-(sp)					; host VDI function number
-						lea		MacSysX_VDI(a0),a0		; host VDI call
-						MACPPC
-						addq.l	#4,sp
-						rts
-	ELSE
-		 				lea		c_palette(a6),a0
+fbox:	 				lea		c_palette(a6),a0
 						move.w	f_color(a6),d5		; fill colour index
 						add.w 	d5,d5
 						move.w	0(a0,d5.w),d5	;RGB-Farbwert (fill colour value)
@@ -2941,8 +2925,6 @@ fbox_tr_next:		addq.l	#2,a5
 						addq.l	#2,sp
 						rts
 
-	ENDIF		; ENABLE_HOSTCALL
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'Text fÅr 9 und 10 Punkte'
 
@@ -3987,8 +3969,7 @@ bltli_tab:			DC.W m2,blt0li-bltli_tab		; mode 0: all white
 						* mode 15: all black (incremental, does not matter)
 						*
 
-blt15li: 			moveq 	#0,d7
-			 			;moveq 	#$ffffffff,d7
+blt15li: 			moveq 	#0,d7							; black
 						bra.s 	blt0li_jmp
 
 						*
@@ -3996,7 +3977,6 @@ blt15li: 			moveq 	#0,d7
 						*
 
 blt0li:				moveq 	#$ffffffff,d7				; white
-						;moveq		#$00000000,d7
 blt0li_jmp: 		lea		blt0li_jmp1(pc,d0.w),a4
 						lea		blt0li_loop(pc,d1.w),a5
 blt0li_bloop:		jmp		(a4)
@@ -4298,7 +4278,7 @@ blt14li_loop:		REPT 4
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-IF ENABLE_BITBLT_SCALE
+	IF ENABLE_BITBLT_SCALE
 
 scale_blt_err:		lea	SCALE_STACK+4(sp),sp
 						rts
@@ -5224,7 +5204,7 @@ wl_16_16_mode15:	move.w	(a2),d0									;Anzahl der Pixel - 1
 wl_16_16_m15_loop:move.w	d1,(a1)+
 						dbra		d0,wl_16_16_m15_loop
 						rts
-ENDIF ; IF ENABLE_BITBLT_SCALE
+	ENDIF ; IF ENABLE_BITBLT_SCALE
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						; 'v_contourfill'
@@ -5392,11 +5372,6 @@ cpu040:				DS.W 1						;Prozessortyp
 	ENDIF
 
 nvdi_struct:		DS.L 1						;Zeiger auf nvdi_struct oder 0
-
-
-	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
-magic_syshdr:		DS.L 1
-	ENDIF
 
 ;Farbumwandlungstabelle fÅr 256 Farben
 color_map:			DS.B 256

@@ -13,7 +13,7 @@
 ;Labels und Konstanten
 						;Header'
 
-ENABLE_040				EQU 0												;1: Funktionen fÅr 040er ansprechen
+ENABLE_040				EQU 0	;1: Funktionen fÅr 68040 versuchen zu verwenden
 ENABLE_BITBLT_SCALE	EQU 0
 
 ENABLE_HOSTCALL			EQU 0
@@ -29,14 +29,13 @@ INCLUDE "..\..\INC\SEEDFILL.I"
 INCLUDE "..\..\INC\NVDI_WK.I"
 INCLUDE "..\..\INC\VDI.I"
 
+INCLUDE "..\..\INC\DRIVER.I"
+
 	IF ENABLE_HOSTCALL+ENABLE_HOSTCALL_DEBUG
 INCLUDE "..\..\..\INC\MACXKER.INC"
 	ENDIF
 
 PATTERN_LENGTH 	EQU (32*32)					;FÅllmusterlÑnge bei 32 Ebenen
-
-INCLUDE "..\..\INC\DRIVER.I"
-
 PAL_LENGTH			EQU 1024						;LÑnge der Pseudo-Palette
 
 c_palette			EQU f_saddr+PATTERN_LENGTH ;Startadresse der Pseudo-Palette
@@ -46,7 +45,7 @@ m4 					EQU 1 						;Offset mit 4 multiplizieren
 m6 					EQU 2 						;Offset mit 6 multiplizieren
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;NVDI-Treiber initialisieren'
+						;'NVDI-Treiber initialisieren'
 						TEXT
 
 start:
@@ -62,7 +61,7 @@ header:				bra.s continue 			;DRVR_bra:        FÅr Aufrufe von normalen Treibern
 						DC.L	get_opnwkinfo
 						DC.L	get_extndinfo
 						DC.L	get_scrninfo
-						DC.L	get_resinfo
+						DC.L	0 						;anscheinend unbenutzt
 						DC.L	0,0,0,0				;reserviert
 organisation:		DC.L	16777216				;DRVR_colors:     Farben
 						DC.W	32						;DRVR_planes:     Planes
@@ -77,7 +76,7 @@ continue:			rts
 init: 				movem.l	d0-d2/a0-a2,-(sp)
 						move.l	a0,nvdi_struct
 
-	IF ENABLE_040																;040er-Code benutzen?
+	IF ENABLE_040
 						move.w	_nvdi_cookie_CPU+2(a0),d0
 						cmp.w		#40,d0
 						seq		d0
@@ -216,16 +215,6 @@ scrninfo_clr:		clr.w		(a0)+
 						movem.l	(sp)+,d0-d1/a0-a1
 						rts
 
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Initialisierung'
-
-;Eingaben:
-;a0.l Zeiger auf resinfo-Struktur
-get_resinfo:		rts
-
 ;Tabellen fÅr die Umsetzung von VDI-Index in Farbwert bauen
 ;Vorgaben:
 ;kein Register wird verÑndert
@@ -261,6 +250,9 @@ build_exp_next:	dbra		d2,build_exp_loop
 						blt.s 	build_exp_bloop
 						movem.l	(sp)+,d0-d2/a0-a1
 						rts
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						; 'Initialisierung'
 
 ;Die Felder rgb_in_tab und rgb_out_tab fÅr vs_color/vq_color initialisieren
 ;Vorgaben:
@@ -329,87 +321,6 @@ init_rgbo_loop:	move.w	d3,d4			;
 						dbra		d6,init_rgbo_bloop
 
 						movem.l	(sp)+,d0-d6/a0-a1
-						rts
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;v_countourfill'
-
-;Zeile absuchen, bis sich die Pixelfarbe Ñndert
-;Vorgaben:
-;Register d0-d4/a3-a4 kînnen verÑndert werden
-;Eingaben:
-;d0.w x
-;d1.w y
-;d2.l clip_xmin/clip_xmax
-;a0.l Adresse des Worts fÅr die linke Grenze
-;a1.l Adresse des Worts fÅr die rechte Grenze
-;a5.l Zeiger auf die Seedfill-Struktur
-;Ausgaben:
-;d0.w RÅckgabewert
-scanline:			move.w	d0,d3 			;X-Start merken
-						swap		d3
-						move.w	d0,d3 			;wird zweimal gebraucht
-
-						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
-						beq.s 	scanline_screen
-						sub.w		bitmap_off_x(a6),d0	;horizontale Verschiebung des Ursprungs
-						sub.w		bitmap_off_y(a6),d1	;vertikale Verschiebung des Ursprungs
-						movea.l	bitmap_addr(a6),a3 ;Adresse der Bitmap
-						muls		bitmap_width(a6),d1
-						bra.s 	scanline_laddr
-scanline_screen:	movea.l	v_bas_ad.w,a3	;Adresse des Bildschirms
-						muls		BYTES_LIN.w,d1 ;Y1
-scanline_laddr:	adda.l	d1,a3
-						asl.w		#2,d0
-						adda.w	d0,a3 			;Bildschirmanfang+Y-Zeile+ Zeilenoffset
-						asr.w		#2,d0
-						movea.l	a3,a4 			;Pos. des Start-Words sichern
-
-						move.l	(a3),d4			;Farbe des Startpunkts sichern
-
-; Startwort
-						cmp.w 	d2,d3 			;innerhalb der Clippinggrenzen?
-						bgt.s 	try_l
-
-						addq.l	#4,a3 			;Startpunkt Åberspringen
-
-r_word:				cmp.l 	(a3)+,d4
-						bne.s 	try_l 			;Begrenzung erreicht
-						addq.w	#1,d3 			;eine X-Pos. weiter
-						cmp.w 	d2,d3
-						blt.s 	r_word
-
-etry_l:				move.w	d2,d3 			;X=clip_xmax
-
-
-try_l:				move.w	d3,(a1)			;rechte Begrenzung
-						swap		d2
-						swap		d3 				;X-Start holen
-						movea.l	a4,a3 			;alte Startadr.
-
-scan_l:				cmp.w 	d2,d3
-						ble.s 	fnd_limits
-						move.w	d3,d0 			;X-Start
-
-
-l_word:				cmp.l 	-(a3),d4
-						bne.s 	fnd_limits
-						subq.w	#1,d3
-						cmp.w 	d2,d3 			;noch innerhalb Cliprect ?
-						bgt.s 	l_word
-
-e_limits:			move.w	d2,d3 			;X=clip_xmin
-
-fnd_limits: 		move.w	d3,(a0)			;linke Begrenzung
-
-						move.w	(a5),d0
-
-						cmp.l 	v_1e(a5),d4
-						beq.s 	lblE0
-						eori.w	#1,d0
-lblE0:				move.w	bitmap_off_x(a6),d1
-						add.w		d1,(a0)			;Verschiebung des Ursprung bei den Ausgabe-
-						add.w		d1,(a1)			;x-Koordinaten korrigieren
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1058,6 +969,7 @@ vr_trnfm_dloop:	swap		d0
 						addq.l	#4,a1 			;4 Bytes Åberspringen
 						swap		d0
 						dbra		d0,vr_trnfm_dloop
+
 						move.l	a6,d1
 						subq.l	#1,d1
 						bpl.s 	vr_trnfm_dbloop
@@ -1138,8 +1050,7 @@ set_pixel_line:	add.l		d1,a0
 						rts
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;horizontale Linie'
-
+						; 'horizontale Linie'
 
 ;horizontale Linie mit FÅllmuster ohne Clipping zeichnen
 ;Vorgaben:
@@ -1453,7 +1364,7 @@ hline_solid:		move.l	d5,(a1)+
 	ENDIF		; ENABLE_HOSTCALL
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;vertikale Linie'
+						; 'vertikale Linie'
 
 ;vertikale Linie zeichnen
 ;Eingaben
@@ -1521,7 +1432,6 @@ vline_rev_trans:	not.w 	d6
 
 vline_trans:		move.w	d5,-(sp)
 						lsl.l 	#4,d5 			;Abstand identischer Punkte des Musters
-
 
 						moveq 	#15,d0			;PunktezÑhler fÅrs Muster
 						cmp.w 	d0,d3 			;mindestens 16 Punkte zeichnen?
@@ -1675,7 +1585,7 @@ vline_solid_exit: rts
 	ENDIF		; ENABLE_HOSTCALL
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;schrÑge Linie'
+						; 'schrÑge Linie'
 
 ;schrÑge Linie zeichnen
 ;Eingaben
@@ -1940,7 +1850,7 @@ line_eor_x45:		add.w 	d1,d3 			;e - 2dy
 	ENDIF		; ENABLE_HOSTCALL
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Rechteck'
+						; 'Rechteck'
 
 Eingaben:
 ;d0.w x1
@@ -2104,7 +2014,7 @@ fbox_buffer:		movea.l	f_pointer(a6),a4 ;Zeiger aufs FÅllmuster (16 x 16 pixel, m
 						sub.l 	d4,d6				; (4 * bytes_lin) - 4 * ((x2 & 0xfffffff0) - x1)
 						move.l	d6,next_line16(sp) ;Abstand zu 17. Zeile
 
-						movea.l	a0,a5 			;Bufferadresse
+						movea.l	a0,a5 			;Pufferadresse
 
 						moveq 	#31,d6
 						add.w		bitmap_off_y(a6),d1	;y1: vertikale Verschiebung berÅcksichtigen
@@ -2743,7 +2653,7 @@ textblt_color: 	clr.w 	r_bgcol(a6)
 ;d3.w yz
 ;d4.w dx
 ;d5.w dy
-;a6.l r_wmode, r_fgcol, r_bgcol, r_saddr, r_daddr, r_swidth, r_wwidth, r_dplanes
+;a6.l r_wmode, r_fgcol, r_bgcol, r_saddr, r_daddr, r_swidth, r_dwidth, r_dplanes
 expblt: 				movea.l	r_saddr(a6),a0
 						movea.l	r_daddr(a6),a1
 						movea.w	r_swidth(a6),a2
@@ -2983,7 +2893,7 @@ eblt_rtr_next:		moveq		#15,d1
 	ENDIF		; ENABLE_HOSTCALL
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Bitblocktransfer'
+						; 'Bitblocktransfer'
 
 ;Bitblocktransfer ohne Clipping
 ;Vorgaben:
@@ -3384,10 +3294,11 @@ blt14ld_loop:		REPT 4
 						*
 
 bitblt_inc:
+
 	IF ENABLE_040
+
 				 		cmp.w		#3,d7					;kopieren?
 						bne		bitblt_inc_0x0
-
 						move.w 	cpu040(pc),d1		;68040-Prozessor?
 						beq		bitblt_inc_0x0
 
@@ -3479,10 +3390,11 @@ blt3li_040_next:	adda.w	a2,a0 			;nÑchste Quellzeile
 						dbra		d5,blt3li_040_bloop
 						rts
 
+bitblt_inc_0x0:
 						MC68000
 
-bitblt_inc_0x0:
 	ENDIF	; IF ENABLE_040
+
 						move.w	d4,d6				; width-1
 						addq.w	#1,d6				; width
 						add.w 	d6,d6
@@ -3540,7 +3452,7 @@ bltli_tab:			DC.W m2,blt0li-bltli_tab		; mode 0: all white
 						* mode 15: all black (incremental, does not matter)
 						*
 
-blt15li: 			moveq 	#0,d7
+blt15li: 			moveq 	#0,d7							; black
 						bra.s 	blt0li_jmp
 
 						*
@@ -4366,7 +4278,6 @@ shrink_line32_nx:	move.l	d1,(a1)+
 ;a0.l Startadresse des Zielzeigers
 ;a1.l Zeiger auf write_line
 write_line_init:	movem.l	d0-d3,-(sp)
-
 						movea.l	r_daddr(a6),a0
 						muls		r_dwidth(a6),d3
 						adda.l	d3,a0
@@ -4708,10 +4619,91 @@ wl_32_32_m15_loop:move.l	d1,(a1)+
 ENDIF ; IF ENABLE_BITBLT_SCALE
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+						; 'v_contourfill'
+
+;Zeile absuchen, bis sich die Pixelfarbe Ñndert
+;Vorgaben:
+;Register d0-d4/a3-a4 kînnen verÑndert werden
+;Eingaben:
+;d0.w x
+;d1.w y
+;d2.l clip_xmin/clip_xmax
+;a0.l Adresse des Worts fÅr die linke Grenze
+;a1.l Adresse des Worts fÅr die rechte Grenze
+;a5.l Zeiger auf die Seedfill-Struktur
+;Ausgaben:
+;d0.w RÅckgabewert
+scanline:			move.w	d0,d3 			;X-Start merken
+						swap		d3
+						move.w	d0,d3 			;wird zweimal gebraucht
+
+						tst.w 	bitmap_width(a6) ;Off-Screen-Bitmap?
+						beq.s 	scanline_screen
+						sub.w		bitmap_off_x(a6),d0	;horizontale Verschiebung des Ursprungs
+						sub.w		bitmap_off_y(a6),d1	;vertikale Verschiebung des Ursprungs
+						movea.l	bitmap_addr(a6),a3 ;Adresse der Bitmap
+						muls		bitmap_width(a6),d1
+						bra.s 	scanline_laddr
+scanline_screen:	movea.l	v_bas_ad.w,a3	;Adresse des Bildschirms
+						muls		BYTES_LIN.w,d1 ;Y1
+scanline_laddr:	adda.l	d1,a3
+						asl.w		#2,d0
+						adda.w	d0,a3 			;Bildschirmanfang+Y-Zeile+ Zeilenoffset
+						asr.w		#2,d0
+						movea.l	a3,a4 			;Pos. des Start-Words sichern
+
+						move.l	(a3),d4			;Farbe des Startpunkts sichern
+
+; Startwort
+						cmp.w 	d2,d3 			;innerhalb der Clippinggrenzen?
+						bgt.s 	try_l
+
+						addq.l	#4,a3 			;Startpunkt Åberspringen
+
+r_word:				cmp.l 	(a3)+,d4
+						bne.s 	try_l 			;Begrenzung erreicht
+						addq.w	#1,d3 			;eine X-Pos. weiter
+						cmp.w 	d2,d3
+						blt.s 	r_word
+
+etry_l:				move.w	d2,d3 			;X=clip_xmax
+
+
+try_l:				move.w	d3,(a1)			;rechte Begrenzung
+						swap		d2
+						swap		d3 				;X-Start holen
+						movea.l	a4,a3 			;alte Startadr.
+
+scan_l:				cmp.w 	d2,d3
+						ble.s 	fnd_limits
+						move.w	d3,d0 			;X-Start
+
+
+l_word:				cmp.l 	-(a3),d4
+						bne.s 	fnd_limits
+						subq.w	#1,d3
+						cmp.w 	d2,d3 			;noch innerhalb Cliprect ?
+						bgt.s 	l_word
+
+e_limits:			move.w	d2,d3 			;X=clip_xmin
+
+fnd_limits: 		move.w	d3,(a0)			;linke Begrenzung
+
+						move.w	(a5),d0
+
+						cmp.l 	v_1e(a5),d4
+						beq.s 	lblE0
+						eori.w	#1,d0
+lblE0:				move.w	bitmap_off_x(a6),d1
+						add.w		d1,(a0)			;Verschiebung des Ursprung bei den Ausgabe-
+						add.w		d1,(a1)			;x-Koordinaten korrigieren
+						rts
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 						DATA
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Daten fÅr vq_scrninfo()'
+						; 'Daten fÅr vq_scrninfo()'
 
 scrninfo:			DC.W 2						;Packed Pixels
 						DC.W 2						;Software-CLUT
@@ -4724,8 +4716,8 @@ scrninfo:			DC.W 2						;Packed Pixels
 						DC.W 8						;8 Bit fÅr Alpha-Channel
 						DC.W 0						;kein Bit fÅr Genlock
 						DC.W 0						;kein unbenutztes Bit
-						DC.W	1
-						DC.W	0
+						DC.W 1
+						DC.W 0
 
 scrninfo_mot:		DC.W 16,17,18,19,20,21,22,23 ;Bits der Rot-IntensitÑt
 						DCB.W 8,-1
@@ -4750,7 +4742,7 @@ scrninfo_int:		DC.W 	8,9,10,11,12,13,14,15 ;Bits der Rot-IntensitÑt
 						DCB.W 32,-1 				;unbenutzte Bits
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Farbpalette'
+						; 'Farbpalette'
 
 palette_data:
 DC.l $00ffffff, $00f20000, $0000e600, $00ffff00, $000000f2, $00e63399, $001acbbb, $00d9d9d9
@@ -4787,7 +4779,7 @@ DC.l $0000b300, $00008000, $00004d00, $00001a00, $0000001a, $0000004d, $00000080
 DC.l $00333399, $000000e6, $00f2f2f2, $00e6e6e6, $00c0c0c0, $00b3b3b3, $004d4d4d, $00000000
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-						;Laufzeitdaten'
+						; 'Laufzeitdaten'
 
 						BSS
 

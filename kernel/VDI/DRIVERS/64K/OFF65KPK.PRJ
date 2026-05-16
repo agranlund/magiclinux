@@ -1,0 +1,7 @@
+OFF65KPK.OSD
+
+.L [-S=0]			;Stacksize 0
+
+=
+
+OFF65KPK.S

@@ -291,5 +291,9 @@ The host-based driver OFF16M_H.OSD is now installed as default, its 68k version 
 
 2026-05-15
 
-32k-colours driver corrected: Modes 0 and 15 were exchanged, leading to black background in some applications.
+32k-colours driver OFF32KPK.OSD corrected: Modes 0 and 15 were exchanged, leading to black background in some applications.
+
+2026-05-16
+
+64k-colours driver OFF65KPK.OSD corrected, same problem as with 32k. Source harmonised with its 32k pendant.
 
