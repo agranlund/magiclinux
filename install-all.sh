@@ -17,7 +17,7 @@ Linux*)
         sudo zypper install SDL2-devel SDL2_mixer-devel cmake pkgconf-pkg-config
         # TODO: gxmessage not a package in openSUSE, but can be compiled from source
         ;;
-    fedora)
+    fedora | RedHatEnterprise)
         sudo yum install SDL2-devel SDL2_mixer-devel cmake
         # TODO: gxmessage not a package in Fedora, but can be compiled from source
         ;;
