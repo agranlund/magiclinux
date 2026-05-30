@@ -129,6 +129,10 @@ int EmulationRunner::init(void)
  *
  * @param[in]  bCloseWindow     is false for resolution change and true for shutdown
  *
+ * On emulator warm boot, e.g. for resolution change, this function is called with
+ * bCloseWindow = false. On emulation end, this function is called a second time, with
+ * bCloseWindow = true.
+ *
  ************************************************************************************************/
 void EmulationRunner::exit(bool bCloseWindow)
 {

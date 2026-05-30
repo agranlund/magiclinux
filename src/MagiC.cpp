@@ -1102,6 +1102,8 @@ void CMagiC::exit()
         pthread_cancel(m_EmuTaskID);
         // wait for thread termination
         pthread_join(m_EmuTaskID, nullptr);
+        // mark thread as "not running"
+        memset(&m_EmuTaskID, 0, sizeof(m_EmuTaskID));
         m_bEmulatorIsRunning = false;
     }
 }
