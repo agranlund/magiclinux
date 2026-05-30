@@ -388,7 +388,11 @@ with
     OPT_VERBOSE='-v'
 .
 
-3. "install-all.sh"
+3. "rootfs/LANG/LOCALISE.SH"
+
+Apply the same change as in (2.).
+
+4. "install-all.sh"
 
 Remove the block
 
