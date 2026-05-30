@@ -315,6 +315,7 @@ Atari applications that do not work at all (blacklist)
 ======================================================
 
 - ALICE (overwrites memory)
+- Ballerburg (BALLER.PRG) (not even in st-high single mode, ignores mouse clicks)
 - CAMPUS
 - DBASE (why?)
 - Easydraw (first complains about missing GDOS, but then crashes and overwrites memory)
