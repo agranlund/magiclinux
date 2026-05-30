@@ -341,3 +341,60 @@ To test
 =======
 
 - Prolist (missing GDOS)
+
+
+Build with Ubuntu 22.04
+=======================
+
+Ubuntu 22.04 is not supported. It has an outdated cmake and an outdated cp command.
+However, with some adaptions, MagicOnLinux can be built:
+
+
+1. "CMakeLists.txt"
+
+Replace
+
+    cmake_minimum_required(VERSION 3.25)
+
+with
+
+    cmake_minimum_required(VERSION 3.1)
+
+and remove the line
+
+    find_package(SDL2_mixer REQUIRED)
+.
+
+
+2. "install-rootfs.sh"
+
+Replace the block
+
+    # Note that macOS only knows "-v" and "-n" and not "--verbose" and "--update=none".
+    if [[ "${OSTYPE}" == "linux-gnu"* ]]; then
+        OPT_UPDATE_NONE='--update=none'
+        OPT_VERBOSE='--verbose'
+    elif [[ "$OSTYPE" == "darwin"* ]]; then
+        OPT_UPDATE_NONE='-n'
+        OPT_VERBOSE='-v'
+    else
+        OPT_UPDATE_NONE='-n'
+        OPT_VERBOSE='-v'
+    fi
+
+with
+
+    OPT_UPDATE_NONE='-n'
+    OPT_VERBOSE='-v'
+.
+
+3. "install-all.sh"
+
+Remove the block
+
+        # remove this block after manual adaption for Ubuntu 22.04
+        ...
+        # end of block to remove
+.
+
+Finally run "install-all.sh" again.

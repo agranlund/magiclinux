@@ -297,3 +297,6 @@ The host-based driver OFF16M_H.OSD is now installed as default, its 68k version 
 
 64k-colours driver OFF65KPK.OSD corrected, same problem as with 32k. Source harmonised with its 32k pendant.
 
+2026-05-30
+
+Information added how to build MagicOnLinux with outdated Ubuntu 22.04.

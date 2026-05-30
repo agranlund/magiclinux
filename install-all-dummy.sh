@@ -7,23 +7,33 @@ echo "install system libraries for graphics, messages and sound..."
 case `uname -s` in
 Linux*)
     os=linux
-    release=`lsb_release -i -s 2>/dev/null | tr '[[:upper:]]' '[[:lower:]]'`
-    echo $release
+    distribution=`lsb_release -i -s 2>/dev/null | tr '[[:upper:]]' '[[:lower:]]'`
+    echo "OS distribution is $distribution"
 
-    case "$release" in
+    case "$distribution" in
     ubuntu | debian)
         echo sudo apt install libsdl2-dev libsdl2-mixer-dev gxmessage
+
+        # remove this block after manual adaption for Ubuntu 22.04
+        release=`lsb_release -r -s 2>/dev/null`
+        echo "OS release is $release"
+        if test "$release" == "22.04"; then
+            echo "Ubuntu 22.04 is outdated and needs some adaptations. See MANUAL.txt. Stopping here."
+            exit 1
+        fi
+        # end of block to remove
+
         ;;
     opensuse | leap)
         echo sudo zypper install SDL2-devel SDL2_mixer-devel cmake pkgconf-pkg-config
         # TODO: gxmessage not a package in openSUSE, but can be compiled from source
         ;;
-    fedora)
+    fedora | RedHatEnterprise)
         echo sudo yum install SDL2-devel SDL2_mixer-devel cmake
         # TODO: gxmessage not a package in Fedora, but can be compiled from source
         ;;
     *)
-        echo "Don't know how to install packages on $release; assuming already installed." >&2
+        echo "Don't know how to install packages on $distribution; assuming already installed." >&2
         ;;
     esac
     ;;
@@ -90,4 +100,4 @@ linux)
     ;;
 esac
 
-./install-rootfs.sh
+echo ./install-rootfs.sh
