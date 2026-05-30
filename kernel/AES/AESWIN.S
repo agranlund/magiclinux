@@ -314,7 +314,7 @@ wind0_draw:
  bra.b    w0d_draw
 w0d_no_user_tree:
  lea      shelw_startpic,a0        ; tree
- moveq    #0,d1                    ; nur Wurzelobjekt
+ moveq    #0,d1                    ; nur Wurzelobjekt (G_BOX), nicht den Titeltext (G_BOXTEXT)
  moveq    #0,d0                    ; ab Objekt 0
 w0d_draw:
 ;addq.w   #2,g_w(a1)               ; ??

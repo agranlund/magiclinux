@@ -576,18 +576,21 @@ aes_start:
 * Gr”že der Objekte des Desktophintergrunds festlegen
 
  lea      shelw_startpic,a0
- move.w   scr_w,ob_width(a0)       ; tree[0].ob_width			
- move.w   scr_h,ob_height(a0)      ; tree[0].ob_height: H”he des Hintergrunds
- move.w   scr_w,24+ob_width(a0)    ; tree[1].ob_width
+ move.w   scr_w,ob_width(a0)       ; tree[0].ob_width: Breite der Hintergrund-Box		
+ move.w   scr_h,ob_height(a0)      ; tree[0].ob_height: H”he der Hintergrund-Box
+ move.w   scr_w,24+ob_width(a0)    ; tree[1].ob_width: Breite der Text-Box
  move.w   big_hchar,d0
  addq.w   #2,d0
  move.w   d0,24+ob_height(a0)      ; tree[1].ob_height: H”he des weižen Textbalkens
 
 * Wenn der folgende Block weggelassen wird, erzeugen SHUTDOWN.PRG und
-* CHGRES.PRG einen leeren weižen Bildschirm. Die Ursache ist unklar.
-     IF   1
- tst.w    shelw_startpic+ob_spec+2 ; untere 16 Bit des 32-Bit-Wertes
- bne.b    swsp_set
+* CHGRES.PRG einen leeren weižen Bildschirm, was im Prinzip korrekt ist. Wir wollten
+* das bei MagicMac vermeiden, deshalb wird der Hintergrund versteckt, indem er in zwei
+* IBOXen ge„ndert wird. Aber eigentlich sollte das hier nicht passieren, denn
+* shelw_startpic+ob_spec+2 sollte 0x1141 sein und nicht Null. Wer nullt das?
+     IF   MANIPULATE_STARTPIC
+ tst.w    shelw_startpic+ob_spec+2 ; untere 16 Bit des 32-Bit-Wertes: hohl und weiž ?!?
+ bne.b    swsp_set						; nein, nicht manipulieren
  move.w   #G_IBOX,ob_type+shelw_startpic     ; tree[0].ob_type = G_IBOX
  move.w   #G_IBOX,ob_type+24+shelw_startpic  ; tree[1].ob_type = G_IBOX
 swsp_set:
@@ -768,26 +771,29 @@ rt2_ende:
 screnmgrname_s: DC.B    'SCRENMGR.LOC',0
      EVEN
 
+; This object tree will be copied to shelw_startpic at runtime and initialised there.
 title_tree:
- DC.W     -1,1,1
- DC.W     G_BOX,0,0
- DC.L     $1141                    ; frcol=BLACK,tcol=BLACK,IP_4PATT,BLACK
- DC.W     0,0,84,23
+	; OBJECT #0
+ DC.W     -1,1,1							; ob_next/head/tail
+ DC.W     G_BOX,0,0						; ob_type/flags/state
+ DC.L     $1141							; frcol=BLACK,tcol=BLACK,IP_4PATT,BLACK (grau gerastert)
+ DC.W     0,0,84,23						; ob_x/y/w/h
 
- DC.W     0,-1,-1
- DC.W     G_BOXTEXT,LASTOB,0
- DC.L     0
- DC.W     0,0,5,1
+	; OBJECT #1
+ DC.W     0,-1,-1							; ob_next/head/tail
+ DC.W     G_BOXTEXT,LASTOB,0			; ob_type/flags/state
+ DC.L     0									; ob_spec -- point to TEDINFO at runtime
+ DC.W     0,0,5,1							; ob_x/y/w/h
 
-
- DC.L     0                        ; TEDINFO
- DC.L     0
- DC.L     0
- DC.W     IBM,6,TE_CNTR
- DC.W     $1100                    ; frcol=BLACK,tcol=BLACK,IP_HOLLOW,WHITE
- DC.W     0
- DC.W     -1                       ; Rahmen
- DC.W     0,0
+	; TEDINFO
+ DC.L     0									; text (to be initialised at runtime)
+ DC.L     0									; mask (none)
+ DC.L     0									; valid mask (none)
+ DC.W     IBM,6,TE_CNTR					; normal font, id 6 (?), centred
+ DC.W     $1100							; frcol=BLACK,tcol=BLACK,IP_HOLLOW,WHITE (black text and frame, hollow interior)
+ DC.W     0									; te_fontsize
+ DC.W     -1								; Rahmen (ein Pixel, innen)
+ DC.W     0,0								; te_txtlen/tmplen (initialised at runtime)
 
 
      MC68881
