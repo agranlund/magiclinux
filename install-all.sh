@@ -10,7 +10,7 @@ Linux*)
     distribution=`lsb_release -i -s 2>/dev/null | tr '[[:upper:]]' '[[:lower:]]'`
 
     case "$distribution" in
-    ubuntu | debian)
+    ubuntu | debian | linuxmint)
         sudo apt install libsdl2-dev libsdl2-mixer-dev gxmessage
 
         # remove this block after manual adaption for Ubuntu 22.04

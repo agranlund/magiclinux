@@ -301,3 +301,7 @@ The host-based driver OFF16M_H.OSD is now installed as default, its 68k version 
 
 Information added how to build MagicOnLinux with outdated Ubuntu 22.04.
 Avoid double pthread_cancel/join() for emulation task on shutdown.
+
+2026-06-21
+
+"linuxmint" added to install script
