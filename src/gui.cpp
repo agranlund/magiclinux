@@ -301,5 +301,8 @@ void send68kExceptionData(
                          const char *ProcPath,
                          uint32_t pd)
 {
+#if defined(M68K_TRACE)
+    m68k_trace_print(pd + 0x100);   /* Treat TEXT segment after basepage as process address zero */
+#endif
     GuiAtariCrash(exception_no, ErrAddr, AccessMode, pc, sr, usp, pDx, pAx, ProcPath, pd);
 }

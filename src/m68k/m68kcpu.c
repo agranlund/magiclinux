@@ -1201,10 +1201,10 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 }
 
 #if defined(M68K_TRACE)
-uint32_t m68k_trace[M68K_TRACE][3];     // PC, d0, d1
+uint32_t m68k_trace[M68K_TRACE][5];     // PC, d0, d1, a0, a1
 unsigned m68k_trace_i = 0;
 int m68k_continuous_trace = 0;
-void m68k_trace_print()
+void m68k_trace_print(uint32_t pc_offset)
 {
 	// Note that addresses from MEMEXAMN include the header, i.e.
 	// NVDI basepage starts at 0x1db9c + 0x10
@@ -1213,11 +1213,14 @@ void m68k_trace_print()
         unsigned index = (M68K_TRACE + m68k_trace_i - i - 1) % M68K_TRACE;
 		uint32_t prevpc = m68k_trace[index][0];
         uint32_t rd0    = m68k_trace[index][1];
-        uint32_t ra0    = m68k_trace[index][2];
+        uint32_t rd1    = m68k_trace[index][2];
+        uint32_t ra0    = m68k_trace[index][3];
+        uint32_t ra1    = m68k_trace[index][4];
 		uint16_t instr = (mem68k[prevpc] << 8) + (mem68k[prevpc + 1]);
 		if ((prevpc >= addrOsRomStart) && (prevpc < addrOsRomEnd))
 		{
-			printf(" PC was 0x%08x, d0 = 0x%08x, a0 = 0x%08x, instr 0x%04x (OS rel 0x%06x)\n", prevpc, rd0, ra0, instr, prevpc - addrOsRomStart);
+			printf(" PC was 0x%08x, d0 = 0x%08x, d1 = 0x%08x, a0 = 0x%08x, a1 = 0x%08x, instr 0x%04x (OS rel 0x%06x)\n",
+                    prevpc, rd0, rd1, ra0, ra1, instr, prevpc - addrOsRomStart);
 		}
         #if 0
 		else
@@ -1233,8 +1236,15 @@ void m68k_trace_print()
 		}
         #endif
 		else
+        if ((pc_offset != 0) && (prevpc >= pc_offset))
+        {
+			printf(" process PC was 0x%08x, d0 = 0x%08x, d1 = 0x%08x, a0 = 0x%08x, a1 = 0x%08x, instr 0x%04x\n", prevpc - pc_offset,
+                     rd0, rd1, ra0, ra1, instr);
+        }
+        else
 		{
-			printf(" PC was 0x%08x, d0 = 0x%08x, a0 = 0x%08x, instr 0x%04x\n", prevpc, rd0, ra0, instr);
+			printf(" PC was 0x%08x, d0 = 0x%08x, d1 = 0x%08x, a0 = 0x%08x, a1 = 0x%08x, instr 0x%04x\n",
+                     prevpc, rd0, rd1, ra0, ra1, instr);
 		}
 	}
 }
@@ -1366,10 +1376,20 @@ void m68k_execute(void)
             printf("\n");
         }
         else
+        #if M68K_TRACE_OS == 0
+        if ((REG_PC >= addrOsRomStart) && (REG_PC < addrOsRomEnd))
         {
+            // trace operating system?
+        }
+        else
+        #endif
+        {
+            // trace user code
             m68k_trace[m68k_trace_i][0] = REG_PC;
             m68k_trace[m68k_trace_i][1] = REG_D[0];
-            m68k_trace[m68k_trace_i][2] = REG_A[0];
+            m68k_trace[m68k_trace_i][2] = REG_D[1];
+            m68k_trace[m68k_trace_i][3] = REG_A[0];
+            m68k_trace[m68k_trace_i][4] = REG_A[1];
             m68k_trace_i++;
             m68k_trace_i %= M68K_TRACE;
         }

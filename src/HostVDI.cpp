@@ -2709,7 +2709,7 @@ uint32_t CHostVDI::AtariVdi(uint32_t params, uint8_t *addrOffset68k)
             break;
 
         case -1:
-            #if defined(M68K_TRACE)
+            #if 0 //defined(M68K_TRACE)
             {
             uint32_t wrkstn  = r[8 + 6];
             uint16_t bitmap_off_x = getAtariBE16(addrOffset68k + wrkstn + WK_bitmap_off_x);

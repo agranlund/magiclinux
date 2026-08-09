@@ -1439,7 +1439,7 @@ int CMagiC::EmuThread(void)
 
     #if defined(M68K_TRACE)
         DebugWarning(" == FINAL TRACE ==");
-        m68k_trace_print();
+        m68k_trace_print(0);
         //dumpAtariMem();
     #endif
 
