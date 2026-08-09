@@ -305,3 +305,10 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 2026-06-21
 
 "linuxmint" added to install script
+
+2026-08-09
+
+- Version 0.97
+- Severe malfunction in Musashi 68k emulator solved: Instructions "suba.w/.l -(Ay),Ax" and "suba.w/.l (Ay)+,Ax" with Ax = Ay
+  were executed with decrement/increment ignored.
+- Same malfunction existed with "adda", before I corrected it -- some decades ago...

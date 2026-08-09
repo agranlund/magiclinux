@@ -6317,19 +6317,43 @@ void m68k_op_suba_16_ai(void)
 }
 
 
+// suba.w (ay)+,ax
 void m68k_op_suba_16_pi(void)
 {
-	uint* r_dst = &AX;
+    #if 1
+
+	// AK
+	// note that AX can be the same as AY
+    sint16 v = (sint16) OPER_AY_PI_16();
+    AX -= v;
+
+    #else
+
+    uint* r_dst = &AX;
 
 	*r_dst = MASK_OUT_ABOVE_32(*r_dst - MAKE_INT_16(OPER_AY_PI_16()));
+
+    #endif
 }
 
 
+// suba.w -(ay),ax
 void m68k_op_suba_16_pd(void)
 {
-	uint* r_dst = &AX;
+    #if 1
+
+	// AK
+	// note that AX can be the same as AY
+    sint16 v = (sint16) OPER_AY_PD_16();
+    AX -= v;
+
+    #else
+
+	uint* r_dst = &AX;      // destination address register
 
 	*r_dst = MASK_OUT_ABOVE_32(*r_dst - MAKE_INT_16(OPER_AY_PD_16()));
+
+    #endif
 }
 
 
@@ -6415,17 +6439,35 @@ void m68k_op_suba_32_ai(void)
 
 void m68k_op_suba_32_pi(void)
 {
+    #if 1
+
+	// AK
+	// note that AX can be the same as AY
+    sint32 v = OPER_AY_PI_32();
+    AX -= v;
+
+    #else
 	uint* r_dst = &AX;
 
 	*r_dst = MASK_OUT_ABOVE_32(*r_dst - OPER_AY_PI_32());
+    #endif
 }
 
 
 void m68k_op_suba_32_pd(void)
 {
+    #if 1
+
+	// AK
+	// note that AX can be the same as AY
+    sint32 v = OPER_AY_PD_32();
+    AX -= v;
+
+    #else
 	uint* r_dst = &AX;
 
 	*r_dst = MASK_OUT_ABOVE_32(*r_dst - OPER_AY_PD_32());
+    #endif
 }
 
 

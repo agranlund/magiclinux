@@ -68,7 +68,17 @@ uint32_t m68k_passpoints[M68K_PASSPOINTS][2];      //  68k address and range
 #endif
 
 #if defined(M68K_WRITE_WATCHES)
-uint32_t m68k_write_watches[M68K_WRITE_WATCHES];
+uint32_t m68k_write_watches[M68K_WRITE_WATCHES] =
+{
+    0x00dbf6e2,
+    0x00dbf6e3,
+    0x00dbf6e4,
+    0x00dbf6e5,
+    0x00dbf6e6,
+    0x00dbf6e7,
+    0x00dbf6e8,
+    0x00dbf6e9
+};
 #endif
 
 int do_not_interrupt_68k = 0;       // for debugging

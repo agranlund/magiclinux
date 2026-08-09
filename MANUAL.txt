@@ -253,6 +253,7 @@ Atari applications that seem to work (whitelist, alphabetically)
 - LINES
 - MAPS (8+3 case-insensitive drive)
 - MATRIX (naturally...)
+- MAXON Pascal 1.5
 - MODULA-2 (single-app mode)
 - Mutil aka MichTron Utilities v2.1
 - Omikron Basic 5.19

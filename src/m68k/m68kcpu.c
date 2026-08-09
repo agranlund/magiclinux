@@ -1201,7 +1201,7 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 }
 
 #if defined(M68K_TRACE)
-uint32_t m68k_trace[M68K_TRACE][5];     // PC, d0, d1, a0, a1
+uint32_t m68k_trace[M68K_TRACE][8];     // PC, d0, d1, a0, a1, a2, a3, a4
 unsigned m68k_trace_i = 0;
 int m68k_continuous_trace = 0;
 void m68k_trace_print(uint32_t pc_offset)
@@ -1216,6 +1216,9 @@ void m68k_trace_print(uint32_t pc_offset)
         uint32_t rd1    = m68k_trace[index][2];
         uint32_t ra0    = m68k_trace[index][3];
         uint32_t ra1    = m68k_trace[index][4];
+        uint32_t ra2    = m68k_trace[index][5];
+        uint32_t ra3    = m68k_trace[index][6];
+        uint32_t ra4    = m68k_trace[index][7];
 		uint16_t instr = (mem68k[prevpc] << 8) + (mem68k[prevpc + 1]);
 		if ((prevpc >= addrOsRomStart) && (prevpc < addrOsRomEnd))
 		{
@@ -1238,8 +1241,8 @@ void m68k_trace_print(uint32_t pc_offset)
 		else
         if ((pc_offset != 0) && (prevpc >= pc_offset))
         {
-			printf(" process PC was 0x%08x, d0 = 0x%08x, d1 = 0x%08x, a0 = 0x%08x, a1 = 0x%08x, instr 0x%04x\n", prevpc - pc_offset,
-                     rd0, rd1, ra0, ra1, instr);
+			printf(" process PC was 0x%08x, d0 = 0x%08x, d1 = 0x%08x, a0 = 0x%08x, a1 = 0x%08x, a2 = 0x%08x, a3 = 0x%08x, a4 = 0x%08x, instr 0x%04x\n", prevpc - pc_offset,
+                     rd0, rd1, ra0, ra1, ra2, ra3, ra4, instr);
         }
         else
 		{
@@ -1390,6 +1393,9 @@ void m68k_execute(void)
             m68k_trace[m68k_trace_i][2] = REG_D[1];
             m68k_trace[m68k_trace_i][3] = REG_A[0];
             m68k_trace[m68k_trace_i][4] = REG_A[1];
+            m68k_trace[m68k_trace_i][5] = REG_A[2];
+            m68k_trace[m68k_trace_i][6] = REG_A[3];
+            m68k_trace[m68k_trace_i][7] = REG_A[4];
             m68k_trace_i++;
             m68k_trace_i %= M68K_TRACE;
         }
@@ -1397,6 +1403,12 @@ void m68k_execute(void)
 
 		/* Read an instruction and call its handler */
 		REG_IR = m68ki_read_imm_16();
+		#if 0 //defined(M68K_TRACE)
+        if (REG_IR == 0x98E4)
+        {
+            printf("hallo");
+        }
+        #endif
 		m68ki_instruction_jump_table[REG_IR]();
 
 		/* Trace m68k_exception, if necessary */
