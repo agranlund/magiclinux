@@ -526,7 +526,7 @@ void m68k_write_memory_8(m68k_addr_type address, m68k_data_type value)
 #if defined(M68K_WRITE_WATCHES)
     if (is_write_watch(address))
     {
-        printf("write.8 value 0x%02x to 68k addr 0x%08x\n", value, address);
+        printf("write.8 value 0x%02x to 68k addr 0x%08x\n", (value & 0xff), address);
     }
 #endif
 
@@ -612,7 +612,7 @@ void m68k_write_memory_16(m68k_addr_type address, m68k_data_type value)
 #if defined(M68K_WRITE_WATCHES)
     if (is_write_watch(address))
     {
-        printf("write.8 value 0x%02x to 68k addr 0x%08x\n", value, address);
+        printf("write.16 value 0x%04x to 68k addr 0x%08x\n", (value & 0xffff), address);
     }
 #endif
 
@@ -689,7 +689,7 @@ void m68k_write_memory_32(m68k_addr_type address, m68k_data_type value)
 #if defined(M68K_WRITE_WATCHES)
     if (is_write_watch(address))
     {
-        printf("write.8 value 0x%02x to 68k addr 0x%08x\n", value, address);
+        printf("write.32 value 0x%08x to 68k addr 0x%08x\n", value, address);
     }
 #endif
 
