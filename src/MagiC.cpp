@@ -118,9 +118,9 @@ void dumpAtariMem()
 #endif
 
 
-void sendBusError(uint32_t addr, const char *AccessMode)
+void sendBusError(uint32_t addr, const char *accessMode)
 {
-    pTheMagiC->sendBusError(addr, AccessMode);
+    pTheMagiC->sendBusError(addr, accessMode);
 }
 void sendVBL(void)
 {

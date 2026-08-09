@@ -125,11 +125,7 @@ class CMagiC
     static uint32_t AtariError(uint32_t params, uint8_t *addrOffset68k);
     static uint32_t AtariVdi(uint32_t params, uint8_t *addrOffset68k);
     uint32_t AtariGetKeyboardOrMouseData(uint32_t params, uint8_t *addrOffset68k);
-#if defined(MAGICLIN)
-    static uint32_t MmxDaemon(uint32_t params, unsigned char *AdrOffset68k);
-    #else
-    uint32_t MmxDaemon(uint32_t params, unsigned char *AdrOffset68k);
-#endif
+    static uint32_t MmxDaemon(uint32_t params, unsigned char *addrOffset68k);
     static uint32_t AtariYield(uint32_t params, uint8_t *addrOffset68k);
 
     uint32_t Drv2DevCode(uint32_t params, uint8_t *addrOffset68k);
@@ -187,13 +183,7 @@ class CMagiC
     uint8_t *m_pKbWrite;          // write pointer
     pthread_mutex_t m_KbCriticalRegionId;   // mutex for keyboard events
 
-    // Screen data
+    // Screen buffer access semaphore
     bool m_bScreenBufferChanged;
-    //unsigned char *m_pFgBuffer;                // foreground buffer
-    //unsigned long m_FgBufferLineLenInBytes;
-//    unsigned char *m_pBgBuffer;                // do we need a background buffer?
-//    unsigned long m_BgBufferLineLenInBytes;
     pthread_mutex_t m_ScrCriticalRegionId;
-
-    uint32_t m_AtariShutDownDelay;        // added for AtariX
 };
