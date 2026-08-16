@@ -1688,7 +1688,10 @@ INT32 CHostXFS::xfs_path2DD_NG
     DebugInfo2("() - host path is \"%s\"", host_pathbuf);
     if (mode == 0)
     {
+        //
         // The path refers to a file. Remove filename from path.
+        //
+
         host_p = strrchr(host_pathbuf, '/');
         if (host_p != nullptr)
         {
@@ -1706,6 +1709,10 @@ INT32 CHostXFS::xfs_path2DD_NG
     }
     else
     {
+        //
+        // The path refers to a directory
+        //
+
         host_p = host_pathbuf + strlen(host_pathbuf);
         atari_p = pathname + strlen(pathname);
     }

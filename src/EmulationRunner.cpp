@@ -332,6 +332,9 @@ void EmulationRunner::_OpenWindow(void)
     sprintf(m_window_title, PROGRAM_NAME " v" VERSION_STRING " (%ux%u%s)",
                             Preferences::AtariScreenWidth, Preferences::AtariScreenHeight,
                             Preferences::videoModeToShortString(Preferences::atariScreenColourMode));
+#if !defined(NDEBUG)
+    strcat(m_window_title, " [DEBUG]");
+#endif
     m_visible = false;
 
     // get initial screen size
