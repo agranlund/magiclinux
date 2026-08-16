@@ -1068,9 +1068,13 @@ INT32 CHostXFS::xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
  * @param[in]  path             host path
  * @param[in]  flags            O_PATH for root, otherwise O_DIRECTORY | O_RDONLY
  * @param[out] hhdl             handle to be passed to Atari
- * @param[out] dir_drv          HostXFS drive, may be different from drv in case of cross-drive symlinks
- * @param[out] symlink_target   link destination string
+ * @param[out] pdir_drv         HostXFS drive, may be different from drv in case of cross-drive symlinks
+ * @param[out] symlink_target   link destination string, with preceding length, see below
  * @param[out] remain_len       number of characters (not bytes!) cut off to find the symbolic link
+ *
+ * @note The length of the symbolic link includes the trailing NUL and must be rounded up to
+ *       an even number. The length must be stored first, as 16-bit big-endian, followed by
+ *       the target string, including NUL.
  *
  * @return Atari error code
  *
@@ -1143,7 +1147,7 @@ INT32 CHostXFS::hostpath2HostFD
 
                 if (handleElink(rel_fd, drv, path, symlink_target, remain_len))
                 {
-                    DebugWarning2("() -> ELINK");
+                    DebugWarning2("() -> ELINK, remain_len = %d", *remain_len);
                     return ELINK;
                 }
             }
@@ -1330,8 +1334,10 @@ INT32 CHostXFS::readAtariSymlink
  * @param[in]  dir_fd       host directory file descriptor
  * @param[in]  drv          Atari drive
  * @param[in]  pxattr       filename, already converted from Atari to host
- * @param[out] atari_target store symbolic here. Attention: see note below!
+ * @param[out] atari_target Store symbolic link here. Attention: see note below!
  * @param[out] remain_len   number of characters (not bytes!) cut off to find the symbolic link
+ *
+ * @return true, if symlink is returned
  *
  * @note The length of the symbolic link includes the trailing NUL and must be rounded up to
  *       an even number. The length must be stored first, as 16-bit big-endian, followed by
@@ -1344,7 +1350,7 @@ bool CHostXFS::handleElink
     uint16_t drv,
     const char *host_name,
     char *atari_target,
-    unsigned *remain_len
+    unsigned *p_remain_len
 )
 {
     DebugWarning2("() : Check for symlink: \"%s\"", host_name);
@@ -1359,6 +1365,7 @@ bool CHostXFS::handleElink
     do
     {
         const char *end_elem = strchr(curr_elem, '/');
+
         if (end_elem == nullptr)
         {
             strcpy(buf, host_name);
@@ -1372,7 +1379,7 @@ bool CHostXFS::handleElink
         }
 
         // Is the partial part valid?
-        DebugWarning2("() : check path \"%s\"", buf);
+        DebugWarning2("() : check path \"%s\" for symlink", buf);
         int ret = fstatat(dir_fd, buf, &statbuf, AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW);
         if (ret)
         {
@@ -1401,9 +1408,29 @@ bool CHostXFS::handleElink
                         *dst++ = len >> 8;      // upper byte of length
                         *dst++ = (char) len;    // lower byte of length
                         memcpy(dst, target_buf, len);
-                        if (remain_len != nullptr)
+
+                        unsigned remain_len = 0;
+                        if ((end_elem != nullptr) && end_elem[0])
                         {
-                            *remain_len = (end_elem) ? CConversion::hostStringLength(end_elem, false) : 0;
+                            remain_len = CConversion::hostStringLength(end_elem, false);
+
+                            //
+                            // kind of hack: add one if no trailing '/',
+                            // because the trailing slash already had been removed by the
+                            // caller (?)
+                            //
+
+                            int hlen = strlen(end_elem);
+                            bool trailing_slash = (hlen > 0) && (end_elem[hlen - 1] == '/');
+                            if ((remain_len > 0) && !trailing_slash)
+                            {
+                                remain_len++;
+                            }
+                        }
+
+                        if (p_remain_len != nullptr)
+                        {
+                            *p_remain_len = remain_len;
                         }
                         else
                         if (remain_len != 0)
@@ -1698,22 +1725,14 @@ INT32 CHostXFS::xfs_path2DD_NG
     INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY,
                                      &hhdl, &dest_drv, *symlink_target, &remain_len);
 
-    /*
-    // Note that O_DIRECTORY is essential, otherwise fdopendir() will refuse
-    int dir_fd = openat(rel_fd, pathbuf, O_DIRECTORY | O_RDONLY);
-    if (dir_fd < 0)
+    #if 1
+    if (atari_ret == ELINK)
     {
-        DebugWarning2("() : openat() -> %s", strerror(errno));
-        return CConversion::Host2AtariError(errno);
+        DebugWarning2("() - ELINK: pathname = %s", pathname);
+        DebugWarning2("() - ELINK: atari_p = %s", atari_p);
+        DebugWarning2("() - ELINK: remain_len = %u", remain_len);
     }
-    HostHandle_t hhdl = HostHandles::alloc(sizeof(dir_fd));
-    if (hhdl == HOST_HANDLE_INVALID)
-    {
-        DebugError("No host handles left");
-        return ENHNDL;
-    }
-    HostHandles::putInt(hhdl, dir_fd);
-    */
+    #endif
 
     dd->dirID = hhdl;
     dd->vRefNum = rel_dd->vRefNum;
@@ -1733,6 +1752,14 @@ INT32 CHostXFS::xfs_path2DD_NG
     {
         *dir_drive = dest_drv;      // intra-XFS symlink points to different drive
     }
+
+    #if 1
+    if (atari_ret == ELINK)
+    {
+        DebugWarning2("() - ELINK: *ppathname = \"%s\"", *ppathname);
+        DebugWarning2("() - ELINK: *dir_drive = %u", *dir_drive);
+    }
+    #endif
 
     /*
     DebugWarning("Atari interrupts disabled for debugging. Remove this later!");
