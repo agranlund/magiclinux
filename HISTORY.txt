@@ -326,3 +326,13 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 
 2026-08-16
 - Support for Kernel API 3 removed, for better code readability.
+- New version of 4-colour screen driver MFM4IP.SYS now correctly reports vertically stretched pixels in ST-mid resolution.
+  Note that MagicVDI usually reports 278µm x 278µm pixels, because they are supposed to be quadratic:
+
+             TOS        MagiC
+    ST-high  372x372    278x278
+    ST-mid   169x372    278x556
+    ST-low   338x372    278x278
+    default  ---        278x278
+
+  It's not clear if this behaviour is sensible, it may be changed later.

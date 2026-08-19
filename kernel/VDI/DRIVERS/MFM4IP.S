@@ -9,7 +9,7 @@
 ;Labels und Konstanten
 						; 'Header'
 
-VERSION				EQU $0315
+VERSION				EQU $0316
 
 .INCLUDE "..\INC\LINEA.I"
 .INCLUDE "..\INC\TOS.I"
@@ -287,21 +287,21 @@ init_res:			movem.l	d0-d2/a0,-(sp)
 						move.w	PM_bounds+R_right(a0),d0
 						sub.w		PM_bounds+R_left(a0),d0
 						subq.w	#1,d0
-						move.w	d0,x_res			; d0 = xres
+						move.w	d0,x_res			; d0 = xres (Bildschirmbreite minus Eins)
 						move.w	PM_bounds+R_bottom(a0),d1
 						sub.w		PM_bounds+R_top(a0),d1
 						subq.w	#1,d1
-						move.w	d1,y_res			; d1 = yres
+						move.w	d1,y_res			; d1 = yres (Bildschirmh”he minus Eins)
 
 						; Bei 4 Farben wird ein vertikal gestrecker Pixel angenommen,
 						; wenn die Bildschirmgr”že genau 640x200 ist.
 						move.w	#278,d2
 						move.w	d2,pixw			; Pixel-Breite in æm
-						cmpi.w	#640,d0
+						cmpi.w	#640-1,d0
 						bne.s		init_res_not_st_mid
-						cmpi.w	#200,d1
+						cmpi.w	#200-1,d1
 						bne.s		init_res_not_st_mid
-						add.w		d2,d2				; ST-MID: Pixel hat doppelte H”he (2 * 278)
+						add.w		d2,d2				; ST-MID: Pixel hat doppelte H”he (2 * 278 = 556)
 init_res_not_st_mid:
 						move.w	d2,pixh			; Pixel-H”he in æm
 
@@ -572,7 +572,7 @@ vram: 				DS.L 1						;Adresse des Video-RAMs
 
 rgb_in_tab: 		DS.B 1002					;UBYTE	rgb_in_tab[1002];
 rgb_out_tab:		DS.W 256						;UWORD	rgb_out_tab[256];
-vdi_palette:		DS.W 48						;Palette zum Speichern der VDI-Farbintesit„ten
+vdi_palette:		DS.W 48						;Palette zum Speichern der VDI-Farbintensit„ten
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
