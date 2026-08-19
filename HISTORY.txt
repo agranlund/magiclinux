@@ -316,10 +316,13 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 2026-08-16
 
 - Version 0.98
-- Symbolic link handling improved:
+- Symbolic link handling solved:
   - A path "C:\TESTS\A\PRINTERS" now can opened with C:\TESTS\A being a host created symbolic link to "A:/".
     Note that this link obviously cannot be followed in the host, because "A:/" is a dedicated Atari path.
   - Also a path "C:\SL\B" now can be opened with C:\SL being a symbolic link to "/home/user/whatever"‌.
     Note that this link can be followed in the host, because it's a valid path, and in the Atari emulator,
     because the destination host path is located inside Atari's H: virtual drive.
 - The running debug build is marked with "[DEBUG]" in the window title.
+
+2026-08-16
+- Support for Kernel API 3 removed, for better code readability.

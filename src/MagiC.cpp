@@ -753,14 +753,18 @@ void CMagiC::initHostCallbacks(struct MacXSysHdr *pMacXSysHdr, CXCmd *pXCmd)
     setHostCallback(&pMacXSysHdr->MacSysX_SerIoctl,   &CMagiCSerial::AtariSerIoctl);
     setCMagiCHostCallback(&pMacXSysHdr->MacSysX_GetKeybOrMouse, &CMagiC::AtariGetKeyboardOrMouseData, this);
     setHostCallback(&pMacXSysHdr->MacSysX_dos_macfn, AtariDOSFn);
+    #if defined(MAGIC_KERNEL_API_VERSION_ALT)
     if (kernelApiVersion == MAGIC_KERNEL_API_VERSION)
     {
         setCHostXFSHostCallback(&pMacXSysHdr->MacSysX_xfs, &CHostXFS::XFSFunctions, &m_HostXFS);
     }
     else
     {
-        setCHostXFSHostCallback(&pMacXSysHdr->MacSysX_xfs, &CHostXFS::XFSFunctions_NG, &m_HostXFS);
+        setCHostXFSHostCallback(&pMacXSysHdr->MacSysX_xfs, &CHostXFS::XFSFunctions_3, &m_HostXFS);
     }
+    #else
+    setCHostXFSHostCallback(&pMacXSysHdr->MacSysX_xfs, &CHostXFS::XFSFunctions, &m_HostXFS);
+    #endif
     setCHostXFSHostCallback(&pMacXSysHdr->MacSysX_xfs_dev, &CHostXFS::XFSDevFunctions, &m_HostXFS);
     setCMagiCHostCallback(&pMacXSysHdr->MacSysX_drv2devcode, &CMagiC::Drv2DevCode, this);
     setCMagiCHostCallback(&pMacXSysHdr->MacSysX_rawdrvr, &CMagiC::RawDrvr, this);
@@ -908,12 +912,22 @@ int CMagiC::init(CXCmd *pXCmd)
     }
     kernelApiVersion = be32toh(pMacXSysHdr->MacSysX_verAtari);
     DebugWarning2("() - Kernel API version is %u", kernelApiVersion);
+
+    #if defined(MAGIC_KERNEL_API_VERSION_ALT)
     if ((kernelApiVersion != MAGIC_KERNEL_API_VERSION)  && (kernelApiVersion != MAGIC_KERNEL_API_VERSION_ALT))
     {
         DebugError2("() - Kernel API version mismatch, is %u instead of expected %u or %u.",
                      kernelApiVersion, MAGIC_KERNEL_API_VERSION, MAGIC_KERNEL_API_VERSION_ALT);
         return -3;
     }
+    #else
+    if (kernelApiVersion != MAGIC_KERNEL_API_VERSION)
+    {
+        DebugError2("() - Kernel API version mismatch, is %u instead of expected %u.",
+                     kernelApiVersion, MAGIC_KERNEL_API_VERSION);
+        return -3;
+    }
+    #endif
 
     /*
     * Calculate 68k address ranges

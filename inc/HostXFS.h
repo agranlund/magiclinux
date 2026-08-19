@@ -69,7 +69,6 @@ class CHostXFS
     int init();
     void exit();
     INT32 XFSFunctions(uint32_t params, uint8_t *addrOffset68k);
-    INT32 XFSFunctions_NG(uint32_t params, uint8_t *addrOffset68k);     // new version, experimental
     INT32 XFSDevFunctions(uint32_t params, uint8_t *addrOffset68k);
     void activateXfsDrives();
     void setActPdAddr(uint32_t * addr) {m_pAtariActPd = addr;}
@@ -244,87 +243,49 @@ class CHostXFS
 
     // XFS calls
 
-    INT32 xfs_sync(uint16_t drv);
-    INT32 xfs_sync_NG(XFS_DMD *dmd);
+    INT32 xfs_sync(XFS_DMD *dmd);
     void xfs_pterm(uint32_t pd, uint8_t *addrOffset68k);
-    INT32 xfs_drv_open(uint16_t drv, MXFSDD *dd, int32_t flg_ask_diskchange);
-    INT32 xfs_drv_open_NG(XFS_DMD *dmd, uint8_t *addrOffset68k);
-    INT32 xfs_drv_close(uint16_t drv, uint16_t mode);
-    INT32 xfs_drv_close_NG(XFS_DMD *dmd, uint16_t mode);
+    INT32 xfs_drv_open(XFS_DMD *dmd, uint8_t *addrOffset68k);
+    INT32 xfs_drv_close(XFS_DMD *dmd, uint16_t mode);
     INT32 xfs_path2DD
-    (
-        uint16_t mode, uint16_t drv,
-        const MXFSDD *rel_dd, const char *pathname,
-        const char **remain_path, MXFSDD *symlink_dd, const char **symlink_target,
-        MXFSDD *dd,
-        UINT16 *dir_drive);
-    INT32 xfs_path2DD_NG
     (
         HOSTXFS_DD *dd, const HOSTXFS_DD *rel_dd, const char **ppathname,
         uint16_t mode, uint16_t *dir_drive, char **symlink_target,
         uint8_t *addrOffset68k
     );
-    INT32 xfs_sfirst_NG(const HOSTXFS_DD *dd, const char *name, MX_DTA *dta, uint16_t attrib, char **symlink_target,
+    INT32 xfs_sfirst(const HOSTXFS_DD *dd, const char *name, MX_DTA *dta, uint16_t attrib, char **symlink_target,
         uint8_t *addrOffset68k);
-    INT32 xfs_sfirst(uint16_t drv, const MXFSDD *dd, const char *name, MX_DTA *dta, uint16_t attrib);
-    INT32 xfs_snext_NG(XFS_DMD *dmd, MX_DTA *dta, char **symlink_target);
-    INT32 xfs_snext(uint16_t drv, MX_DTA *dta);
-    INT32 xfs_fopen_NG(HOSTXFS_FD *fd, const unsigned char *name, HOSTXFS_DD *dd,
+    INT32 xfs_snext(XFS_DMD *dmd, MX_DTA *dta, char **symlink_target);
+    INT32 xfs_fopen(HOSTXFS_FD *fd, const unsigned char *name, HOSTXFS_DD *dd,
                 uint16_t omode, uint16_t attrib, char **symlink_target,
                 uint8_t *addrOffset68k);
-    INT32 xfs_fopen(const unsigned char *name, uint16_t drv, MXFSDD *dd,
-                uint16_t omode, uint16_t attrib);
-    INT32 xfs_fdelete_NG(HOSTXFS_DD *dd, const unsigned char *name, uint8_t *addrOffset68k);
-    INT32 xfs_fdelete(uint16_t drv, MXFSDD *dd, const unsigned char *name);
-    INT32 xfs_link_NG(HOSTXFS_DD *dd_from, HOSTXFS_DD *dd_to,
+    INT32 xfs_fdelete(HOSTXFS_DD *dd, const unsigned char *name, uint8_t *addrOffset68k);
+    INT32 xfs_link(HOSTXFS_DD *dd_from, HOSTXFS_DD *dd_to,
                       const unsigned char *name_from, const unsigned char *name_to,
                       uint16_t mode, uint8_t *addrOffset68k);
-    INT32 xfs_link(uint16_t drv, const unsigned char *name_from, const unsigned char *name_to,
-                   MXFSDD *dd_from, MXFSDD *dd_to, uint16_t mode, uint16_t dst_drv);
-    INT32 xfs_xattr_NG(HOSTXFS_DD *dd, const unsigned char *name,
+    INT32 xfs_xattr(HOSTXFS_DD *dd, const unsigned char *name,
                     XATTR *xattr, uint16_t mode, char **symlink_target, uint8_t *addrOffset68k);
-    INT32 xfs_xattr(uint16_t drv, MXFSDD *dd, const unsigned char *name,
-                    XATTR *xattr, uint16_t mode);
-    INT32 xfs_attrib_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr, char **symlink_target, uint8_t *addrOffset68k);
-    INT32 xfs_attrib(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr);
-    INT32 xfs_fchown_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t uid, uint16_t gid, uint8_t *addrOffset68k);
-    INT32 xfs_fchown(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t uid, uint16_t gid);
-    INT32 xfs_fchmod_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t fmode, uint8_t *addrOffset68k);
+    INT32 xfs_attrib(HOSTXFS_DD *dd, const unsigned char *name, uint16_t rwflag, uint16_t attr, char **symlink_target, uint8_t *addrOffset68k);
+    INT32 xfs_fchown(HOSTXFS_DD *dd, const unsigned char *name, uint16_t uid, uint16_t gid, uint8_t *addrOffset68k);
+    INT32 xfs_fchmod(HOSTXFS_DD *dd, const unsigned char *name, uint16_t fmode, uint8_t *addrOffset68k);
     INT32 xfs_fchmod(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t fmode);
-    INT32 xfs_dcreate_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t mode, uint8_t *addrOffset68k);
-    INT32 xfs_dcreate(uint16_t drv, MXFSDD *dd, const unsigned char *name);
-    INT32 xfs_ddelete_NG(HOSTXFS_DD *dd, uint8_t *addrOffset68k);
-    INT32 xfs_ddelete(uint16_t drv, MXFSDD *dd);
+    INT32 xfs_dcreate(HOSTXFS_DD *dd, const unsigned char *name, uint16_t mode, uint8_t *addrOffset68k);
+    INT32 xfs_ddelete(HOSTXFS_DD *dd, uint8_t *addrOffset68k);
     INT32 xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k);
-    INT32 xfs_DD2hostPath_NG(HOSTXFS_DD *dd, char *buf, uint16_t bufsiz);
-    INT32 xfs_DD2hostPath(MXFSDD *dd, char *buf, uint16_t bufsiz);
-    INT32 xfs_DD2name_NG(HOSTXFS_DD *dd, char *buf, uint16_t bufsiz, uint8_t *addrOffset68k);
-    INT32 xfs_DD2name(uint16_t drv, MXFSDD *dd, char *buf, uint16_t bufsiz);
-    INT32 xfs_dopendir_NG(HOSTXFS_DHD *dirh, HOSTXFS_DD *dd, uint16_t tosflag, uint8_t *addrOffset68k);
-    INT32 xfs_dopendir(HOST_DIRHANDLE *dirh, uint16_t drv, MXFSDD *dd, uint16_t tosflag);
-    INT32 xfs_dreaddir_NG(HOSTXFS_DHD *dirh, uint16_t bufsiz, unsigned char *buf, XATTR *xattr, INT32_BE *xr, uint8_t *addrOffset68k);
-    INT32 xfs_dreaddir(HOST_DIRHANDLE *dirh, uint16_t drv,
-            uint16_t bufsiz, unsigned char *buf, XATTR *xattr, INT32 *xr);
-    INT32 xfs_drewinddir_NG(HOSTXFS_DHD *dirh, uint8_t *addrOffset68k);
-    INT32 xfs_drewinddir(HOST_DIRHANDLE *dirh, uint16_t drv);
-    INT32 xfs_dclosedir_NG(HOSTXFS_DHD *dirh, uint8_t *addrOffset68k);
-    INT32 xfs_dclosedir(HOST_DIRHANDLE *dirh, uint16_t drv);
-    INT32 xfs_dpathconf_NG(HOSTXFS_DD *dd, uint16_t which, uint8_t *addrOffset68k);
-    INT32 xfs_dpathconf(uint16_t drv, MXFSDD *dd, uint16_t which);
-    INT32 xfs_dfree_NG(HOSTXFS_DD *dd, UINT32_BE data[4], uint8_t *addrOffset68k);
-    INT32 xfs_dfree(uint16_t drv, INT32 dirID, UINT32 data[4]);
-    INT32 xfs_wlabel_NG(HOSTXFS_DD *dd, const unsigned char *name, uint8_t *addrOffset68k);
-    INT32 xfs_wlabel(uint16_t drv, MXFSDD *dd, const unsigned char *name);
-    INT32 xfs_rlabel_NG(HOSTXFS_DD *dd, unsigned char *buf, uint16_t bufsiz, uint8_t *addrOffset68k);
-    INT32 xfs_rlabel(uint16_t drv, MXFSDD *dd, unsigned char *name, uint16_t bufsiz);
-    INT32 xfs_readlink_NG(HOSTXFS_DD *dd, const unsigned char *name,
+    INT32 xfs_DD2hostPath(HOSTXFS_DD *dd, char *buf, uint16_t bufsiz);
+    INT32 xfs_DD2name(HOSTXFS_DD *dd, char *buf, uint16_t bufsiz, uint8_t *addrOffset68k);
+    INT32 xfs_dopendir(HOSTXFS_DHD *dirh, HOSTXFS_DD *dd, uint16_t tosflag, uint8_t *addrOffset68k);
+    INT32 xfs_dreaddir(HOSTXFS_DHD *dirh, uint16_t bufsiz, unsigned char *buf, XATTR *xattr, INT32_BE *xr, uint8_t *addrOffset68k);
+    INT32 xfs_drewinddir(HOSTXFS_DHD *dirh, uint8_t *addrOffset68k);
+    INT32 xfs_dclosedir(HOSTXFS_DHD *dirh, uint8_t *addrOffset68k);
+    INT32 xfs_dpathconf(HOSTXFS_DD *dd, uint16_t which, uint8_t *addrOffset68k);
+    INT32 xfs_dfree(HOSTXFS_DD *dd, UINT32_BE data[4], uint8_t *addrOffset68k);
+    INT32 xfs_wlabel(HOSTXFS_DD *dd, const unsigned char *name, uint8_t *addrOffset68k);
+    INT32 xfs_rlabel(HOSTXFS_DD *dd, unsigned char *buf, uint16_t bufsiz, uint8_t *addrOffset68k);
+    INT32 xfs_readlink(HOSTXFS_DD *dd, const unsigned char *name,
                     unsigned char *buf, uint16_t bufsiz, uint8_t *addrOffset68k);
-    INT32 xfs_readlink(uint16_t drv, MXFSDD *dd, const unsigned char *name,
-                    unsigned char *buf, uint16_t bufsiz);
-    INT32 xfs_dcntl_NG(HOSTXFS_DD *dd, const unsigned char *name, uint16_t cmd, void *pArg, uint8_t *addrOffset68k);
-    INT32 xfs_dcntl(uint16_t drv, MXFSDD *dd, const unsigned char *name, uint16_t cmd, void *pArg, uint8_t *addrOffset68k);
-    INT32 xfs_symlink_NG(HOSTXFS_DD *dd, const unsigned char *name, const unsigned char *target, uint8_t *addrOffset68k);
-    INT32 xfs_symlink(uint16_t drv, MXFSDD *dd, const unsigned char *name, const unsigned char *target);
+    INT32 xfs_dcntl(HOSTXFS_DD *dd, const unsigned char *name, uint16_t cmd, void *pArg, uint8_t *addrOffset68k);
+    INT32 xfs_symlink(HOSTXFS_DD *dd, const unsigned char *name, const unsigned char *target, uint8_t *addrOffset68k);
 
     // File driver
 

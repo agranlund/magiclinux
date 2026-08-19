@@ -23,8 +23,8 @@
 #define VERSION_STRING "0.98"
 #define PROGRAM_VERSION_MAJOR 0
 #define PROGRAM_VERSION_MINOR 97
-#define MAGIC_KERNEL_API_VERSION  3         // must match the API of the loaded kernel file
-#define MAGIC_KERNEL_API_VERSION_ALT  4     // alternative version, also supported
+#define MAGIC_KERNEL_API_VERSION  4         // must match the API of the loaded kernel file
+//#define MAGIC_KERNEL_API_VERSION_ALT  3     // alternative version, also supported
 
 #define STE_COLOUR_PALETTE      // STe has additional low bit at positions 3,7 and 11
 
