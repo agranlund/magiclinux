@@ -28,7 +28,7 @@ INCLUDE "..\..\INC\DRIVER.I"
 						TEXT
 
 start:
-header:				bra.s continue 			;FÅr Aufrufe von normale Treibern
+header:				bra.s continue 			;FÅr Aufrufe von normalen Treibern
 						DC.B	'OFFSCRN',0			;
 						DC.W	VERSION				;Versionsnummer im BCD-Format
 						DC.W	header_end-header	;LÑnge des Headers
@@ -6328,7 +6328,7 @@ fline_mono: 		move.w	l_color(a6),-(sp)
 						move.w	(sp)+,l_color(a6)
 						rts
 
-;Start -und Endmasken
+;Start- und Endmasken
 hline_mask: 		DC.L $ffffffff
 hline_mask2:		DC.L $7fff7fff
 						DC.L $3fff3fff
