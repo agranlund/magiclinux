@@ -2372,10 +2372,22 @@ but_int:
  addq.w   #1,mcl_count             ; ZÑhler fÅr Mehrfachklicks erhîhen
  addq.w   #3,mcl_timer             ; Zeitintervall fÅr weitere Klicks erhîhen
  bra.b    but_int_store            ; Klick noch nicht Åbermitteln
-* Vorher kam kein Klick, dies ist kein 2ter eines vorherigen Klick
+* Vorher kam kein Klick, dies ist kein zweiter eines vorherigen Klick
 but_int_1st:
- tst.w    mcl_in_events            ; warte ich auf mehrfach- Klicks ?
+
+	IF 1
+
+ move.l   mouse_app,a0             ; mausbesitzende Task ...
+ cmpi.b   #1,ap_evbut+1(a0)        ; ... wartet auf Mehrfachklicks?
+ bls.b    but_int_send1            ; nein
+
+	ELSE
+
+ tst.w    mcl_in_events            ; warte ich auf Mehrfachklicks ?
  beq.b    but_int_send1            ; nein
+
+	ENDIF
+
  tst.w    d0                       ; ist Åberhaupt geklickt worden ?
  beq.b    but_int_send1            ; nein
  move.w   #1,mcl_count             ; ZÑhler fÅr Mehrfachklicks auf 1
@@ -2792,7 +2804,7 @@ evb_nomulti:
  move.l   a3,a0
  bsr      get_ev_xy_bkstate        ; Ñndert nur a0
  moveq    #0,d0                    ; Hibyte lîschen
- move.b   ap_evbut+3(a1),d0        ; Auslîsender Zustand
+ move.b   ap_evbut+3(a1),d0        ; auslîsender Zustand
  move.w   d0,4(a3)                 ; Hiword (Button) nach out[2]
  move.b   ap_evbut+1(a1),d0        ; Anzahl Klicks
  movem.l  (sp)+,a3/d7
@@ -3800,7 +3812,7 @@ evm_l13:
  cmpi.b   #1,ap_evbut+1(a5)
  shi      d1
  bls.b    emu_nomul1
- addq.w   #1,mcl_in_events
+ addq.w   #1,mcl_in_events         ; warte auf Mehrfachklicks
 emu_nomul1:
  move.l   d7,d0                    ; hbits/rbits
  move.l   a5,a1
