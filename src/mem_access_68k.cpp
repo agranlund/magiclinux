@@ -270,7 +270,7 @@ static bool is_write_watch(uint32_t address)
 #if defined(EMULATE_NULLPTR_BUSERR)
 
 #define HANDLE_LOWMEM_READ_BUSERR(address, text) \
-    if ((address < 8) && !m68k_get_super()) \
+    if ((address < 0x800) && !m68k_get_super()) \
     { \
         const char *procName; \
         uint32_t act_pd; \

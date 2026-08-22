@@ -325,6 +325,7 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 - The running debug build is marked with "[DEBUG]" in the window title.
 
 2026-08-16
+
 - Support for Kernel API 3 removed, for better code readability.
 - New version of 4-colour screen driver MFM4IP.SYS now correctly reports vertically stretched pixels in ST-mid resolution.
   Note that MagicVDI usually reports 278µm x 278µm pixels, because they are supposed to be quadratic:
@@ -336,3 +337,8 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
     default  ---        278x278
 
   It's not clear if this behaviour is sensible, it may be changed later.
+  
+  2026-08-22
+  
+  - Not the first 8 bytes, but the first 2048 bytes must be read protected in 68k user mode, i.e. below address 0x800.
+  
