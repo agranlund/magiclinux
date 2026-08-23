@@ -1,3 +1,209 @@
+AES-Mausverarbeitung
+====================
+
+Die Tastatur wird per "polling" abgefragt, deshalb kein Interrupt dafür.
+Es gibt getrennte Maus-Interrupts, für die Knöpfe und für die Bewegung.
+
+Mausknöpfe
+----------
+
+Der Interrupt kommt in but_int() in AESEVT.S, und zwar aus dem VDI.
+
+Wenn sich der Maustastenstatus seit dem letzten Interrupt nicht geändert hat
+(int_butstate), wird er ignoriert.
+
+Für die Doppelklick-Erkennung:
+- Findet nur statt, wenn eine Maustaste gedrückt wurde; das Loslassen der
+  Maustasten wird stets durchgereicht.
+- (A) Es ist der erste Mausklick einer Serie.
+  Erste Mausklicks in einer Serie werden in "mcl_bstate" gespeichert.
+  In "mcl_count" wird mitgezählt.
+  In "mcl_timer" wird ein Countdown aktiviert, mit dem Wert "dclick_clicks",
+  wobei "dclick_clicks" je nach konfiguriertem Doppelklick-Intervall unterschiedliche
+  Werte hat.
+  Der erste Klick der Serie wird erstmal nicht weitergeleitet.
+- (B) Es gab einen vorherigen Klick
+
+Beispiel:
+
+1. Linke Maustaste wurde gedrückt => merken, Zeitintervall setzen und Klick erstmal unterdrücken.
+2. Linke Maustaste wurde losgelassen => durchreichen
+3. Rechte Maustaste wurde gedrückt => ignorieren
+4. Rechte Maustaste wurde losgelassen => durchreichen (was sinnlos ist)
+5. Linke Maustaste wurde nochmal gedrückt => Klickzähler inkrementieren und Zeitintervall etwas erhöhen
+
+Der AES-Ringpuffer hat 32 Einträge (RNGBFLEN). Jeder Eintrag belegt zwei 32-Bit-Worte, eines
+für eine Handler-Routine und ein zweites für einen Parameter.
+Die Handler-Routine kriegt ihre Parameter auf dem Stack.
+Beschrieben wird der Ringpuffer in write_evnt_to_ringbuf(), der sperrt währenddessen die Interrupts.
+Ausgelesen wird der Ringpuffer in read_evnts_from_ringbuf(), hier werden währenddessen die Interrupts gesperrt.
+
+Aber wie wird denn nun der Klick tatsächlich ausgelöst, wenn im Interrupt alles unterdrückt wird?
+
+(1)
+Dafür gibt es z.B. handle_mov(). Das läuft nicht im Interrupt, sondern im AES-Scheduler und verarbeitet
+eine aus dem Ringpuffer geholte Mausbewegung.
+Wenn auf einen Mehrfachklick gewartet wird, prüft diese Funktion, ob die Differenz zwischen
+Mausposition aus dem Interrupt (also die neueste verfügbare) und gr_mkmx/y größer als zwei
+Pixel ist. Wenn ja, wird mclick_countdown(mcl_timer) aufgerufen und damit das Warten auf den
+nächsten Klick beendet.
+
+(2)
+Im Timer-Interupt (timer_int()) wird ebenfalls mclick_countdown(1) aufgerufen, und zwar auf
+Interrupt-Ebene. Geht das gut? Ja, denn handle_mov() wird von read_evnts_from_ringbuf()
+aufgerufen, und hier sind die Interrupts gesperrt.
+
+Der Timer-Interrupt ist ein 50-Hz-Zähler, d.h. 20ms per Tick, nicht 200 Hz wie die Hardware.
+
+mclick_countdown() zählt die Timer-Ticks runter, und wenn Null erreicht ist, schickt
+es den Mehrfachklick in den Rinpuffer und, wenn der Maustastenstatus inzwischen ein
+anderer ist, den neuesten Maustastenstatus (aus dem Interrupt). Theoretisch könnte der
+neuer sein als ein anderer aus dem Ringpuffer, was zur Verwirrung führte.
+
+
+Klickbehandlung durchs AES, Funktion handle_but():
+
+"button_grect" ist typischerweise WORKXYWH des obersten Fennsters.
+Wenn wir Änderungen an diesem Rechteck per Interrupt-Sperre absichern, könnte
+der Interrupt festellen, ob der Klick an die Applikation geht, und nur dann Doppelklicks
+bearbeiten. Dann hätten wir aber keine Doppelklicks auf den Desktop-Hintergrund.
+Klicks auf den Hintergrund kriegen wir mit wind_find() und Rückgabe Null,
+aber wind_find() ist vermutlich nicht Interrupt-fest.
+
+"menubar_grect" könnten wir auch entsprechend erkennen. Aber letztlich müßten wir
+erreichen, daß Fensterelemente, außer vielleicht der Titelzeile, NICHT auf
+Doppelklick warten.
+
+Man könnte eine Interrupt-feste Tabelle aller Fensterinnen- und -außenbereiche
+pfegen. Kommt ein Mausklick, geht man die Außenbereiche vom vordersten bis zum
+hintersten Fenster durch. Findet man eins, auch den Hintergrund, schaut man sich
+den zugehörigen Innenbereich an (beim Hintergrund ist nicht nötig), und wenn der Klick nicht
+im Innenbereich ist, geht er sofort an den SCRENMGR. Ansonsten wird die zuständige
+Applikation ermittelt und nachgeschaut, ob die Doppelklicks verarbeitet.
+
+
+Mausbewegung
+------------
+
+Der Interrupt kommt in mov_int() in AESEVT.S, und zwar aus dem VDI.
+Die Kooordinaten werden direkt in den Ringpuffer geschrieben, per write_evnt_to_ringbuf().
+Die Behandlungs-Routine des AES, handle_mov(), ignoriert aber diese Kooordinaten und holt
+sie sich stattdessen direkt vom Interrupt, weil die natürlich neuer sind. Die neuen
+Koordinaten überschreiben die alten, die in gr_mkmx/y gespeichert sind.
+
+
+KAOSDESK crash
+==============
+
+Atari crash
+
+    exc = bus error (2)
+    exception address = 0x424800af (Reserved)
+    access mode = read byte
+    pc = 0x00dee16e (OS ROM 0x023ffa)
+         code = 0x0017 [0x4880] 0x4e75
+    sr = 0x2018 (SUP EXTNEG INT=0)
+    usp = 0x009e5442
+     d0 = 0x000000ff
+     d1 = 0x00000002
+     d2 = 0x00000080
+     d3 = 0x00000004
+     d4 = 0xffffffdf
+     d5 = 0x00000010
+     d6 = 0x00000027
+     d7 = 0xffffffff
+     a0 = 0x00889794
+     a1 = 0x42480098
+     a2 = 0x0000335a
+     a3 = 0x00dee6e2
+     a4 = 0x0092594a
+     a5 = 0x00925952
+     a6 = 0x0092597a
+     a7 = 0x00925900
+    program path = D:\DEV_ROOT\APPS\KAOSDESK\KAOSDESK.PRG
+    pd = 0x009d42d0
+
+Das ist hier im Disassembly:
+
+unpk_dir:
+ subi.w   #$14,d1             *023FE0=04410014
+ cmpi.w   #$12,d1             *023FE4=0c410012
+ bhi.s    unpk_err            *023FE8=624c
+ move.b   ob_modes(pc,d1.w),d0 *023FEA=103b1050
+ ext.w    d0                  *023FEE=4880
+ bge.s    unpk_end            *023FF0=6c42
+ addq.w   #1,d0               *023FF2=5240
+ bne.s    unpk_l1             *023FF4=6608
+ move.b   $17(a1),d0          *023FF6=10290017
+ ext.w    d0                  *023FFA=4880
+ rts                          *023FFC=4e75
+
+Das ist die Funktion "int _unpack_objc(a0 = OBJECT *ob)" in AESOBJ.s
+
+unpk_direct:
+ subi.w   #20,d1
+ cmpi.w   #NOBTYPES-1,d1
+ bhi.b    unpk_err
+ move.b   ob_modes(pc,d1.w),d0
+ ext.w    d0
+ bge.b    unpk_endsw
+ addq.w   #1,d0
+ bne.b    unpk_l1
+* ob_modes war -1: TEDINFO holen
+ move.b   te_thickness+1(a1),d0
+ ext.w    d0
+ rts
+
+
+
+Timing für die Verarbeitung des linken Mausknopfs
+=================================================
+
+(19:04:48.554) DBG-ERR EventLoop() -- received mouse button from SDL
+(19:04:48.554) DBG-ERR EmuThread() -- updated mouse buttons in m_bActHostMouseButton[]
+(19:04:48.554) DBG-ERR AtariGetKeyboardOrMouseData() - left mouse button down
+(19:04:48.554) DBG-ERR () -- write.16 value 0x000b to 68k addr 0x00003300
+(19:04:48.567) DBG-ERR () -- write.16 value 0x000a to 68k addr 0x00003300
+(19:04:48.587) DBG-ERR () -- write.16 value 0x0009 to 68k addr 0x00003300
+(19:04:48.607) DBG-ERR () -- write.16 value 0x0008 to 68k addr 0x00003300
+(19:04:48.628) DBG-ERR () -- write.16 value 0x0007 to 68k addr 0x00003300
+(19:04:48.648) DBG-ERR () -- write.16 value 0x0006 to 68k addr 0x00003300
+(19:04:48.668) DBG-ERR () -- write.16 value 0x0005 to 68k addr 0x00003300
+(19:04:48.689) DBG-ERR () -- write.16 value 0x0004 to 68k addr 0x00003300
+(19:04:48.709) DBG-ERR () -- write.16 value 0x0003 to 68k addr 0x00003300
+(19:04:48.729) DBG-ERR () -- write.16 value 0x0002 to 68k addr 0x00003300
+(19:04:48.749) DBG-ERR () -- write.16 value 0x0001 to 68k addr 0x00003300
+(19:04:48.770) DBG-ERR () -- write.16 value 0x0000 to 68k addr 0x00003300
+(19:04:48.770) 68k passpoint 0x00de93ee (OS 0x0001f272)
+
+=> 216 ms vergehen
+
+
+(19:07:11.437) DBG-ERR EventLoop() -- received mouse button from SDL
+(19:07:11.437) DBG-ERR EmuThread() -- updated mouse buttons in m_bActHostMouseButton[]
+(19:07:11.437) DBG-ERR AtariGetKeyboardOrMouseData() - left mouse button down
+(19:07:11.437) DBG-ERR () -- write.16 value 0x000b to 68k addr 0x00003300
+(19:07:11.443) DBG-ERR () -- write.16 value 0x000a to 68k addr 0x00003300
+(19:07:11.463) DBG-ERR () -- write.16 value 0x0009 to 68k addr 0x00003300
+(19:07:11.483) DBG-ERR () -- write.16 value 0x0008 to 68k addr 0x00003300
+(19:07:11.503) DBG-ERR () -- write.16 value 0x0007 to 68k addr 0x00003300
+(19:07:11.524) DBG-ERR () -- write.16 value 0x0006 to 68k addr 0x00003300
+(19:07:11.544) DBG-ERR () -- write.16 value 0x0005 to 68k addr 0x00003300
+(19:07:11.564) DBG-ERR () -- write.16 value 0x0004 to 68k addr 0x00003300
+(19:07:11.585) DBG-ERR () -- write.16 value 0x0003 to 68k addr 0x00003300
+(19:07:11.604) DBG-ERR () -- write.16 value 0x0002 to 68k addr 0x00003300
+(19:07:11.625) DBG-ERR () -- write.16 value 0x0001 to 68k addr 0x00003300
+(19:07:11.645) DBG-ERR () -- write.16 value 0x0000 to 68k addr 0x00003300
+(19:07:11.645) 68k passpoint 0x00de93ee (OS 0x0001f272)
+
+=> 208 ms vergehen
+
+
+
+
+Mausrad
+=======
+
 Mausrad verschickt AES-Nachricht WM_ARROWED (24).
 msg[0] ist WM_ARROWED
 msg[1] ID der Applikation, die die Nachricht abgeschickt hat
