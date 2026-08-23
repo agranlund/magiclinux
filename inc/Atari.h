@@ -1161,6 +1161,23 @@ enum MagiC_APP_STATUS
     eAPSTAT_STOPPED = 4
 };
 
+/// Values for ap_hbits and ap_rbits
+enum MagiC_APP_EVENTS
+{
+    eEV_KEY   = 0x0001,      // key
+    eEV_BUT   = 0x0002,      // mouse button
+    eEV_MG1   = 0x0004,      // first mouse rectangle
+    eEV_MG2   = 0x0008,      // second mouse rectangle
+    eEV_MSG   = 0x0010,      // messages
+    eEV_TIM   = 0x0020,      // timer
+    eEV_SEM   = 0x0040,      // semphore
+    eEV_IO    = 0x0080,      // I/O
+    eEV_PID   = 0x0100,      // MagiC 5.04: Pwaitpid()
+    eEV_FORK  = 0x0200,      // MagiC 6.10: P(v)fork()
+    eEV_RESVD = 0x8000
+};
+
+
 // gcc does not allow to specifically suppress the "array size 0 forbidden" warning,
 // so we must switch off all pedantic warnings.
 
@@ -1188,8 +1205,8 @@ struct MagiC_APP
     UINT8   ap_dummy2[2];       // space character and, if applicable, hiding symbol
     UINT8   ap_dummy3;          // zero byte for end-of-string
     UINT8   ap_status;          // APSTAT_...
-    UINT16_BE  ap_hbits;        // received events
-    UINT16_BE  ap_rbits;        // expected events
+    UINT16_BE  ap_hbits;        // received events (enum MagiC_APP_EVENTS)
+    UINT16_BE  ap_rbits;        // expected events (enum MagiC_APP_EVENTS)
     UINT32_BE  ap_evparm;       // event data, e.g. <pid> or message buffer
     PTR32_BE  ap_nxttim;        // next application waiting for timer
     UINT32_BE  ap_ms;           // timer
@@ -1200,7 +1217,11 @@ struct MagiC_APP
     PTR32_BE  ap_semaph;        // the semaphore we are waiting for
     UINT16_BE  ap_unselcnt;     // length of table ap_unselx
     PTR32_BE  ap_unselx;        // table for evnt_(m)IO
-    UINT32_BE  ap_evbut;        // for evnt_button
+    union                       // for evnt_button
+    {
+        UINT32_BE  ap_evbut;
+        uint8_t ap_evbutb[4];   // NOT bits / nklicks / mask bits / state bits
+    };
     UINT32_BE  ap_mgrect1;      // for evnt_mouse
     UINT32_BE  ap_mgrect2;      // for evnt_mouse
     UINT16_BE  ap_kbbuf[8];     // buffer for 8 keypresses
