@@ -719,7 +719,7 @@ nplanes:       DS.W 1              /* int    nplanes                       */
 xp_mode:       DS.W 1              /* 0=err 1=wandeln -1=nicht_wandeln     */
 xp_ptr:        DS.L 1              /* Farbicon-Wandlungsfunktion           */
 xp_tab:        DS.L 1              /* Farbicon-Farbtabelle                 */
-ms_per_click:  DS.W 1              /* int    ms_per_click                  */
+ms_per_tick:   DS.W 1              /* int    ms_per_tick                   */
 
 mfdb1:         DS.W 10             /* MFDB                                 */
 mfdb2:         DS.W 10             /* MFDB                                 */
@@ -794,7 +794,7 @@ aptr_count:    DS.W 1              /* int    aptr_count                    */
 aptp_dirtyint: DS.W 1              /* int    aptp_dirtyint                 */
 aptr_buf:      DS.L 1              /* Zeiger -> Eventpuffer (je 8 Bytes)   */
 
-dclick_clicks: DS.W 1              /* int    dclick_clicks                 */
+dclick_ticks:  DS.W 1              /* int    dclick_ticks                  */
 dclick_val:    DS.W 1              /* int  (0..4)                          */
 
 * FÅr Timeslice

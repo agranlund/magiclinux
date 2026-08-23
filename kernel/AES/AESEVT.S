@@ -883,7 +883,7 @@ inisd_send:
  rts
 
 refr_aptr:
-* bei appl_trecord Timerevents zusammenfassen
+* bei appl_trecord Timer-Events zusammenfassen
  cmpa.l   #handle_tim,a0
  bne.b    refr_notim
  movea.l  aptr_buf,a1
@@ -1056,7 +1056,7 @@ ckb_send_spec:
  move.w   (sp)+,sr
  clr.w    -(sp)                    ; Dummy
  move.w   d1,-(sp)
- pea      handle_spec(pc)          ; Tastaturbehandlungsroutine
+ pea      handle_spec(pc)          ; spezielle Behandlungsroutine
  bsr      write_evnt_to_ringbuf
  addq.l   #8,sp
  bra      check_kb                 ; wieder zurck
@@ -1093,9 +1093,13 @@ ckb_nokey:
 
 **********************************************************************
 *
-* void handle_tim(long clicks)
+* void handle_tim(long ticks)
 *
-* Bearbeitet einen aus dem Ringpuffer geholten Timerablauf
+* Bearbeitet einen aus dem Ringpuffer geholten Timerablauf.
+* Der VDI-Timer arbeitet mit 50 Hz, also 20 ms pro Tick.
+*
+* Wird von read_evnts_from_ringbuf() aufgerufen, bei gesperrten
+* Interrupts.
 *
 
 handle_tim:
@@ -1106,7 +1110,7 @@ ht_loop:
  move.l   d0,a0
  move.l   d1,d0
  sub.l    4(a0),d1                 ; ap_ms: Offset in absolut umrechnen
- sub.l    d0,4(a0)                 ; soviele Klicks sind passiert
+ sub.l    d0,4(a0)                 ; soviele Ticks sind eingetroffen
  bgt.b    ht_end                   ; noch nicht abgelaufen
  move.l   (a0),(a1)                ; aus timer_evlist ausklinken
 
@@ -1139,9 +1143,12 @@ ht_end:
 
 **********************************************************************
 *
-* void handle_alm(long clicks)
+* void handle_alm(long tlicks)
 *
 * Bearbeitet einen aus dem Ringpuffer geholten Alarm-Ablauf
+*
+* Wird von read_evnts_from_ringbuf() aufgerufen, bei gesperrten
+* Interrupts.
 *
 
 handle_alm:
@@ -1152,7 +1159,7 @@ ha_loop:
  move.l   d0,a0
  move.l   d1,d0
  sub.l    4(a0),d1                 ; ap_alrmms: Offset in absolut umrechnen
- sub.l    d0,4(a0)                 ; soviele Klicks sind passiert
+ sub.l    d0,4(a0)                 ; soviele Ticks sind eingetroffen
  bgt.b    ha_end                   ; noch nicht abgelaufen
  move.l   (a0),(a1)                ; aus alrm_evlist ausklinken
 
@@ -1699,6 +1706,9 @@ flush_keybuf:
 *
 * Bearbeitet ein aus dem Ringpuffer geholtes Ereignis
 *
+* Wird von read_evnts_from_ringbuf() aufgerufen, bei gesperrten
+* Interrupts.
+*
 
 handle_spec:
  subq.l   #8,sp
@@ -1720,6 +1730,9 @@ handle_spec:
 * void handle_key(int key, int state)
 *
 * Bearbeitet einen aus dem Ringpuffer geholten Tastendruck
+*
+* Wird von read_evnts_from_ringbuf() aufgerufen, bei gesperrten
+* Interrupts.
 *
 
 handle_key:
@@ -1765,7 +1778,11 @@ O_INFO    EQU  5
 *
 * void handle_but(int bstate, int nclicks)
 *
-* Bearbeitet einen aus dem Ringpuffer geholten Mausklick
+* Bearbeitet einen aus dem Ringpuffer geholten Mausklick.
+* Die Parameter werden auf dem Stack bergeben.
+*
+* Wird von read_evnts_from_ringbuf() aufgerufen, bei gesperrten
+* Interrupts.
 *
 
 handle_but:
@@ -1792,7 +1809,7 @@ handle_but:
 
 * Mausklick ins oberste Fenster ?
 
- lea      button_grect,a0
+ lea      button_grect,a0          ; meist (?) WORKXYWH des obersten Fensters
  move.w   gr_mkmy,d1
  move.w   gr_mkmx,d0
  jsr      xy_in_grect              ; Maus im Rechteck des obersten Fensters ?
@@ -2001,13 +2018,19 @@ sc_ende:
 *
 * void handle_mov(int x, int y)
 *
-* Bearbeitet eine aus dem Ringpuffer geholte Mausbewegung
+* Bearbeitet eine aus dem Ringpuffer geholte Mausbewegung.
+* Der 32-Bit-Parameter aus dem Ringpuffer wird auf dem Stack
+* bergeben, aber hier ignoriert, stattdessen werden die neuesten
+* Koordinaten direkt aus der Interrupt-Variablen verwendet.
+*
+* Wird von read_evnts_from_ringbuf() aufgerufen, bei gesperrten
+* Interrupts.
 *
 
 handle_mov:
 ; move.l  #$7c000000,d0            ; sample mouse button state
 ; bsr     vdi_quick
- move.l   int_mx,-(sp)             ; Int-Mausposition holen
+ move.l   int_mx,-(sp)             ; Interrupt-Mausposition holen
 
  move.w   mcl_timer,d0             ; warte ich auf einen Mehrfachklicks ?
  beq.b    hm_dcl_ok                ; nein
@@ -2071,13 +2094,13 @@ hm_no_aptp:
  cmpi.w   #G_IBOX,24+ob_type(a0)
  beq.b    hm_send                  ; Mac-Men!
      ENDIF
- lea      scmgr_mm+2,a0
+ lea      scmgr_mm+2,a0            ; MGRECT.GRECT des Menbalkens
  move.w   gr_mkmy,d1
  move.w   gr_mkmx,d0
  jsr      xy_in_grect
- cmp.w    scmgr_mm,d0              ; gewnschtes Ergebnis ?
+ cmp.w    scmgr_mm,d0              ; gewnschtes Ergebnism, also betreten oder verlassen ?
  beq.b    hm_send                  ; nein
- move.l   applx+4,a0
+ move.l   applx+4,a0               ; Applikation #1
  bsr      set_mouse_app            ; SCRENMGR bernimmt Mauskontrolle
 hm_send:
 
@@ -2392,7 +2415,7 @@ but_int_1st:
  beq.b    but_int_send1            ; nein
  move.w   #1,mcl_count             ; Z„hler fr Mehrfachklicks auf 1
  move.w   d0,mcl_bstate            ; Status des Mehrfachklicks
- move.w   dclick_clicks,mcl_timer  ; Zeitintervall fr weitere Klicks
+ move.w   dclick_ticks,mcl_timer   ; Zeitintervall fr weitere Mausklicks
  bra.b    but_int_store            ; schicke noch keinen Klick
 * schicke einen Einfachklick
 but_int_send1:
@@ -2444,6 +2467,8 @@ draw_int:
 * Erledigt den Doppelklick.
 * MagiC 3.0: šberprfung auf Stackberlauf der act_appl
 *
+* Der VDI-Timer arbeitet mit 50 Hz, also 20 ms pro Tick.
+*
 
 timer_int:
  addq.l   #1,timer_cnt
@@ -2482,7 +2507,7 @@ ti_int_weiter:
  addq.l   #1,alrm_cntdown               ; Ereignis verz”gern
 ti_int_weiter2:
 
- moveq    #1,d0
+ moveq    #1,d0                         ; ein einzelner Timer-Tick ist abgelaufen
  bsr.b    mclick_countdown
  move.l   old_timer_int,-(sp)
  rts
@@ -2493,13 +2518,16 @@ err_stkovl:
 
 **********************************************************************
 *
-* void mclick_countdown(d0 = int clicks)
+* void mclick_countdown(d0 = int ticks)
+*
+* Wird im Interrupt aufgerufen, von timer_int(), oder beim Verarbeiten
+* des AES-Ringpuffers, von handle_mov(), bei gesperrten Interrupts.
 *
 
 mclick_countdown:
  tst.w    mcl_timer                ; L„uft Doppelklick ?
  beq.b    mccd_ende                ; nein
- sub.w    d0,mcl_timer             ; Countdown
+ sub.w    d0,mcl_timer             ; Countdown, Anzahl Timer-Ticks abziehen
  bne.b    mccd_ende                ; noch nicht 0
  move.w   mcl_count,-(sp)          ; n-fach Klick
  move.w   mcl_bstate,-(sp)         ; dabei Mausstatus
@@ -3264,7 +3292,7 @@ appl_alrm:
  bsr      rmv_ap_alrm              ; Alarm entfernen
  move.l   (sp),d0
  beq.b    apal_get
- divu     ms_per_click,d0          ; Millisekunden -> Timerticks
+ divu     ms_per_tick,d0           ; Millisekunden -> Timerticks
  andi.l   #$0000ffff,d0
  bsr      wait_alrm
 apal_get:
@@ -3284,7 +3312,7 @@ apal_loop:
  bne.b    apal_loop
  sub.l    alrm_cntup,d0            ; die habe ich schon
 apal_endloop:
- mulu     ms_per_click,d0          ; Timerticks -> Millisekunden
+ mulu     ms_per_tick,d0           ; Timerticks -> Millisekunden
 apal_ende:
  addq.l   #4,sp
  rts
@@ -3582,14 +3610,14 @@ evmio_notim:
 
 **********************************************************************
 *
-* PUREC WORD _evnt_timer(LONG clicks_50hz)
+* PUREC WORD _evnt_timer(LONG ticks_50hz)
 *
-* int _evnt_timer(d0 = long clicks_50hz)
+* int _evnt_timer(d0 = long ticks_50hz)
 *
 
 _evnt_timer:
  move.l   a2,-(sp)
- move.w   ms_per_click,d1          ; 20ms
+ move.w   ms_per_tick,d1           ; 20ms
  ext.l    d1
  jsr      _ldiv                    ; ms in Klicks umrechnen
 ;move.l   d0,d0
@@ -3802,10 +3830,10 @@ evm_l12:
  btst     #EVB_TIM,d7
  beq.b    evm_l13
 * MU_TIMER
- move.w   ms_per_click,d1
+ move.w   ms_per_tick,d1
  ext.l    d1
  move.l   $12(a6),d0
- jsr      _ldiv                    ; ms in Klicks umrechnen
+ jsr      _ldiv                    ; ms in Timer-Ticks umrechnen
 ;move.l   d0,d0
  bsr      wait_timer
 evm_l13:

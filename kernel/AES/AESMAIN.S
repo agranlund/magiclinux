@@ -544,7 +544,7 @@ aes_start:
  move.l   #$76000000,d0            ; Exchange timer interrupt vector
  jsr      vdi_quick                ; vex_timv
  move.l   vcontrl+18,old_timer_int ; Zusatzcode contrl[9]
- move.w   vintout,ms_per_click
+ move.w   vintout,ms_per_tick      ; Millisekunden pro Timer-Tick
 
  move.w   (sp)+,sr                 ; enable_interrupt
 
@@ -7845,8 +7845,8 @@ evnt_dclicks:
  add.w    d0,d0
  move.w   dclick_tab(pc,d0.w),d0
  ext.l    d0
- divu     ms_per_click,d0
- move.w   d0,dclick_clicks         ; in Clicks umrechnen
+ divu     ms_per_tick,d0
+ move.w   d0,dclick_ticks          ; in Timer-Ticks umrechnen
 evdc_ende:
  move.w   dclick_val,d0
  rts
@@ -11524,7 +11524,7 @@ gem_magics:
  DC.L     aes_start                ; $08: Start von AES/DESKTOP
 
  DC.L     'MAGX'                   ; $0c: bei KAOS : 'KAOS'
- DC.L     $22032026                ; $10: Erstelldatum
+ DC.L     $22082026                ; $10: Erstelldatum
  DC.L     change_resolution        ; $14: d0=dev/d1=txt/d2=xdv
  DC.L     shel_vector              ; $18: ROM-Desktop
  DC.L     aes_bootdrv              ; $1c: char *, hierhin kommt DESKTOP.INF
@@ -11536,7 +11536,7 @@ gem_magics:
 
 * ab MAGIX:
 
- DC.W     $0621                    ; $30: Versionsnummer
+ DC.W     $0622                    ; $30: Versionsnummer
  DC.W     3                        ;   0=à 1=á 2=â 3=release
  DC.L     _basepage                ; $34:
  DC.L     moff_cnt                 ; $38:
