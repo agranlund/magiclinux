@@ -11,6 +11,7 @@
 
 MACOS_MENU_SUPPORT  EQU  0
 MANIPULATE_STARTPIC EQU  1
+FASTCLICK_SUPPORT   EQU  0		; funktioniert noch nicht
 MACOS_SUPPORT  EQU  1
 VT52_TIMEOUT   EQU  3         ; Sekunden, war urprÅnglich 10
 NEU_SUBMEN     EQU  1

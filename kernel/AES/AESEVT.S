@@ -1784,6 +1784,12 @@ O_INFO    EQU  5
 * Wird von read_evnts_from_ringbuf() aufgerufen, bei gesperrten
 * Interrupts.
 *
+* Wenn FASTCLICK_SUPPORT:
+*	nclicks = 0: fast click
+*	nclicks = -1: deferred single click
+*	nclicks = -2: deferred double click
+*  ...
+*
 
 handle_but:
  move.l   mouse_app,a0             ; diese Applikation bekommt den Mausklick
@@ -1866,7 +1872,12 @@ hdb_mennor:
 * Bei ICONIFIED und Einzelklick an die Applikation verschicken, sonst an
 * den SCRENMGR
 
+	IF FASTCLICK_SUPPORT
+ cmpi.w   #-2,6(sp)                 ; "deferred" Doppelklick ?
+	ELSE
  cmpi.w   #2,6(sp)                 ; Doppelklick ?
+	ENDIF
+
  bne.b    hdb_nol                  ; nein, zum Owner schicken!
  bra.b    hdb_scrnm                ; ja, zum SCRENMGR
 
@@ -1921,14 +1932,51 @@ hdb_send_owner:
  move.l   w_owner(a0),a0
 
 hdb_send:
+
+ move.w   4(sp),d0		; mkstate
+ move.w   6(sp),d1		; nclicks
+
+	IF FASTCLICK_SUPPORT
+
+ bgt.b    hdb_but_general			; > 0: weder "fast" noch "deferred", direkt schicken
+ cmpi.b   #1,ap_evbut+1(a0)        ; wird auf Mehrfachklicks gewartet ?
+ bls.b    hdb_but_single            ; nein
+
+ *
+ * Die Task wartet auf Doppelklicks
+ *		"fast clicks" ignorieren
+ *		"deferred clicks" durchreichen, negative Zahl umdrehen
+ *
+
+ neg.w	d1						; deferred => normal
+ bne.b	hdb_but_general
+ rts								; fast clicks ignorieren
+
+ *
+ * Die Task wartet NICHT auf Doppelklicks
+ *		"fast clicks" als Einzelklicks durchreichen
+ *		"deferred clicks" ignorieren
+ *
+
+hdb_but_single:
+ tst.w    d1
+ beq.b	 hdb_but_fast				; nclicks = 0, also fast click
+ ; also deferred click
+ rts			; ignorieren
+
+hdb_but_fast:
+ moveq    #1,d1					; wandle fast click in single click
+
+hdb_but_general:
+
+	ENDIF
+
  addq.w   #1,prev_count
  move.w   gr_mkmstate,prev_mkmstate     ; alten Maustastenstatus retten
  move.w   gr_mnclicks,prev_mnclicks
  move.l   gr_mkmx,prev_mkmx
 ;move.w   gr_mkmy,prev_mkmy
 
- move.w   6(sp),d1
- move.w   4(sp),d0
  move.w   d1,gr_mnclicks
  move.w   d0,gr_mkmstate           ; neuen Maustastenstatus setzen ...
 ;move.l   a0,a0
@@ -2394,33 +2442,38 @@ but_int:
  bne.b    but_int_store            ; nein, vergessen
  addq.w   #1,mcl_count             ; ZÑhler fÅr Mehrfachklicks erhîhen
  addq.w   #3,mcl_timer             ; Zeitintervall fÅr weitere Klicks erhîhen
- bra.b    but_int_store            ; Klick noch nicht Åbermitteln
+ bra.b    but_int_defer            ; Klick noch nicht Åbermitteln
 * Vorher kam kein Klick, dies ist kein zweiter eines vorherigen Klick
 but_int_1st:
-
-	IF 1
-
- move.l   mouse_app,a0             ; mausbesitzende Task ...
- cmpi.b   #1,ap_evbut+1(a0)        ; ... wartet auf Mehrfachklicks?
- bls.b    but_int_send1            ; nein
-
-	ELSE
-
  tst.w    mcl_in_events            ; warte ich auf Mehrfachklicks ?
  beq.b    but_int_send1            ; nein
-
-	ENDIF
-
  tst.w    d0                       ; ist Åberhaupt geklickt worden ?
  beq.b    but_int_send1            ; nein
  move.w   #1,mcl_count             ; ZÑhler fÅr Mehrfachklicks auf 1
  move.w   d0,mcl_bstate            ; Status des Mehrfachklicks
  move.w   dclick_ticks,mcl_timer   ; Zeitintervall fÅr weitere Mausklicks
- bra.b    but_int_store            ; schicke noch keinen Klick
-* schicke einen Einfachklick
+
+	IF FASTCLICK_SUPPORT
+
+* sende einen Fast Click anstelle des normalen
+but_int_defer:
+ moveq	#0,d1						; Fast Click
+ bra.b	but_int_send
+
+	ELSE
+
+* unterdrÅcke den Klick hier
+but_int_defer:
+ bra.b	but_int_store
+
+	ENDIF
+
+* schicke einen Einfachklick, der fÅr alle gilt
 but_int_send1:
+ moveq	#1,d1                 		; 1-fach
+but_int_send:
  move.w   d0,-(sp)
- move.w   #1,-(sp)                 ; 1-fach
+ move.w   d1,-(sp)
  move.w   d0,-(sp)                 ; Status
  pea      handle_but(pc)
  jsr      write_evnt_to_ringbuf
@@ -2529,7 +2582,19 @@ mclick_countdown:
  beq.b    mccd_ende                ; nein
  sub.w    d0,mcl_timer             ; Countdown, Anzahl Timer-Ticks abziehen
  bne.b    mccd_ende                ; noch nicht 0
+
+	IF FASTCLICK_SUPPORT
+
+ move.w   mcl_count,d0          ; n-fach Klick
+ neg		d0								; deferred
+ move.w	d0,-(sp)
+
+	ELSE
+
  move.w   mcl_count,-(sp)          ; n-fach Klick
+
+	ENDIF
+
  move.w   mcl_bstate,-(sp)         ; dabei Mausstatus
  pea      handle_but(pc)
  jsr      write_evnt_to_ringbuf    ; in den Ringpuffer schreiben
@@ -2537,7 +2602,17 @@ mclick_countdown:
  move.w   int_butstate,d0          ; gegenwÑrtiger Zustand
  cmp.w    mcl_bstate,d0            ; wie zu Beginn des Doppelklicks ?
  beq.b    mccd_ende                ; ja
+
+	IF FASTCLICK_SUPPORT
+
+ move.w   #-1,-(sp)                 ; Einfachklick, "deferred"
+
+	ELSE
+
  move.w   #1,-(sp)                 ; Einfachklick
+
+ 	ENDIF
+
  move.w   d0,-(sp)                 ; neuer Zustand
  pea      handle_but(pc)
  jsr      write_evnt_to_ringbuf    ; in den Ringpuffer schreiben
