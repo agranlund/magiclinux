@@ -1793,13 +1793,17 @@ O_INFO    EQU  5
 
 handle_but:
  move.l   mouse_app,a0             ; diese Applikation bekommt den Mausklick
- cmp.l    applx+4,a0               ; ist es der Screenmanager ?
+ cmp.l    applx+4,a0               ; ist es der Screen Manager ?
  beq      hdb_send                 ; ja
 
  move.w   gr_mkmstate,d0           ; bisheriger Zustand der Maustasten
  not.w    d0                       ; alte Bits lîschen
  and.w    4(sp),d0                 ; nur neue Maustasten behalten
- beq      hdb_send                 ; keine Maustaste wurde niedergedrÅckt
+	IF FASTCLICK_SUPPORT
+ beq      hdb_rels                 ; keine Maustaste wurde niedergedrÅckt
+	ELSE
+ beq      hdb_send
+   ENDIF
 
 /*
 ;alte Version:
@@ -1873,7 +1877,7 @@ hdb_mennor:
 * den SCRENMGR
 
 	IF FASTCLICK_SUPPORT
- cmpi.w   #-2,6(sp)                 ; "deferred" Doppelklick ?
+ cmpi.w   #-2,6(sp)                 ; verzîgerter (deferred) Doppelklick ?
 	ELSE
  cmpi.w   #2,6(sp)                 ; Doppelklick ?
 	ENDIF
@@ -1922,11 +1926,22 @@ hdb_nol:
  move.l   (sp)+,a0                 ; WINDOW zurÅck
  bne.b    hdb_send_owner           ; Mausklick an besitzende Applikation
 
-* Der Screenmanager bekommt den Klick
+* Der Screen Manager bekommt den Klick
 
 hdb_scrnm:
  move.l   applx+4,a0               ; an SCRENMGR senden
  bra.b    hdb_send
+
+	IF FASTCLICK_SUPPORT
+* Nur Maustasten losgelassen, deferred immer schicken (HACK)
+hdb_rels:
+ move.w   4(sp),d0		; mkstate
+ move.w   6(sp),d1		; nclicks
+ bgt.b    hdb_general   ; > 0
+ beq.b    hdb_0         ; == 0
+ neg.w    d1            ; < 0: deferred -> general
+ bra.b    hdb_general
+	ENDIF
 
 hdb_send_owner:
  move.l   w_owner(a0),a0
@@ -1938,9 +1953,10 @@ hdb_send:
 
 	IF FASTCLICK_SUPPORT
 
- bgt.b    hdb_but_general			; > 0: weder "fast" noch "deferred", direkt schicken
+ bgt.b    hdb_general          ; > 0: weder "fast" noch "deferred", direkt schicken
+hdb_0:
  cmpi.b   #1,ap_evbut+1(a0)        ; wird auf Mehrfachklicks gewartet ?
- bls.b    hdb_but_single            ; nein
+ bls.b    hdb_single           ; Anzahl Wart-Klicks <= 1, also nein
 
  *
  * Die Task wartet auf Doppelklicks
@@ -1948,8 +1964,8 @@ hdb_send:
  *		"deferred clicks" durchreichen, negative Zahl umdrehen
  *
 
- neg.w	d1						; deferred => normal
- bne.b	hdb_but_general
+ neg.w	d1						; verzîgert (deferred) => normal
+ bne.b	hdb_general	; kein Fast Click
  rts								; fast clicks ignorieren
 
  *
@@ -1958,16 +1974,16 @@ hdb_send:
  *		"deferred clicks" ignorieren
  *
 
-hdb_but_single:
+hdb_single:
  tst.w    d1
- beq.b	 hdb_but_fast				; nclicks = 0, also fast click
+ beq.b	 hdb_fast				; nclicks = 0, also fast click
  ; also deferred click
  rts			; ignorieren
 
-hdb_but_fast:
+hdb_fast:
  moveq    #1,d1					; wandle fast click in single click
 
-hdb_but_general:
+hdb_general:
 
 	ENDIF
 
@@ -1980,7 +1996,7 @@ hdb_but_general:
  move.w   d1,gr_mnclicks
  move.w   d0,gr_mkmstate           ; neuen Maustastenstatus setzen ...
 ;move.l   a0,a0
- bra      send_click               ; ... und senden
+ bra      send_click               ; ... und senden. d0, d1 und a0 sind Parameter
 
 
 **********************************************************************
@@ -2430,16 +2446,19 @@ rwap_end:
 * (mouse button und mouse move)
 *
 
+**********************************************************************
+*
 * Mausbutton- Interrupt
+*
 
 but_int:
  movem.l  d0/d1/d2/a0/a1/a2,-(sp)
  cmp.w    int_butstate,d0          ; Hat sich Zustand geÑndert ?
- beq.b    but_int_ignore           ; nein, Ende
+ beq.b    but_int_ignore           ; nein, ignorieren
  tst.w    mcl_timer                ; warte ich auf einen (n+1)-ten Klick ?
  beq.b    but_int_1st              ; nein
- cmp.w    mcl_bstate,d0            ; gleicher Status wie beim 1. Klick ?
- bne.b    but_int_store            ; nein, vergessen
+ cmp.w    mcl_bstate,d0            ; gleicher Status wie beim ersten Klick ?
+ bne.b    but_int_defer            ; nein, spÑter behandeln
  addq.w   #1,mcl_count             ; ZÑhler fÅr Mehrfachklicks erhîhen
  addq.w   #3,mcl_timer             ; Zeitintervall fÅr weitere Klicks erhîhen
  bra.b    but_int_defer            ; Klick noch nicht Åbermitteln
@@ -2472,10 +2491,10 @@ but_int_defer:
 but_int_send1:
  moveq	#1,d1                 		; 1-fach
 but_int_send:
- move.w   d0,-(sp)
- move.w   d1,-(sp)
- move.w   d0,-(sp)                 ; Status
- pea      handle_but(pc)
+ move.w   d0,-(sp)                 ; d0 sichern
+ move.w   d1,-(sp)                 ; Parameter: nclicks
+ move.w   d0,-(sp)                 ; Parameter: Button-Status
+ pea      handle_but(pc)           ; Parameter: Behandlungs-Callback
  jsr      write_evnt_to_ringbuf
  addq.l   #8,sp
  tst.w    d0                       ; öberlauf des Ringpuffers ?
@@ -2485,14 +2504,18 @@ but_int_send:
  st.b     int_but_dirty            ; merken, daû Maustastenstatus kaputt
  addq.w   #1,iocpbuf_cnt           ; merken, daû was passiert ist
 but_int_ok:
- move.w   (sp)+,d0
+ move.w   (sp)+,d0                 ; gesichertes d0 zurÅck
 but_int_store:
- move.w   d0,int_butstate
+ move.w   d0,int_butstate          ; merken, um énderungen festzustellen
 but_int_ignore:
  movem.l  (sp)+,a2/a1/a0/d2/d1/d0
  rts
 
+
+**********************************************************************
+*
 * Mausbewegungs- Interrupt
+*
 
 mov_int:
  movem.l  d0/d1/d2/a0/a1/a2,-(sp)
@@ -2506,7 +2529,11 @@ mov_int:
  movem.l  (sp)+,a2/a1/a0/d2/d1/d0
  rts
 
+
+**********************************************************************
+*
 * Mauszeichen- Interrupt (?), Dummy
+*
 
 draw_int:
  rts
@@ -2525,7 +2552,7 @@ draw_int:
 
 timer_int:
  addq.l   #1,timer_cnt
- move.l   act_appl,d0
+ move.l   act_appl,d0                   ; Stack-öberlauf des aktuellen Task?
  beq.b    ti_int_n
  move.l   d0,a0
  cmpi.l   #'AnKr',ap_stkchk(a0)
@@ -2561,8 +2588,8 @@ ti_int_weiter:
 ti_int_weiter2:
 
  moveq    #1,d0                         ; ein einzelner Timer-Tick ist abgelaufen
- bsr.b    mclick_countdown
- move.l   old_timer_int,-(sp)
+ bsr.b    mclick_countdown              ; Doppelklick-Behandlung fÅr Maustasten
+ move.l   old_timer_int,-(sp)           ; springe in weitere Interrupt-Routinen, falls eingehÑngt
  rts
 err_stkovl:
  clr.l    act_appl                      ; Reentranz verhindern
@@ -2585,8 +2612,8 @@ mclick_countdown:
 
 	IF FASTCLICK_SUPPORT
 
- move.w   mcl_count,d0          ; n-fach Klick
- neg		d0								; deferred
+ move.w   mcl_count,d0             ; n-fach Klick
+ neg		d0                        ; markieren als verzîgert (deferred)
  move.w	d0,-(sp)
 
 	ELSE
@@ -2596,7 +2623,7 @@ mclick_countdown:
 	ENDIF
 
  move.w   mcl_bstate,-(sp)         ; dabei Mausstatus
- pea      handle_but(pc)
+ pea      handle_but(pc)           ; Behandlungs-Callback
  jsr      write_evnt_to_ringbuf    ; in den Ringpuffer schreiben
  addq.l   #8,sp
  move.w   int_butstate,d0          ; gegenwÑrtiger Zustand
@@ -2605,7 +2632,7 @@ mclick_countdown:
 
 	IF FASTCLICK_SUPPORT
 
- move.w   #-1,-(sp)                 ; Einfachklick, "deferred"
+ move.w   #-1,-(sp)                 ; verzîgerter Einfachklick (deferred)
 
 	ELSE
 
@@ -2613,8 +2640,8 @@ mclick_countdown:
 
  	ENDIF
 
- move.w   d0,-(sp)                 ; neuer Zustand
- pea      handle_but(pc)
+ move.w   d0,-(sp)                 ; neuer Maustasten-Zustand
+ pea      handle_but(pc)           ; Behandlungs-Callback
  jsr      write_evnt_to_ringbuf    ; in den Ringpuffer schreiben
  addq.l   #8,sp
 mccd_ende:
@@ -2625,12 +2652,12 @@ mccd_ende:
 *
 * void warmb_hdl( void )
 *
-* Handler fÅr Ctrl-Alt-Del
+* Handler fÅr Ctrl-Alt-Del (Warmstart)
 *
 
 warmb_hdl:
  st       was_warmboot
- addq.w   #1,iocpbuf_cnt           ; merken, daû was passiert ist
+ addq.w   #1,iocpbuf_cnt           ; merken, daû etwas passiert ist
  rts
 
 
