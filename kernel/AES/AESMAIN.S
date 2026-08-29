@@ -4253,7 +4253,11 @@ scrmg_mainloop:
                                    ;  gehîrt, bekommt Tasten und Klicks
  pea      (sp)                     ; Platz fÅr RÅckgabewerte
  pea      12+4(sp)                 ; Messagepuffer: 12(sp)
+	IF FASTCLICK_SUPPORT
+ move.l   #$1ff01,-(sp)            ; clicks=1,mask=$ff,bstate=1(linke Taste gedrÅckt)
+	ELSE
  move.l   #$2ff01,-(sp)            ; clicks=2,mask=$ff,bstate=1(linke Taste gedrÅckt)
+	ENDIF
  clr.l    -(sp)                    ; kein Timer
  clr.l    -(sp)                    ; Dummy
  pea      scmgr_mm                 ; MGRECT *mm1

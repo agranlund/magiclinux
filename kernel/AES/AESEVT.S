@@ -1793,6 +1793,13 @@ O_INFO    EQU  5
 
 handle_but:
  move.l   mouse_app,a0             ; diese Applikation bekommt den Mausklick
+
+;######## nur fÅr Debugging ##########
+	IF FASTCLICK_SUPPORT
+ move.w   4(sp),d0		; mkstate
+ move.w   6(sp),d1		; nclicks
+	ENDIF
+
  cmp.l    applx+4,a0               ; ist es der Screen Manager ?
  beq      hdb_send                 ; ja
 
@@ -1975,6 +1982,7 @@ hdb_0:
  *
 
 hdb_single:
+ clr.w    mcl_timer           ; evtl. laufende Doppelklick-Behandlung stornieren
  tst.w    d1
  beq.b	 hdb_fast				; nclicks = 0, also fast click
  ; also deferred click
