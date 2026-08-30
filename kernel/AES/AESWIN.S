@@ -21,13 +21,16 @@
      XREF      blitcopy_rectangle,set_xor_black,_drawgrect
      XREF      gr_xslidbx,graf_slidebox
      XREF      graf_dragbox
-     XREF      set_mouse_app,appl_yield,wait_n_clicks,wait_but_released
+     XREF      set_mouse_app,appl_yield,wait_ticks,wait_but_released
      XREF      _objc_offset,_objc_find
      XREF      set_topwind_app,appl_unhide,make_app_main
      XREF      gbest_wnd_app
      XREF      desk_on,desk_off,set_app
 
      XREF      graf_mouse
+	IF FASTCLICK_SUPPORT
+     XREF      evnt_drag           ; von AESEVT
+	ENDIF
 
 * von STD
 
@@ -3235,10 +3238,10 @@ gwb_normal3:
 wind_was_clicked:
  link     a6,#-$12
  movem.l  d3/d4/d5/d6/d7/a5/a4/a3,-(sp)
- move.l   a0,a5
+ move.l   a0,a5                    ; a5 = x/y/bstate/kstate/key/nclicks
  move.w   d0,d7                    ; d7 = whdl
  bsr      whdl_to_wnd
- beq      wwc_ende                 ; ???
+ beq      wwc_ende                 ; ungÅltiges Fenster, darf eigentlich nicht passieren
  move.l   a0,a3
  lea      -$10(a6),a4
  clr.w    d5
@@ -3252,8 +3255,8 @@ wind_was_clicked:
 * Dasselbe passiert, wenn nicht auf den Rahmen geklickt wurde.
 *
  lea      w_work(a3),a0
- move.w   2(a5),d1
- move.w   (a5),d0
+ move.w   2(a5),d1                 ; y
+ move.w   (a5),d0                  ; x
  jsr      xy_in_grect
  beq.b    wwc_dialog               ; nicht im Arbeitsbereich
 
@@ -3298,9 +3301,8 @@ wwc_dialog:
 
  move.l   w_curr(a3),-8(a6)
  move.l   w_curr+g_w(a3),-8+g_w(a6)
- 
- 
- btst     #WSTAT_SHADED_B,w_state+1(a3)
+
+ btst     #WSTAT_SHADED_B,w_state+1(a3)		; ist das Fenster reduziert (shaded)?
  beq.b    wwc_l1                   ; nein, normal
 ;btst     #1,w_tattr(a3)           ; ICONIFIED?
 ;bne.b    wwc_l1                   ; ja, normal
@@ -3308,7 +3310,6 @@ wwc_dialog:
  sub.w    w_curr+g_h(a3),d2
  add.w    d2,-8+g_h(a6)            ; Hîhe, als ob nicht ge-shaded
 wwc_l1:
-
 
  move.w   d6,d0
  bra      wwc_switch
@@ -3429,7 +3430,7 @@ wwc_info:
  bra      wwc_endsw                ; nein, nichts tun
 
 **
-* case 2 (NAME)
+* case 2 (NAME), also Titelzeile
 **
 
 wwc_name:
@@ -3454,7 +3455,14 @@ wwc_unshade:
  bra      wwc_endsw
  
 wwc_no_shade:
+	IF FASTCLICK_SUPPORT
+ move.w   d1,-(sp)                ; d1 retten
+ jsr      evnt_drag
+ move.w   (sp)+,d1                ; d1 zurÅck
+ btst     #EVB_TIM,d0             ; NE: drag detected, EQ: mouse button released
+	ELSE
  btst     #0,gr_mkmstate+1         ; Langer Klick ?
+	ENDIF
  bne.b    wwc_n1                   ; ja, immer verschieben
  tst.b    -$12(a6)                 ; Fenster ist aktiv ?
  beq      wwc_topit                ; nein, Fenster toppen
@@ -3793,8 +3801,8 @@ wwc_apy_loop:
  dbra     d3,wwc_apy_loop
 
  moveq    #0,d0
- move.w   dclick_clicks,d0         ; Verzîgerung: Ein Doppelklick
- jsr      wait_n_clicks            ; Zeitschleife
+ move.w   dclick_ticks,d0         ; Verzîgerung: Ein Doppelklick
+ jsr      wait_ticks               ; Zeitschleife
 * wiederhole, solange linke Maustaste gedrÅckt
 wwc_nodelay:
  btst     #0,gr_mkmstate+1

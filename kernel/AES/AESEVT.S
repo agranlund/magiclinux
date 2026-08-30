@@ -25,7 +25,9 @@
      XDEF      Mappl_IOcomplete    ; nach MACXFS
      XDEF      act_appl            ; nach DOS,BIOS usw.
      XDEF      keyb_app            ; nach DOS,BIOS usw.
-
+	IF FASTCLICK_SUPPORT
+     XDEF      evnt_drag           ; nach AESWIN
+	ENDIF
      XREF      pe_slice,pe_timer   ; von BIOS
      XREF      first_sem           ; vom BIOS
      XREF      iorec_kb            ; vom BIOS
@@ -39,9 +41,9 @@
      XREF      appl_break
      XREF      funselect           ; DOS
      XREF      kbshift             ; vom BIOS
-     IF   MMX_YIELD
+	IF MMX_YIELD
      XREF      MSysX
-     INCLUDE   "MACXKER.INC"
+	INCLUDE   "MACXKER.INC"
      ENDIF
 
      XREF      fatal_stack         ; von AESMAIN
@@ -1795,7 +1797,7 @@ handle_but:
  move.l   mouse_app,a0             ; diese Applikation bekommt den Mausklick
 
 ;######## nur fÅr Debugging ##########
-	IF FASTCLICK_SUPPORT
+	IF 0
  move.w   4(sp),d0		; mkstate
  move.w   6(sp),d1		; nclicks
 	ENDIF
@@ -3997,6 +3999,68 @@ evm_l16:
  movem.l  (sp)+,a5/a3/a2/d7/d6
  unlk     a6
  rts
+
+
+	IF FASTCLICK_SUPPORT
+
+	IF 1
+
+**********************************************************************
+*
+* d0 = int evnt_drag()
+*
+* Testet, ob der Anwender eine Verschiebe-Operation (drag) machen
+* mîchte, d.h. ob er die linke Maustaste eine Zeitlang gedrÅckt hÑlt.
+* RÅckgabe: d0 = EVB_TIM gesetzt oder nicht
+*
+
+evnt_drag:
+ move.l   d7,-(sp)
+ move.l   timer_cnt,d7        ; 50-Hz-Timer, 20 ms pro Tick
+evdr_loop:
+ jsr      appl_yield
+ btst     #0,gr_mkmstate+1		; linke Maustaste gedrÅckt?
+ beq.b    evdr_but				; nein, Button eingetroffen
+ move.l   timer_cnt,d0
+ sub.l    d7,d0               ; Anzahl aufgelaufener 200-Hz-Ticks
+ cmpi.w   #5,d0               ; schon 100ms (5 * 20 ms) erreicht?
+ bcs.b    evdr_loop           ; nein
+ moveq    #EV_TIM,d0          ; timeout
+ bra.b    evdr_end
+evdr_but:
+ moveq    #EV_BUT,d0				; Button
+evdr_end:
+ move.l   (sp)+,d7
+ rts
+
+	ELSE
+	
+	* Funktioniert nicht, weil der SCRENMGR die Mauskontrolle nicht hat
+
+**********************************************************************
+*
+* d0 = int evnt_drag()
+*
+* Testet, ob der Anwender eine Verschiebe-Operation (drag) machen
+* mîchte, d.h. ob er die linke Maustaste eine Zeitlang gedrÅckt hÑlt.
+* RÅckgabe: d0 = EVB_TIM gesetzt oder nicht
+*
+
+evnt_drag:
+ suba.w   #12,sp                   ; Platz fÅr 6 ints
+ pea      (sp)                     ; Platz fÅr RÅckgabewerte
+ clr.l    -(sp)                    ; keine messages
+ move.l   #$00010100,-(sp)         ; not=0,clicks=1,mask=1,bstate=0(linke Taste losgelassen)
+ pea      1000                      ; 100ms Timer
+ clr.l    -(sp)                    ; kein zweites Rechteck
+ clr.l    -(sp)                    ; kein erstes Rechteck
+ move.w   #EV_BUT+EV_TIM,-(sp)
+ jsr      _evnt_multi
+ lea      26+12(sp),sp
+ rts
+	ENDIF
+
+	ENDIF
 
 
 **********************************************************************

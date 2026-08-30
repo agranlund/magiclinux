@@ -34,7 +34,7 @@ DEBUG     EQU  0
      XDEF      make_app_main
      XDEF      enab_warmb
      XDEF      appl_unhide
-     XDEF      wait_but_released,wait_n_clicks
+     XDEF      wait_but_released,wait_ticks
      XDEF      xy_in_grect
      XDEF      kill_tree_structure
      XDEF      inq_screenbuf
@@ -3235,6 +3235,10 @@ lap_ende:
 *
 * void wait_but_released( void )
 *
+* Optimalerweise wÅrde man evnt_multi() mit MU_BUT+MU_TIM verwenden,
+* aber diese Funktion erfordert kein begin_mctrl und vermeidet
+* deadlocks.
+*
 
 wbr_loop:
  jsr      appl_yield
@@ -4237,9 +4241,14 @@ _sta_notop:
 *
 * DER SCREEN- MANAGER (APPLIKATION 1)
 *
+* verwendet derzeit: d5 (FASTCLICK_SUPPORT),d6,d7
+*
 
 screnmgr:
  suba.w   #16+12,sp                ; Platz fÅr 6 ints und 8 ints
+	IF FASTCLICK_SUPPORT
+ clr.l    d5                       ; manuelle Doppelklick-Erkennung
+	ENDIF
 
  lea      scmgr_mm,a1
  clr.w    (a1)+
@@ -4282,6 +4291,8 @@ scrmg_m1:
  move.w   d0,d7                    ; eingetretene Ereignisse
 
  bsr      update_1
+
+* messages
 
  btst     #EVB_MSG,d7
  beq      scrmg_nomsg
@@ -4428,7 +4439,18 @@ scrmg_8:
 scrmg_nomsg:
  btst     #EVB_BUT,d7
  beq.b    scrmg_nobut
+
 * Mausknopfereignis
+
+	IF FASTCLICK_SUPPORT
+ move.l   timer_cnt,d0             ; 50-Hz-Timer, fÅr manuelle Doppelklick-Erkennung
+ sub.l    d5,d0                    ; Timer-Tick-Differenz zwischen den Klicks
+ sub.w    dclick_ticks,d0          ; innerhalb Doppelklick-Intervall?
+ bhi      scrmg_1click             ; Differenz ist grîûer als Doppelklick-Intervall
+ addq.w   #1,10(sp)                ; nclicks erhîhen
+scrmg_1click:
+ move.l	timer_cnt,d5              ; merken fÅr nÑchsten Klick
+	ENDIF
  lea      (sp),a0                  ; x/y/bstate/kstate/key/nclicks
  bsr      screnmgr_button
 
@@ -4745,10 +4767,10 @@ stu_ende:
 
 **********************************************************************
 *
-* wait_n_clicks(d0 = long n)
+* wait_ticks(d0 = long n)
 *
 
-wait_n_clicks:
+wait_ticks:
  tst.l    d0
  beq.b    wnc_ende
  add.l    timer_cnt,d0
