@@ -1887,11 +1887,18 @@ hdb_mennor:
 
 	IF FASTCLICK_SUPPORT
  cmpi.w   #-2,6(sp)                 ; verz”gerter (deferred) Doppelklick ?
+ bne.b    hdb_nol                  ; nein, zum Owner schicken!
+ ; HACK
+ move.l   applx+4,a0               ; an SCRENMGR senden
+ move.b   #2,ap_evbut+1(a0)        ; zwinge Akzeptanz von Doppelklicks
+ move.w   4(sp),d0		; mkstate
+ moveq    #2,d1			; nclicks
+ bra      hdb_general              ; Doppelklick an SCRENMGR
 	ELSE
  cmpi.w   #2,6(sp)                 ; Doppelklick ?
+ bne.b    hdb_nol                  ; nein, zum Owner schicken!
 	ENDIF
 
- bne.b    hdb_nol                  ; nein, zum Owner schicken!
  bra.b    hdb_scrnm                ; ja, zum SCRENMGR
 
 * Nicht ICONIFIED
@@ -2058,26 +2065,26 @@ send_click:
  beq      sc_ende                  ; nein
  btst     #EVB_BUT,ap_hbits+1(a0)  ; EV_BUT schon eingetroffen ?
  bne      sc_ende                  ; ja
- move.l   a0,-(sp)
- move.w   d1,-(sp)
+ move.l   a0,-(sp)                 ; APPL sichern
+ move.w   d1,-(sp)                 ; nclicks sichern
 
- move.l   ap_evbut(a0),-(sp)
- move.w   d0,-(sp)
+ move.l   ap_evbut(a0),-(sp)       ; Buttons, auf die wir warten (Bytes: NOT, nclicks, mask, state)
+ move.w   d0,-(sp)                 ; eingetroffene Buttons
  bsr      bstate_match
  tst.w    d0
- beq.b    sc_end2
- move.w   (sp)+,d0
- addq.l   #4,sp
- move.w   (sp)+,d1
- move.l   (sp)+,a0
+ beq.b    sc_end2                  ; keine šbereinstimmung, Buttons ignorieren
+ move.w   (sp)+,d0                 ; eingetroffene Buttons zurck
+ addq.l   #4,sp                    ; wartende Butttons vom Stack abr„umen
+ move.w   (sp)+,d1                 ; ncklicks zurck
+ move.l   (sp)+,a0                 ; APPL zurck
  move.w   d0,ap_evbut+2(a0)        ; mask und state setzen
  cmpi.b   #1,ap_evbut+1(a0)        ; wurde auf Mehrfachklicks gewartet ?
  bls.b    sc_nom                   ; nein
  subq.w   #1,mcl_in_events         ; ja, Z„hler dekrementieren
 sc_nom:
- cmp.b    ap_evbut+1(a0),d1
- bhi.b    sc_ok
- move.b   d1,ap_evbut+1(a0)
+ cmp.b    ap_evbut+1(a0),d1        ; nclicks > wait_nclicks?
+ bhi.b    sc_ok                    ; ja, es sind nur wait_nclicks eingetroffen
+ move.b   d1,ap_evbut+1(a0)        ; Mehrfachklick akzeptiert
 sc_ok:
 ;move.l   a0,a0
  moveq    #EV_BUT,d0
