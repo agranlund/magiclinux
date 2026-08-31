@@ -3686,42 +3686,45 @@ wwcs_lok2:
  bra      wwc_endsw
 
 **
-* case  9 (y - Scrollfeld)
+* case  9 (vertikaler Scrollbalken-Hintergrund)
 **
 
 wwc_vscroll:
- btst     #VSLIDE_B,d1
- beq      wwc_endsw
- bra.b    wwc_scroll
+ btst     #VSLIDE_B,d1				; hat das Fenster einen vertikalen Scrollbalken?
+ beq      wwc_endsw					; nein, Ende
+ bra.b    wwc_scroll					; gemeinsame Behandlung mit horizontalem Fall
 
 **
-* case 13 (x - Scrollfeld)
+* case 13 (horizontaler Scrollbalken-Hintergrund)
 **
 
 wwc_hscroll:
- btst     #HSLIDE_B,d1
- beq      wwc_endsw
+ btst     #HSLIDE_B,d1				; hat das Fenster einen horizontalen Scrollbalken?
+ beq      wwc_endsw					; nein, Ende
+ ; gemeinsame Behandlung horizontal und vertikal
 wwc_scroll:
- move.w   d6,d0
- addq.w   #1,d0
+ move.w   d6,d0						; angeklicktes Objekt, O_VSCROLL oder O_HSCROLL
+ addq.w   #1,d0						; zugehîriger Balken, also O_VSLIDER oder O_HSLIDER
  lea      w_tree(a3),a0
  bsr      _objc_offset
- move.w   d0,(a4)
- move.w   d1,g_y(a4)
+ move.w   d0,(a4)						; g.g_x := x-Position des Scrollbalkens
+ move.w   d1,g_y(a4)					; g.g_y := y-Position des Scrollbalkens
 
- cmp.w    #13,d6
- bne.b    wwc_srolly
- move.w   (a5),d0                  ; x
+ cmpi.w   #O_HSCROLL,d6				; horizontal?
+ bne.b    wwc_srolly					; nein
+ ; horizontal
+ move.w   (a5),d0                ; click_x
  cmp.w    g_x(a4),d0
- blt.b    wwc_scoll2
- addq.w   #1,d6
+ blt.b    wwc_scoll2					; links vom horizontalen Scrollbalken geklickt: d6 = O_HSCROLL
+ addq.w   #1,d6						; rechts vom horizontalen Scrollbalken geklickt: d6 = O_HSCROLL + 1
 wwc_scoll2:
  bra.b    _wwc_arrow
+ ; vertikal
 wwc_srolly:
- move.w   2(a5),d0                 ; y
+ move.w   2(a5),d0                 ; click_y
  cmp.w    g_y(a4),d0
- blt.b    _wwc_arrow
- addq.w   #1,d6
+ blt.b    _wwc_arrow					; oberhalb des vertikalen Scrollbalkens geklickt: d6 = O_VSCROLL
+ addq.w   #1,d6						; unterhalb des vertikalen Scrollbalkens geklickt: d6 = O_VSCROLL + 1
  bra.b    _wwc_arrow
 
 **
@@ -3769,17 +3772,19 @@ _wwc_ar_noc:
  subq.w   #1,g_y(a1)               ; Kind zurÅcksetzen
 _wwc_ar_noc2:
 
+ ; d6 = O_UP/DOWN/LEFT/RIGHT oder O_VSCROLL/VSLIDE/HSCROLL/HSLIDE
 _wwc_arrow:
  moveq    #WM_ARROWED,d5
- lea      wwc_obtab(pc),a0
+ lea      wwc_obtab(pc),a0				; Tabelle der AES-Nachrichten WA_[UP/DN][LINE/PAGE]
  move.b   -7(a0,d6.w),d0
  ext.w    d0
- move.w   d0,-8+g_x(a6)
+ move.w   d0,-8+g_x(a6)				  ; zugehîrige Nachricht speichern nach -8(a6)
  move.l   mouse_app,a4             ; retten
  move.l   applx+4,a0
  jsr      set_mouse_app            ; umsetzen auf SCRENMGR
  jsr      update_0                 ; Applikation wieder freigeben
  moveq    #1,d4
+; Schleife: Schicke Scroll-Nachrichten, solange die Maustaste gedrÅckt bleibt
 wwc_arloop:
  lea      -8(a6),a0                ; 4 Datenworte
  move.w   d7,d2                    ; erstes Datenwort: whdl
@@ -3789,16 +3794,23 @@ wwc_arloop:
  jsr      send_msg
 wwc_arnomsg:
  jsr      appl_yield
- tst.w    d4
- beq.b    wwc_nodelay
+ tst.w    d4							; erster Durchlauf
+ beq.b    wwc_nodelay				; nein, keine Verzîgerung hier
  clr.w    d4
 
- moveq    #20,d3
+; Verzîgerung nach dem Senden der ersten Nachricht
+	IF FASTCLICK_SUPPORT
+ jsr      evnt_drag					; warte auf Loslassen
+ btst     #EVB_BUT,d0              ; losgelassen?
+ bne.b    wwc_endarloop          ; ja, Ende
+	ELSE
+ moveq    #20,d3						; TODO: hier muû ein Timer rein
 wwc_apy_loop:
  btst     #0,gr_mkmstate+1
  beq.b    wwc_endarloop
  jsr      appl_yield
  dbra     d3,wwc_apy_loop
+	ENDIF
 
  moveq    #0,d0
  move.w   dclick_ticks,d0         ; Verzîgerung: Ein Doppelklick
