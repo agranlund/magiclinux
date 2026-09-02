@@ -27,9 +27,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <sys/time.h>       // for gettimeofday()
 #include "Globals.h"
 // Programm-Header
 #include "Debug.h"
+
+#define DEBUG_MILLISEC 1
 
 // Schalter
 
@@ -39,7 +42,7 @@ int CDebug::GeneralPurposeVariable = 0;
 
 /**********************************************************************
 *
-* Initialisierung
+* Initialises debug output
 *
 **********************************************************************/
 
@@ -58,7 +61,35 @@ void CDebug::_DebugInit(const char *debugFileName)
 
 /**********************************************************************
 *
-* Haupt-Ausgabe-Routine
+* Helper for C code
+*
+**********************************************************************/
+
+extern "C" {
+const char *get_dbg_timestamp(void);
+}
+
+const char *get_dbg_timestamp(void)
+{
+	static char line[1024];
+
+	time_t t = time(nullptr);
+	struct tm tm;
+	(void) localtime_r(&t, &tm);
+    #if DEBUG_MILLISEC
+    struct timeval tv;
+    (void) gettimeofday(&tv, nullptr);
+	sprintf(line, "(%02d:%02d:%02d.%03d)", tm.tm_hour, tm.tm_min, tm.tm_sec, (int) ((tv.tv_usec / 1000) % 1000));
+    #else
+	sprintf(line, "(%02d:%02d:%02d)", tm.tm_hour, tm.tm_min, tm.tm_sec);
+    #endif
+    return line;
+}
+
+
+/**********************************************************************
+*
+* Main debug output function
 *
 **********************************************************************/
 
@@ -70,7 +101,13 @@ void CDebug::_DebugPrint(const char *head, const char *format, va_list arglist)
 	time_t t = time(nullptr);
 	struct tm tm;
 	(void) localtime_r(&t, &tm);
+    #if DEBUG_MILLISEC
+    struct timeval tv;
+    (void) gettimeofday(&tv, nullptr);
+	sprintf(line, "(%02d:%02d:%02d.%03d) %s", tm.tm_hour, tm.tm_min, tm.tm_sec, (int) ((tv.tv_usec / 1000) % 1000), head);
+    #else
 	sprintf(line, "(%02d:%02d:%02d) %s", tm.tm_hour, tm.tm_min, tm.tm_sec, head);
+    #endif
 
 	s = line + strlen(line);
 	vsprintf(s, format, arglist);
@@ -100,7 +137,7 @@ void CDebug::_DebugPrint(const char *head, const char *format, va_list arglist)
 
 /**********************************************************************
 *
-* Ausgaben
+* Various debug ouput variants
 *
 **********************************************************************/
 
