@@ -70,14 +70,8 @@ uint32_t m68k_passpoints[M68K_PASSPOINTS][2];      //  68k address and range
 #if defined(M68K_WRITE_WATCHES)
 uint32_t m68k_write_watches[M68K_WRITE_WATCHES] =
 {
-    0x00dbf6e2,
-    0x00dbf6e3,
-    0x00dbf6e4,
-    0x00dbf6e5,
-    0x00dbf6e6,
-    0x00dbf6e7,
-    0x00dbf6e8,
-    0x00dbf6e9
+    0x00003300,     // mcl_timer (AES intern)
+    0x00003306,     // mcl_in_events (AES intern)
 };
 #endif
 
@@ -98,12 +92,13 @@ void print_app(uint32_t addr68k)
     printf(" ap_type = %u\n", be16toh(app->ap_type));
     printf(" ap_dummy1 = %s\n", app->ap_dummy1);
     printf(" ap_status = %u\n", app->ap_status);
-    printf(" ap_cmd = %s\n", app->ap_cmd);
-    printf(" ap_tai = %s\n", app->ap_tai);
-    printf(" ap_ssp = 0x%08x\n", be32toh(app->ap_ssp));
-    printf(" ap_pd = 0x%08x\n", be32toh(app->ap_pd));
-    printf(" ap_etvterm = 0x%08x\n", be32toh(app->ap_etvterm));
-    printf(" ap_stkchk = 0x%08x\n", be32toh(app->ap_stkchk));
+    printf(" ap_evbutb = 0x%02x %02x %02x %02x\n", app->ap_evbutb[0], app->ap_evbutb[1], app->ap_evbutb[2], app->ap_evbutb[3]);
+    //printf(" ap_cmd = %s\n", app->ap_cmd);
+    //printf(" ap_tai = %s\n", app->ap_tai);
+    //printf(" ap_ssp = 0x%08x\n", be32toh(app->ap_ssp));
+    //printf(" ap_pd = 0x%08x\n", be32toh(app->ap_pd));
+    //printf(" ap_etvterm = 0x%08x\n", be32toh(app->ap_etvterm));
+    //printf(" ap_stkchk = 0x%08x\n", be32toh(app->ap_stkchk));
 }
 
 // post mortem dump. Move to Atari rootfs and analyse with "memexamn c".
@@ -140,6 +135,13 @@ void getActAtariPrg(const char **pName, uint32_t *pact_pd)
 {
     pTheMagiC->GetActAtariPrg(pName, pact_pd);
 }
+#if 0
+// TODO: add for debugging
+uint32_t *getAtariActAppl()
+{
+    return pTheMagiC->m_pAtariActAppl;
+}
+#endif
 
 
 /**********************************************************************
@@ -1371,6 +1373,12 @@ int CMagiC::EmuThread(void)
 
                 bNewBstate[0] = CMagiCMouse::setNewButtonState(0, m_bInterruptMouseButton[0]);
                 bNewBstate[1] = CMagiCMouse::setNewButtonState(1, m_bInterruptMouseButton[1]);
+                #if 0
+                if (bNewBstate[0] || bNewBstate[1])
+                {
+                    DebugError2("() -- updated mouse buttons in m_bActHostMouseButton[]");
+                }
+                #endif
 
                 /*
                 * Mouse movement
@@ -1468,7 +1476,7 @@ int CMagiC::EmuThread(void)
     #endif
 
     // Tell main (GUI) task that emulator thread ended
-   pTheMagiC->m_bEmulatorHasEnded = true;
+    pTheMagiC->m_bEmulatorHasEnded = true;
 
     m_bEmulatorIsRunning = false;
     return 0;
@@ -1488,17 +1496,25 @@ int CMagiC::IRQCallback(int IRQLine)
     // confirm interrupt done
     cm->m_bInterruptPending = false;
     if (cm->m_bWaitEmulatorForIRQCallback)
+    {
         m68k_StopExecution();
+    }
 
     if (IRQLine == M68K_IRQ_5)
+    {
         return 69;        // autovector
+    }
     else
     if (IRQLine == M68K_IRQ_6)
+    {
+        //DebugError2("(M68K_IRQ_6)");
         return 70;        // autovector
+    }
     else
-
-    // This return code shall clear the interrupt request
-    return M68K_INT_ACK_AUTOVECTOR;
+    {
+        // This return code shall clear the interrupt request
+        return M68K_INT_ACK_AUTOVECTOR;
+    }
 }
 
 
@@ -2086,12 +2102,14 @@ uint32_t CMagiC::AtariBIOSInit(uint32_t params, uint8_t *addrOffset68k)
     //m68k_breakpoints[0][1] = m68k_breakpoints[0][0] + 4;   // range
 #endif
 #if defined(M68K_PASSPOINTS)
-    m68k_passpoints[0][0] = addrOsRomStart + 0x1EC24 + 10;       // check_wheel
-    m68k_passpoints[0][1] = 0x1ec8c - 0x1EC24 - 10;   // range
-//    m68k_passpoints[0][0] = 0x18d12;       // MFM16M.SYS: char output
-//    m68k_passpoints[0][1] = 1;   // range
-//  m68k_passpoints[0][0] = 0x1818c + 0x10;       // MFM16M.SYS
-//  m68k_passpoints[0][1] = 0x1b14 - 0x10;   // range
+    m68k_passpoints[0][0] = addrOsRomStart + 0x0001F2AC + 8;       // hdb_send + 8
+    m68k_passpoints[0][1] = 0x01;   // range
+    m68k_passpoints[1][0] = addrOsRomStart + 0x0001F2D0;    // hdb_general
+    m68k_passpoints[1][1] = 1;   // range
+    m68k_passpoints[2][0] = addrOsRomStart + 0x01F19C + 12;       // handle_but + 12
+    m68k_passpoints[2][1] = 1;   // range
+    m68k_passpoints[3][0] = addrOsRomStart + 0x027008;       // wwc_topit
+    m68k_passpoints[3][1] = 16;   // range
 #endif
     (void) params;
     (void) addrOffset68k;
@@ -3286,10 +3304,10 @@ bool CMagiC::sendDragAndDropFile(const char *allocated_path)
  ************************************************************************************************/
 uint32_t CMagiC::AtariSysHalt(uint32_t params, uint8_t *addrOffset68k)
 {
-    char *errMsg = (char *) (addrOffset68k + params);
-    DebugError2("() -- %s", errMsg);
+    const unsigned char *errMsg = (const unsigned char *) (addrOffset68k + params);
+    DebugError2("() -- %s", CConversion::textAtari2Host(errMsg));
 
-    showAlert("The emulator was halted", errMsg);
+    showAlert("The emulator was halted", CConversion::textAtari2Host(errMsg));
     pTheMagiC->stopExec();
     return 0;
 }
@@ -3495,9 +3513,11 @@ uint32_t CMagiC::AtariYield(uint32_t params, uint8_t *addrOffset68k)
 
     // Save host CPU and wait for events (keyboard, mouse, timer, ...)
 
+    //DebugError2("() -- wait for event ...");
     pTheMagiC->OS_WaitForEvent(
                 &pTheMagiC->m_InterruptEventsId,
                 &eventFlags);
+    //DebugError2("() -- ... done");
 
     return 0;
 }
@@ -3529,17 +3549,22 @@ uint32_t CMagiC::AtariGetKeyboardOrMouseData(uint32_t params, uint8_t *addrOffse
     if (!ret)
     {
         // No mouse handling before VDI initialisation
-        int8_t buf[3];
         if (m_LineAVars != nullptr)
         {
-            ret = CMagiCMouse::getNewPositionAndButtonState(buf);
-        }
-
-        if (ret)
-        {
-            PutKeyToBuffer((uint8_t) buf[0]);
-            PutKeyToBuffer((uint8_t) buf[1]);
-            PutKeyToBuffer((uint8_t) buf[2]);
+            uint8_t buf[3];
+            ret = CMagiCMouse::getNewPositionAndButtonState((int8_t *) buf);
+            if (ret)
+            {
+                #if 0
+                if (buf[0] == 0xfa)
+                {
+                    DebugError2("() - left mouse button down");
+                }
+                #endif
+                PutKeyToBuffer(buf[0]);
+                PutKeyToBuffer(buf[1]);
+                PutKeyToBuffer(buf[2]);
+            }
         }
     }
 
@@ -3568,7 +3593,7 @@ uint32_t CMagiC::AtariGetKeyboardOrMouseData(uint32_t params, uint8_t *addrOffse
         m_pKbRead = m_cKeyboardOrMouseData;
     }
     OS_ExitCriticalRegion(&m_KbCriticalRegionId);
-    //printf("key 0x%08x to Atari\n", ret);
+    //DebugError2("() - kb code 0x%08x to Atari", ret);
     return ret;
 }
 
