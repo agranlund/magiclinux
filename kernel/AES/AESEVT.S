@@ -1794,6 +1794,10 @@ O_INFO    EQU  5
 *
 
 handle_but:
+	IF FASTCLICK_SUPPORT
+ move.w   4(sp),d0
+ beq      hdb_release              ; "Maustasten losgelassen" geht an ALLE Apps
+	ENDIF
  move.l   mouse_app,a0             ; diese Applikation bekommt den Mausklick
 
 ;######## nur fÅr Debugging ##########
@@ -2014,6 +2018,35 @@ hdb_general:
  move.w   d0,gr_mkmstate           ; neuen Maustastenstatus setzen ...
 ;move.l   a0,a0
  bra      send_click               ; ... und senden. d0, d1 und a0 sind Parameter
+
+	IF FASTCLICK_SUPPORT
+
+hdb_release:
+ addq.w   #1,prev_count
+ move.w   gr_mkmstate,prev_mkmstate     ; alten Maustastenstatus retten
+ move.w   gr_mnclicks,prev_mnclicks
+ move.l   gr_mkmx,prev_mkmx
+;move.w   gr_mkmy,prev_mkmy
+
+ move.w   #1,gr_mnclicks
+ clr.w    gr_mkmstate           ; neuen Maustastenstatus setzen ...
+
+ movem.l  d7/a4,-(sp)
+ lea      applx,a4
+ moveq    #NAPPS-1,d7
+hdb_rloop:
+ move.l   (a4)+,d0
+ ble.b    hdb_rnext                ; ungÅltig oder eingefroren
+ move.l   d0,a0
+ moveq    #1,d1
+ moveq    #0,d0
+ bsr      send_click               ; sende "Maustasten losgelassen" an jede App
+hdb_rnext:
+ dbra     d7,hdb_rloop
+ movem.l  (sp)+,d7/a4
+ rts
+ 
+	ENDIF
 
 
 **********************************************************************
