@@ -2111,10 +2111,13 @@ send_click:
  move.w   (sp)+,d1                 ; ncklicks zurÅck
  move.l   (sp)+,a0                 ; APPL zurÅck
  move.w   d0,ap_evbut+2(a0)        ; mask und state setzen
+	IFEQ FASTCLICK_SUPPORT
+ ; Dieser Mechanismus hat nie funktioniert.
  cmpi.b   #1,ap_evbut+1(a0)        ; wurde auf Mehrfachklicks gewartet ?
  bls.b    sc_nom                   ; nein
  subq.w   #1,mcl_in_events         ; ja, ZÑhler dekrementieren
 sc_nom:
+	ENDIF
  cmp.b    ap_evbut+1(a0),d1        ; nclicks > wait_nclicks?
  bhi.b    sc_ok                    ; ja, es sind nur wait_nclicks eingetroffen
  move.b   d1,ap_evbut+1(a0)        ; Mehrfachklick akzeptiert
@@ -2146,7 +2149,7 @@ handle_mov:
 ; bsr     vdi_quick
  move.l   int_mx,-(sp)             ; Interrupt-Mausposition holen
 
- move.w   mcl_timer,d0             ; warte ich auf einen Mehrfachklicks ?
+ move.w   mcl_timer,d0             ; warte ich auf einen Mehrfachklick?
  beq.b    hm_dcl_ok                ; nein
  move.w   gr_mkmx,d1               ; X alt
  sub.w    (sp),d1                  ; - X aktuell
@@ -2510,12 +2513,15 @@ but_int:
  cmp.w    mcl_bstate,d0            ; gleicher Status wie beim ersten Klick ?
  bne.b    but_int_defer            ; nein, spÑter behandeln
  addq.w   #1,mcl_count             ; ZÑhler fÅr Mehrfachklicks erhîhen
- addq.w   #3,mcl_timer             ; Zeitintervall fÅr weitere Klicks erhîhen
+ addq.w   #3,mcl_timer             ; Zeitintervall fÅr weitere Klicks erhîhen, um 60ms
  bra.b    but_int_defer            ; Klick noch nicht Åbermitteln
 * Vorher kam kein Klick, dies ist kein zweiter eines vorherigen Klick
 but_int_1st:
+	IFEQ FASTCLICK_SUPPORT
+ ; Dieser Mechanismus hat nie funktioniert.
  tst.w    mcl_in_events            ; warte ich auf Mehrfachklicks ?
  beq.b    but_int_send1            ; nein
+	ENDIF
  tst.w    d0                       ; ist Åberhaupt geklickt worden ?
  beq.b    but_int_send1            ; nein
  move.w   #1,mcl_count             ; ZÑhler fÅr Mehrfachklicks auf 1
@@ -2643,7 +2649,7 @@ ti_int_weiter2:
  rts
 err_stkovl:
  clr.l    act_appl                      ; Reentranz verhindern
- jmp      fatal_stack
+ jmp      fatal_stack                   ; Fataler Fehler: StapelÅberlauf
 
 
 **********************************************************************
@@ -2883,6 +2889,10 @@ aptr_loop_cont2:
 *
 * void get_ev_xy_bkstate(a0 = int *out)
 *
+* Wenn die globale Variable <prev_count> gesetzt ist, wird nicht
+* die aktuelle Mausposition geliefert, sondern die in prev_mkmx/y
+* gespeicherte. Anschlieûend wird <prev_count> gelîscht.
+*
 * Ñndert nur a0
 *
 
@@ -2890,12 +2900,12 @@ get_ev_xy_bkstate:
  tst.w    prev_count
  beq.b    gexy_0
  clr.w    prev_count
- move.w   prev_mkmx,(a0)+          ; out[0] = x- Position der Maus bei Event
- move.w   prev_mkmy,(a0)+          ; out[1] = y- Position der Maus bei Event
+ move.l   prev_mkmx,(a0)+          ; out[0] = x- Position der Maus bei Event
+;move.w   prev_mkmy,(a0)+          ; out[1] = y- Position der Maus bei Event
  bra.b    gexy_n0
 gexy_0:
- move.w   gr_mkmx,(a0)+
- move.w   gr_mkmy,(a0)+
+ move.l   gr_mkmx,(a0)+            ; x und y
+;move.w   gr_mkmy,(a0)+
 gexy_n0:
  move.w   gr_evbstate,(a0)+        ; out[2] = bstate bei Event
  move.w   gr_mkkstate,(a0)         ; out[3] = kstate bei Event
@@ -2972,10 +2982,13 @@ evnt_button:
 evb_wait:
  move.l   d7,d0
  swap     d0
+	IFEQ FASTCLICK_SUPPORT
+ ; Dieser Mechanismus hat nie funktioniert.
  cmpi.b   #1,d0                    ; bt_n (Anzahl Klicks)
  bls.b    evb_nomulti
  addq.w   #1,mcl_in_events         ; Anzahl der erwarteten Mehrfachklicks
 evb_nomulti:
+	ENDIF
  move.l   act_appl,a1
  move.l   d7,ap_evbut(a1)
  moveq    #EV_BUT,d0
@@ -3989,15 +4002,20 @@ evm_l12:
 ;move.l   d0,d0
  bsr      wait_timer
 evm_l13:
+	IFEQ FASTCLICK_SUPPORT
+ ; Dieser Mechanismus hat nie funktioniert.
  cmpi.b   #1,ap_evbut+1(a5)
  shi      d1
  bls.b    emu_nomul1
  addq.w   #1,mcl_in_events         ; warte auf Mehrfachklicks
 emu_nomul1:
+	ENDIF
  move.l   d7,d0                    ; hbits/rbits
  move.l   a5,a1
  bsr      appl_wait
  move.w   ap_hbits(a5),d6          ; eingetroffene EVENTs
+	IFEQ FASTCLICK_SUPPORT
+ ; Dieser Mechanismus hat nie funktioniert.
  btst     #EVB_BUT,d6              ; EV_BUT eingetroffen ?
  bne.b    emu_nomul                ; ja, mcl_in_events schon dekrementiert
  tst.b    d1                       ; Mehrfachklicks ?
@@ -4006,6 +4024,7 @@ emu_nomul1:
  beq.b    emu_nomul
  subq.w   #1,mcl_in_events         ; ZÑhler dekrementieren, da verarbeitet
 emu_nomul:
+	ENDIF
  move.w   d7,d0
  move.l   a5,a0
  bsr      _rmv_ap_timer

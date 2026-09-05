@@ -431,7 +431,9 @@ aes_start:
  clr.w    mcl_bstate
  clr.w    mcl_timer
  clr.w    mcl_count
- clr.w    mcl_in_events
+	IFEQ FASTCLICK_SUPPORT
+ clr.w    mcl_in_events            ; das Konzept hat nie funktioniert
+	ENDIF
 
  clr.w    gr_mkmstate
  clr.w    gr_mkkstate
@@ -11550,7 +11552,7 @@ gem_magics:
  DC.L     aes_start                ; $08: Start von AES/DESKTOP
 
  DC.L     'MAGX'                   ; $0c: bei KAOS : 'KAOS'
- DC.L     $22082026                ; $10: Erstelldatum
+ DC.L     VER_MAGIC_DATE           ; $10: Erstelldatum
  DC.L     change_resolution        ; $14: d0=dev/d1=txt/d2=xdv
  DC.L     shel_vector              ; $18: ROM-Desktop
  DC.L     aes_bootdrv              ; $1c: char *, hierhin kommt DESKTOP.INF
@@ -11562,8 +11564,8 @@ gem_magics:
 
 * ab MAGIX:
 
- DC.W     $0622                    ; $30: Versionsnummer
- DC.W     3                        ;   0=à 1=á 2=â 3=release
+ DC.W     VER_MAGIC                ; $30: Versionsnummer
+ DC.W     VER_MAGIC_REL            ;   0=à 1=á 2=â 3=release
  DC.L     _basepage                ; $34:
  DC.L     moff_cnt                 ; $38:
  DC.L     shel_buf_len             ; $3c: unsigned int, L„nge

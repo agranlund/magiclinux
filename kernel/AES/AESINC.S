@@ -8,6 +8,14 @@
      INCLUDE "KERNEL.INC"
      INCLUDE "DOS.INC"
 
+	; Versionsnummern
+
+VER_MAGIC      EQU $0622         ; 16 bit, Version 6.22
+VER_MAGIC_DATE EQU $05092026     ; 32 bit: DDMMYYYY
+VER_MAGIC_REL  EQU 3             ; 16 bit: 0=à 1=á 2=â 3=release
+
+
+	; Konfiguration
 
 MACOS_MENU_SUPPORT  EQU  0
 MANIPULATE_STARTPIC EQU  1
@@ -637,7 +645,11 @@ TMPLEN         SET  TMPLEN2
 mcl_timer:     DS.W 1              /* int  mcl_timer                       */
 mcl_bstate:    DS.W 1              /* int  mcl_bstate                      */
 mcl_count:     DS.W 1              /* int  mcl_count                       */
+	IF FASTCLICK_SUPPORT
+mcl_unused:    DS.W 1              /* TODO: remove */
+	ELSE
 mcl_in_events: DS.W 1              /* int  mcl_in_events                   */
+	ENDIF
 
 prev_count:    DS.W 1              /* int  prev_count                      */
 prev_mnclicks: DS.W 1              /* int  prev_mnclicks                   */
