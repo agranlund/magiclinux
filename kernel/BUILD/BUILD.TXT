@@ -7,7 +7,9 @@ D_MONTH	EQU	12
 D_YEAR	EQU	2003
 D_BCD	EQU	$12292003			; mmttjj
 
-MagiC version number and build date are in AESMAIN.S a label "gem_magics:"
+MagiC version number and build date are defined in AESINC.S and used
+in AESMAIN.S. Unfortunately this is independent from the date
+in HOSTBIOS.S.
 
 
 Commands
