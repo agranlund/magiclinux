@@ -323,9 +323,6 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
     Note that this link can be followed in the host, because it's a valid path, and in the Atari emulator,
     because the destination host path is located inside Atari's H: virtual drive.
 - The running debug build is marked with "[DEBUG]" in the window title.
-
-2026-08-16
-
 - Support for Kernel API 3 removed, for better code readability.
 - New version of 4-colour screen driver MFM4IP.SYS now correctly reports vertically stretched pixels in ST-mid resolution.
   Note that MagicVDI usually reports 278µm x 278µm pixels, because they are supposed to be quadratic:
@@ -337,8 +334,18 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
     default  ---        278x278
 
   It's not clear if this behaviour is sensible, it may be changed later.
-  
+
   2026-08-22
-  
+
   - Not the first 8 bytes, but the first 2048 bytes must be read protected in 68k user mode, i.e. below address 0x800.
-  
+
+2026-09-05
+
+- Version 0.99
+- Debug support in emulator improved.
+- New MagiC kernel v6.22:
+  - Fast Click support for applications not waiting for double clicks (Magxdesk, Icnedit, Screen Manager, ...).
+  - Screen manager handles double clicks manually, for Fast Click compatibility.
+  - Fast Drag for every application, i.e. multi-click is cancelled immediately on mouse movement.
+- Magxdesk v5.10:
+  - Fast Click support. Icon is selected on first click and opened on second one, like in other operating systems.

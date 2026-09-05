@@ -56,6 +56,8 @@ extern int m68k_get_super();
 extern unsigned m68k_get_pc();
 extern uint32_t *m68k_get_regs_da();    // get register table, index 0..7: Dx, index 8..15: Ax
 extern const char *exception68k_to_name(uint32_t addr);
+extern const char *get_dbg_timestamp();
+extern void print_app(uint32_t addr68k);
 #if defined(__cplusplus)
 }
 #endif
@@ -89,7 +91,14 @@ extern uint32_t m68k_breakpoints[M68K_BREAKPOINTS][2];      //  68k address and 
 #endif
 
 #if defined(M68K_PASSPOINTS)
-extern uint32_t m68k_passpoints[M68K_PASSPOINTS][2];      //  68k address and range
+struct m68k_passpoint_t
+{
+    uint32_t pc;
+    uint32_t range;
+    const char *name;
+};
+extern struct m68k_passpoint_t m68k_passpoints[M68K_PASSPOINTS];
+#define M68K_PASSPOINTS_MAX_MESSAGES 999999
 #endif
 
 #if defined(M68K_WRITE_WATCHES)

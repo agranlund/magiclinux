@@ -64,7 +64,7 @@ uint32_t m68k_breakpoints[M68K_BREAKPOINTS][2];      //  68k address and range, 
 #endif
 
 #if defined(M68K_PASSPOINTS)
-uint32_t m68k_passpoints[M68K_PASSPOINTS][2];      //  68k address and range
+struct m68k_passpoint_t m68k_passpoints[M68K_PASSPOINTS];
 #endif
 
 #if defined(M68K_WRITE_WATCHES)
@@ -2102,14 +2102,20 @@ uint32_t CMagiC::AtariBIOSInit(uint32_t params, uint8_t *addrOffset68k)
     //m68k_breakpoints[0][1] = m68k_breakpoints[0][0] + 4;   // range
 #endif
 #if defined(M68K_PASSPOINTS)
-    m68k_passpoints[0][0] = addrOsRomStart + 0x0001F2AC + 8;       // hdb_send + 8
-    m68k_passpoints[0][1] = 0x01;   // range
-    m68k_passpoints[1][0] = addrOsRomStart + 0x0001F2D0;    // hdb_general
-    m68k_passpoints[1][1] = 1;   // range
-    m68k_passpoints[2][0] = addrOsRomStart + 0x01F19C + 12;       // handle_but + 12
-    m68k_passpoints[2][1] = 1;   // range
-    m68k_passpoints[3][0] = addrOsRomStart + 0x027008;       // wwc_topit
-    m68k_passpoints[3][1] = 16;   // range
+    m68k_passpoints[0].pc = addrOsRomStart + 0x0001F2AC + 8;       // hdb_send + 8
+    m68k_passpoints[0].range = 1;
+    m68k_passpoints[0].name = "hdb_send+8";
+    m68k_passpoints[1].pc = addrOsRomStart + 0x0001F2D0;    // hdb_general
+    m68k_passpoints[1].range = 1;
+    m68k_passpoints[1].name = "hdb_general";
+    m68k_passpoints[2].pc = addrOsRomStart + 0x01F19C + 12;       // handle_but + 12
+    m68k_passpoints[2].range = 1;
+    m68k_passpoints[2].name = "handle_but+12";
+//    m68k_passpoints[3].pc = addrOsRomStart + 0x027008;       // wwc_topit
+//    m68k_passpoints[3][1] = 16;
+    m68k_passpoints[3].pc = addrOsRomStart + 0x1f3a0 + 0xa;       // handle_mov+0xa
+    m68k_passpoints[3].range = 38 - 0xa;
+    m68k_passpoints[3].name = "handle_mov+0xa";
 #endif
     (void) params;
     (void) addrOffset68k;

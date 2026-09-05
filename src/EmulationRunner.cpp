@@ -579,9 +579,7 @@ bool EmulationRunner::convertKeyEvent(SDL_KeyboardEvent *ev)
 
 /** **********************************************************************************************
  *
- * @brief SDL event loop
- *
- * @note Must most probably be run in main thread (GUI thread)?!?
+ * @brief SDL event loop (running in main thread alias GUI thread)
  *
  ************************************************************************************************/
 void EmulationRunner::EventLoop(void)
@@ -731,8 +729,9 @@ void EmulationRunner::EventLoop(void)
             case SDL_MOUSEBUTTONDOWN:
             case SDL_MOUSEBUTTONUP:
                 {
+                    //DebugError2("() -- received mouse button from SDL");
                     const SDL_MouseButtonEvent *ev = &event.button;
-                    DebugInfo2("() - mouse button %s: x = %d, y = %d, button = %d",
+                    DebugInfo2("() - SDL mouse button %s: x = %d, y = %d, button = %d",
                             ev->type == SDL_MOUSEBUTTONUP ? "up" : "down", ev->x, ev->y, ev->button);
                     int atariMouseButton = -1;
                     if (ev->button == 1)
