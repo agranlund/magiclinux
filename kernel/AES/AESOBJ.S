@@ -10,7 +10,7 @@
 
      XREF      config_status       ; von DOS
 
-     XREF      but_int,mov_int
+     XREF      int_but,int_mov
      XREF      fatal_err
      XREF      strlen,toupper,min,max,fillmem,null_s
      XREF      xy_in_grect,grects_intersect
@@ -284,23 +284,23 @@ set_scrmode:
  moveq    #2,d0                    ; Exit alpha mode
  bsr.b    v_escape
 set_mouse_ints:
- move.l   #but_int,vcontrl+14      ; Zusatzcode contrl[7]
+ move.l   #int_but,vcontrl+14      ; Zusatzcode contrl[7]
  move.l   #$7d000000,d0            ; Exchange button change vector
  bsr      vdi_quick                ; vex_butv
- move.l   vcontrl+18,old_but_int   ; Zusatzcode contrl[9]
- move.l   #mov_int,vcontrl+14      ; Zusatzcode contrl[7]
+ move.l   vcontrl+18,old_int_but   ; Zusatzcode contrl[9]
+ move.l   #int_mov,vcontrl+14      ; Zusatzcode contrl[7]
  move.l   #$7e000000,d0            ; exchange mouse movement vector
  bsr      vdi_quick                ; vex_motv
- move.l   vcontrl+18,old_mov_int   ; Zusatzcode contrl[9]
+ move.l   vcontrl+18,old_int_mov   ; Zusatzcode contrl[9]
 sscr_ret:
  rts
 sscr_l1:
  moveq    #3,d0                    ; Enter alpha mode
  bsr.b    v_escape                 ; Bildschirm l”schen und Cursor ein
- move.l   old_but_int,vcontrl+14   ; Zusatzcode contrl[7]
+ move.l   old_int_but,vcontrl+14   ; Zusatzcode contrl[7]
  move.l   #$7d000000,d0            ; Exchange button change vector
  bsr      vdi_quick                ; vex_butv
- move.l   old_mov_int,vcontrl+14   ; Zusatzcode contrl[7]
+ move.l   old_int_mov,vcontrl+14   ; Zusatzcode contrl[7]
  move.l   #$7e000000,d0            ; exchange mouse movement vector
  bra      vdi_quick                ; vex_motv
 

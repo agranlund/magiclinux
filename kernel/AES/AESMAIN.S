@@ -109,7 +109,7 @@ DEBUG     EQU  0
      XREF      _end_mctrl
      XREF      flush_msgbuf
      XREF      mctrl_0,mctrl_1,update_0,update_1
-     XREF      draw_int,timer_int
+     XREF      draw_int,int_timer
      XREF      aes_trap2
 
      XREF      ap_to_lastready,send_msg,_appl_exit
@@ -542,10 +542,10 @@ aes_start:
  trap     #$d                      ; bios Setexc(etv_critic)
  addq.w   #8,sp
  move.l   d0,old_etvc
- move.l   #timer_int,vcontrl+14    ; Zusatzcode contrl[7]
+ move.l   #int_timer,vcontrl+14    ; Zusatzcode contrl[7]
  move.l   #$76000000,d0            ; Exchange timer interrupt vector
  jsr      vdi_quick                ; vex_timv
- move.l   vcontrl+18,old_timer_int ; Zusatzcode contrl[9]
+ move.l   vcontrl+18,old_int_timer ; Zusatzcode contrl[9]
  move.w   vintout,ms_per_tick      ; Millisekunden pro Timer-Tick
 
  move.w   (sp)+,sr                 ; enable_interrupt
@@ -711,7 +711,7 @@ saes_nokaosex:
  move.l   #$50101,-(sp)
  trap     #$d                      ; bios Setexc(etv_critic)
  addq.w   #8,sp
- move.l   old_timer_int,vcontrl+14 ; Zusatzcode contrl[7]
+ move.l   old_int_timer,vcontrl+14 ; Zusatzcode contrl[7]
  move.l   #$76000000,d0            ; Exchange timer interrupt vector
  jsr      vdi_quick                ; vex_timv
  moveq    #0,d0

@@ -65,7 +65,7 @@
      XDEF      evnt_xmesag
      XDEF      appl_exit,appl_trecord,appl_tplay
      XDEF      update_0,update_1,mctrl_0,mctrl_1
-     XDEF      mov_int,but_int,timer_int,draw_int
+     XDEF      int_mov,int_but,int_timer,draw_int
      XDEF      event_happened,send_click,send_mouse
      XDEF      beg_mctrl,end_mctrl
      XDEF      ap_to_lastready
@@ -837,7 +837,7 @@ refr_spec_nxt:
  clr.w    int_but_dirty
  move.w   int_butstate,d0               ; gltiger Zustand
  move.w   #-1,int_butstate              ; gespeicherter Wert ist ungltig!
- bsr      but_int                       ; Neudrcken der Maustaste simulieren
+ bsr      int_but                       ; Neudrcken der Maustaste simulieren
 refr_ende:
  move.w   d1,sr
  rts
@@ -2151,14 +2151,14 @@ handle_mov:
 
  move.w   mcl_timer,d0             ; warte ich auf einen Mehrfachklick?
  beq.b    hm_dcl_ok                ; nein
- move.w   gr_mkmx,d1               ; X alt
+ move.w   mcl_xy,d1                ; X alt
  sub.w    (sp),d1                  ; - X aktuell
  bge.b    hm_pl1
  neg.w    d1                       ; Absolutwert der Differenz
 hm_pl1:
  subq.w   #2,d1
  bhi.b    hm_dcl_clr               ; Maus um > 2 bewegt => Doppelklick l”schen
- move.w   gr_mkmy,d1               ; Y alt
+ move.w   mcl_xy+2,d1              ; Y alt
  sub.w    2(sp),d1                 ; - Y aktuell
  bge.b    hm_pl2
  neg.w    d1
@@ -2504,7 +2504,7 @@ rwap_end:
 * Mausbutton- Interrupt
 *
 
-but_int:
+int_but:
  movem.l  d0/d1/d2/a0/a1/a2,-(sp)
  cmp.w    int_butstate,d0          ; Hat sich Zustand ge„ndert ?
  beq.b    but_int_ignore           ; nein, ignorieren
@@ -2539,6 +2539,7 @@ but_int_defer:
 
 * unterdrcke den Klick hier
 but_int_defer:
+ move.l  int_mx,mcl_xy             ; Mausposition fr den ersten Klick merken
  bra.b	but_int_store
 
 	ENDIF
@@ -2573,7 +2574,7 @@ but_int_ignore:
 * Mausbewegungs- Interrupt
 *
 
-mov_int:
+int_mov:
  movem.l  d0/d1/d2/a0/a1/a2,-(sp)
  move.w   d1,-(sp)                 ; neue y- Koordinate
  move.w   d0,-(sp)                 ; neue x- Koordinate
@@ -2606,7 +2607,7 @@ draw_int:
 * Der VDI-Timer arbeitet mit 50 Hz, also 20 ms pro Tick.
 *
 
-timer_int:
+int_timer:
  addq.l   #1,timer_cnt
  move.l   act_appl,d0                   ; Stack-šberlauf des aktuellen Task?
  beq.b    ti_int_n
@@ -2645,7 +2646,7 @@ ti_int_weiter2:
 
  moveq    #1,d0                         ; ein einzelner Timer-Tick ist abgelaufen
  bsr.b    mclick_countdown              ; Doppelklick-Behandlung fr Maustasten
- move.l   old_timer_int,-(sp)           ; springe in weitere Interrupt-Routinen, falls eingeh„ngt
+ move.l   old_int_timer,-(sp)           ; springe in weitere Interrupt-Routinen, falls eingeh„ngt
  rts
 err_stkovl:
  clr.l    act_appl                      ; Reentranz verhindern
@@ -2656,7 +2657,7 @@ err_stkovl:
 *
 * void mclick_countdown(d0 = int ticks)
 *
-* Wird im Interrupt aufgerufen, von timer_int(), oder beim Verarbeiten
+* Wird im Interrupt aufgerufen, von int_timer(), oder beim Verarbeiten
 * des AES-Ringpuffers, von handle_mov(), bei gesperrten Interrupts.
 *
 

@@ -645,6 +645,7 @@ TMPLEN         SET  TMPLEN2
 mcl_timer:     DS.W 1              /* int  mcl_timer                       */
 mcl_bstate:    DS.W 1              /* int  mcl_bstate                      */
 mcl_count:     DS.W 1              /* int  mcl_count                       */
+mcl_xy:        DS.L 1              /* int  mcl_xy[2] */
 	IF FASTCLICK_SUPPORT
 mcl_unused:    DS.W 1              /* TODO: remove */
 	ELSE
@@ -745,9 +746,9 @@ screenbuf_len: DS.L 1              /* long   screenbuf_len                 */
 was_warmboot:  DS.W 1              /* int:  muž Ctrl-Alt-Del verarbeiten   */
 old_warmbvec:  DS.L 1              /* long: alter Vektor oder NULL         */
 old_trap2:     DS.L 1              /* long: alter Trap #2 Vektor           */
-old_timer_int: DS.L 1              /* long   old_timer_int                 */
-old_mov_int:   DS.L 1              /* long   old_mov_int                   */
-old_but_int:   DS.L 1              /* long   old_but_int                   */
+old_int_timer: DS.L 1              /* long   old_int_timer                 */
+old_int_mov:   DS.L 1              /* long   old_int_mov                   */
+old_int_but:   DS.L 1              /* long   old_int_but                   */
 int_mx:        DS.W 1              /* Interrupt-Mauspos X                  */
 int_my:        DS.W 1              /* Interrupt-Mauspos Y                  */
 int_butstate:  DS.W 1              /* int, vom Interrupt gesetzter Status  */
