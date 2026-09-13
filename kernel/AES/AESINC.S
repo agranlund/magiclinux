@@ -5,26 +5,15 @@
 **********************************************************************
 
 
+     INCLUDE "AESCONF.INC"
+
      INCLUDE "KERNEL.INC"
      INCLUDE "DOS.INC"
 
-	; Versionsnummern
+	; allgemeine Konfiguration
 
-VER_MAGIC      EQU $0622         ; 16 bit, Version 6.22
-VER_MAGIC_DATE EQU $05092026     ; 32 bit: DDMMYYYY
-VER_MAGIC_REL  EQU 3             ; 16 bit: 0=‡ 1=· 2=‚ 3=release
-
-
-	; Konfiguration
-
-MACOS_MENU_SUPPORT  EQU  0
-MANIPULATE_STARTPIC EQU  1
-FASTCLICK_SUPPORT   EQU  1		; unfertig, SCRENMGR braucht "manuelle" Doppelklick-Erkennung
-MACOS_SUPPORT  EQU  1
-VT52_TIMEOUT   EQU  3         ; Sekunden, war urprÅnglich 10
 NEU_SUBMEN     EQU  1
 SUBMEN         EQU  1
-WHEEL_SUPPORT	EQU  1		; Mausrad wird unterstÅtzt
 
 N_WINOBJS EQU  16             ; Anzahl der Objekte
 
