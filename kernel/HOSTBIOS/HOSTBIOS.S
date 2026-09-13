@@ -990,7 +990,7 @@ xcmdexec_macfn:
  rts
 
 
-     INCLUDE "DRIVE.S"			; Dummy-Routinen
+     INCLUDE "DRIVE.S"			; werden von Host behandelt
 
 
 **********************************************************************
@@ -3206,7 +3206,7 @@ handle_key:
 ;   eori.w   #$300,sr          ;von IPL 5 auf 6 zurÅck
 ;   rts
 
-	INCLUDE	"handlkey.s"
+	INCLUDE	"HANDLKEY.S"
 
 **********************************************************************
 *

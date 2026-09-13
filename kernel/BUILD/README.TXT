@@ -1,0 +1,1 @@
+build directory for MagicOnLinux kernel
