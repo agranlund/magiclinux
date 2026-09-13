@@ -1,3 +1,35 @@
+MCMD Crash
+==========
+
+Atari crash
+
+    exc = bus error (2)
+    exception address = 0x6f000d74 (Reserved)
+    access mode = read word
+    pc = 0x0089ef20
+         code = 0x0002 [0xb055] 0x670c
+    sr = 0x0008 (NEG INT=0)
+    usp = 0x008a0d44
+     d0 = 0x008affff
+     d1 = 0x00000000
+     d2 = 0x0000003f
+     d3 = 0x00000020
+     d4 = 0x00000000
+     d5 = 0x00000001
+     d6 = 0x00000001
+     d7 = 0x00000000
+     a0 = 0x6f000d72
+     a1 = 0x008a0d93
+     a2 = 0x0089ed86
+     a3 = 0x0089c684
+     a4 = 0x008a0fd8
+     a5 = 0x6f000d72
+     a6 = 0x6f000e5a
+     a7 = 0x007ceba2
+    program path = C:\GEMSYS\GEMDESK\MCMD.TOS
+    pd = 0x0089c604
+
+
 AES-Mausverarbeitung
 ====================
 
