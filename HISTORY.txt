@@ -349,3 +349,7 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
   - Fast Drag for every application, i.e. multi-click is cancelled immediately on mouse movement.
 - Magxdesk v5.10:
   - Fast Click support. Icon is selected on first click and opened on second one, like in other operating systems.
+
+2026-09-13
+
+- Some MagiC kernel sources reorganised and Atari kernel added.
