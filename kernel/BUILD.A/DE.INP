@@ -1,4 +1,6 @@
 de\magibios
+prebuilt\xfs95ini.o
+prebuilt\ide.o
 ..\build\prebuilt\internat\read_inf
 ..\build\prebuilt\internat\math
 ..\build\prebuilt\internat\std
@@ -8,7 +10,7 @@ de\magibios
 ..\build\prebuilt\internat\dfs_u.o
 ..\build\prebuilt\internat\dev_bio7.o ..\build\prebuilt\internat\dev_pipe.o ..\build\prebuilt\internat\dev_mem.o
 ..\build\internat\dfs_fat.o
-..\build\prebuilt\internat\mxvdiknp.o
+prebuilt\mxvdiknl.o
 ..\build\prebuilt\internat\drivers.o
 ..\build\prebuilt\internat\filediv.o
 ..\build\prebuilt\internat\init_res.o

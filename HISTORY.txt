@@ -353,3 +353,7 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 2026-09-13
 
 - Some MagiC kernel sources reorganised and Atari kernel added.
+
+2026-09-19
+
+- MagiC kernel for Atari repaired, aln did not report unknown references and created corrupt output.
