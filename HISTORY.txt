@@ -357,3 +357,8 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 2026-09-19
 
 - MagiC kernel for Atari repaired, aln did not report unknown references and created corrupt output.
+
+2026-09-20
+
+- MCMD 2.69: Avoid crash due to long lines during GOTO processing in batch files.
+
