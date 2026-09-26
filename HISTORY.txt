@@ -362,3 +362,7 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 
 - MCMD 2.69: Avoid crash due to long lines during GOTO processing in batch files.
 
+2026-09-26
+
+- New version MAGXDESK v5.11: Crash resolved when user tried to a assign an icon to a folder.
+
