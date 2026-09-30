@@ -379,3 +379,6 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 - MagiC kernel: drag detection via evnt_multi() instead of polling
 - MagiC kernel and Magxdesk: drag detection time increased from 100ms to 200ms to avoid
   unwanted double-scroll effects etc.
+- The debug version binary of the emulator is now called "magic-on-linux-debug".
+- Minor script improvements
+

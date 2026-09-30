@@ -20,12 +20,18 @@ endif()
 file(GLOB_RECURSE m68k src/m68k/*.c src/m68k/*.h)
 file(GLOB_RECURSE sources main.cpp src/*.cpp inc/*.h)
 
-add_executable(magic-on-linux ${sources} ${m68k})
-target_include_directories(magic-on-linux PUBLIC inc src/m68k ${SDL2_INCLUDE_DIRS})
-if(APPLE)
-    target_link_directories(magic-on-linux PUBLIC ${SDL2_LIBRARY_DIRS})
+if(CMAKE_BUILD_TYPE STREQUAL Debug)
+set(name-of-executable magic-on-linux-debug)
+else()
+set(name-of-executable magic-on-linux)
 endif()
-target_link_libraries(magic-on-linux PUBLIC ${SDL2_LIBRARIES} SDL2_mixer)
+add_executable(${name-of-executable} ${sources} ${m68k})
+
+target_include_directories(${name-of-executable} PUBLIC inc src/m68k ${SDL2_INCLUDE_DIRS})
+if(APPLE)
+    target_link_directories(${name-of-executable} PUBLIC ${SDL2_LIBRARY_DIRS})
+endif()
+target_link_libraries(${name-of-executable} PUBLIC ${SDL2_LIBRARIES} SDL2_mixer)
 
 if(APPLE)
     add_compile_definitions(
@@ -45,7 +51,7 @@ if(NOT APPLE)
 # Installs the executable to /usr/local/bin/
 # For e.g. "/opt/bin/": cmake .. -DCMAKE_INSTALL_PREFIX:PATH=/opt ..
 #                       make install
-install(TARGETS magic-on-linux)
+install(TARGETS ${name-of-executable})
 install(FILES assets/magic-on-linux.desktop DESTINATION share/applications)
 install(FILES assets/magic-on-linux.png DESTINATION share/icons/hicolor/512x512/apps)
 # index and cache are mandatory, otherwise the .desktop file must specify an absolute path to the icon
