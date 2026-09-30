@@ -381,4 +381,5 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
   unwanted double-scroll effects etc.
 - The debug version binary of the emulator is now called "magic-on-linux-debug".
 - Minor script improvements
+- Minor changes in rootfs
 
