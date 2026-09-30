@@ -1,13 +1,13 @@
 **********************************************************************
 *
-* AES-Konfiguration fÅr MagicOnLinux
+* AES-Konfiguration fÅr MagiC (fÅr Atari)
 *
 **********************************************************************
 
 	; Versionsnummern
 
 VER_MAGIC      EQU $0622         ; 16 bit, Version 6.22
-VER_MAGIC_DATE EQU $13092026     ; 32 bit: DDMMYYYY
+VER_MAGIC_DATE EQU $30092026     ; 32 bit: DDMMYYYY
 VER_MAGIC_REL  EQU 3             ; 16 bit: 0=‡ 1=· 2=‚ 3=release
 
 

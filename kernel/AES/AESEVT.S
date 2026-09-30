@@ -4063,7 +4063,7 @@ evm_l16:
 
 	IF FASTCLICK_SUPPORT
 
-	IF 1
+	IF 0
 
 **********************************************************************
 *
@@ -4111,7 +4111,7 @@ evnt_drag:
  pea      (sp)                     ; Platz fÅr RÅckgabewerte
  clr.l    -(sp)                    ; keine messages
  move.l   #$00010100,-(sp)         ; not=0,clicks=1,mask=1,bstate=0(linke Taste losgelassen)
- pea      1000                      ; 100ms Timer
+ pea      200                      ; 200ms Timer
  clr.l    -(sp)                    ; kein zweites Rechteck
  clr.l    -(sp)                    ; kein erstes Rechteck
  move.w   #EV_BUT+EV_TIM,-(sp)
