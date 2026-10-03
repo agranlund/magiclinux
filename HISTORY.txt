@@ -386,4 +386,5 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 2026-10-03
 
 - SHOWFREE.TOS rewritten and moved from GEMSYS\GEMDESK to EXTRAS
+- MOD_APP.TTP overhauled: no crash when run without parameters, compatibility with newer APPLICAT
 
