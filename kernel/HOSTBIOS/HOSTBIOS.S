@@ -434,7 +434,7 @@ MSysX:
  DC.L	act_pd			; $14
  DC.L	act_appl			; $18
  DC.L	4				; $1c MacSysX_verAtari
-
+; Die folgenden Felder werden vom Emulator ausgefÅllt, bevor der Kernel gestartet wird
  DC.L	0				; $20 MacSysX_verMac
  DC.W	0				; $24 CPU (30=68030, 40=68040)
  DC.W	0				; $26 FPU-Typ
@@ -448,7 +448,7 @@ MSysX:
  DC.L	0				; $44 MacSysX_Dosound
  DCB.L	PTRLEN,0			; $48 MacSysX_VdiInit
  DC.L	0				; $58 MacSysX_pixmap
- DC.L	0				; MacSysX_pMMXCookie
+ DC.L	0				; MacSysX_pMMXCookie, der Zeiger wird vom Emulator gesetzt
  DCB.L	PTRLEN,0			; MacSysX_Xcmd
  DC.L	0				; MacSysX_PPCAddr, unused in MagicOnLinux
  DC.L	0				; MacSysX_VideoAddr, unused in MagicOnLinux
