@@ -421,7 +421,7 @@ ENDIF
 **********************************************************************
 *
 * Header fÅr MagicOnLinux. öbergabestruktur zwischen
-* Atari und Host
+* Atari und Host. Muû zu MACXKER.INC passen.
 *
 **********************************************************************
 
@@ -489,9 +489,9 @@ MSysX:
  DCB.L	PTRLEN,0			; MacSysX_drv2devcode
  DCB.L	PTRLEN,0			; MacSysX_rawdrvr
  DC.L	0				; MacSysX_Daemon
- DC.L     0                   ; MacSysX_BlockDev
- DC.L     0                   ; reserved for future use
- DC.L     0                   ; reserved for future use
+ DC.L	0                   ; MacSysX_BlockDev
+ DC.L	0                   ; MacSysX_Network
+ DC.L	0                   ; MacSysX_Setscreen
  DC.L	0				; MacSysX_Yield
 
 **********************************************************************
