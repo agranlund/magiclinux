@@ -3444,7 +3444,8 @@ uint32_t CMagiC::AtariExit(uint32_t params, uint8_t *addrOffset68k)
  ************************************************************************************************/
 uint32_t CMagiC::AtariDebugOut(uint32_t params, uint8_t *addrOffset68k)
 {
-    DebugInfo2("(%s)", CConversion::textAtari2Host(addrOffset68k + params));
+    // Treat like error here to make sure that this debug output will not be suppressed
+    DebugError2("(%s)", CConversion::textAtari2Host(addrOffset68k + params));
     (void) params;
     (void) addrOffset68k;
 

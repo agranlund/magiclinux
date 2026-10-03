@@ -1005,7 +1005,7 @@ struct MacXSysHdr
     UINT16_BE    MacSysX_cpu;               // 0x24: CPU (20 = 68020, 30=68030, 40=68040)
     UINT16_BE    MacSysX_fpu;               // 0x26: FPU (0=nothing,4=68881,6=68882,8=68040)
     #if MAGIC_KERNEL_API_VERSION > 0
-    PTR32_HOST   MacSysX_init;              // 0x28: first initialisiation done
+    PTR32_HOST   MacSysX_init;              // 0x28: first initialisation done
     UINT32_BE    MacSysX_dev_in;            // 0x2c: Bconin()
     UINT32_BE    MacSysX_dev_out;           // 0x30: Bconout()
     UINT32_BE    MacSysX_Ikbdws;            // 0x34: Ikbdws()
