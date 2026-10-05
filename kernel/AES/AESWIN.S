@@ -3453,9 +3453,11 @@ wwc_unshade:
  beq      wwc_ende                 ; Fehler beim UnShaden
  move.w   #WM_UNSHADED,d5
  bra      wwc_endsw
- 
+
 wwc_no_shade:
 	IF FASTCLICK_SUPPORT
+ move.l   act_appl,a0
+ jsr      set_mouse_app            ; !!
  move.w   d1,-(sp)                ; d1 retten
  jsr      evnt_drag
  move.w   (sp)+,d1                ; d1 zurÅck

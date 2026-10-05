@@ -4083,7 +4083,7 @@ evdr_loop:
  beq.b    evdr_but				; nein, Button eingetroffen
  move.l   timer_cnt,d0
  sub.l    d7,d0               ; Anzahl aufgelaufener 200-Hz-Ticks
- cmpi.w   #5,d0               ; schon 100ms (5 * 20 ms) erreicht?
+ cmpi.w   #10,d0               ; schon 200ms (10 * 20 ms) erreicht?
  bcs.b    evdr_loop           ; nein
  moveq    #EV_TIM,d0          ; timeout
  bra.b    evdr_end
@@ -4095,7 +4095,7 @@ evdr_end:
 
 	ELSE
 	
-	* Funktioniert nicht, weil der SCRENMGR die Mauskontrolle nicht hat
+	* Funktioniert nur, wenn der SCRENMGR die Mauskontrolle hat
 
 **********************************************************************
 *

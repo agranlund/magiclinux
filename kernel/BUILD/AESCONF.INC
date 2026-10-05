@@ -7,7 +7,7 @@
 	; Versionsnummern
 
 VER_MAGIC      EQU $0622         ; 16 bit, Version 6.22
-VER_MAGIC_DATE EQU $30092026     ; 32 bit: DDMMYYYY
+VER_MAGIC_DATE EQU $05102026     ; 32 bit: DDMMYYYY
 VER_MAGIC_REL  EQU 3             ; 16 bit: 0=à 1=á 2=â 3=release
 
 
