@@ -2102,20 +2102,20 @@ uint32_t CMagiC::AtariBIOSInit(uint32_t params, uint8_t *addrOffset68k)
     //m68k_breakpoints[0][1] = m68k_breakpoints[0][0] + 4;   // range
 #endif
 #if defined(M68K_PASSPOINTS)
-    m68k_passpoints[0].pc = addrOsRomStart + 0x0001F2AC + 8;       // hdb_send + 8
+    m68k_passpoints[0].pc = addrOsRomStart + 0x01F2B0 + 8;       // hdb_send + 8
     m68k_passpoints[0].range = 1;
     m68k_passpoints[0].name = "hdb_send+8";
-    m68k_passpoints[1].pc = addrOsRomStart + 0x0001F2D0;    // hdb_general
+    m68k_passpoints[1].pc = addrOsRomStart + 0x0001F2D4;    // hdb_general
     m68k_passpoints[1].range = 1;
     m68k_passpoints[1].name = "hdb_general";
-    m68k_passpoints[2].pc = addrOsRomStart + 0x01F19C + 12;       // handle_but + 12
+    m68k_passpoints[2].pc = addrOsRomStart + 0x01F198;       // handle_but
     m68k_passpoints[2].range = 1;
     m68k_passpoints[2].name = "handle_but+12";
 //    m68k_passpoints[3].pc = addrOsRomStart + 0x027008;       // wwc_topit
 //    m68k_passpoints[3][1] = 16;
-    m68k_passpoints[3].pc = addrOsRomStart + 0x1f3a0 + 0xa;       // handle_mov+0xa
-    m68k_passpoints[3].range = 38 - 0xa;
-    m68k_passpoints[3].name = "handle_mov+0xa";
+//    m68k_passpoints[3].pc = addrOsRomStart + 0x1f3a0 + 0xa;       // handle_mov+0xa
+//    m68k_passpoints[3].range = 38 - 0xa;
+//    m68k_passpoints[3].name = "handle_mov+0xa";
 #endif
     (void) params;
     (void) addrOffset68k;
@@ -3445,7 +3445,8 @@ uint32_t CMagiC::AtariExit(uint32_t params, uint8_t *addrOffset68k)
 uint32_t CMagiC::AtariDebugOut(uint32_t params, uint8_t *addrOffset68k)
 {
     // Treat like error here to make sure that this debug output will not be suppressed
-    DebugError2("(%s)", CConversion::textAtari2Host(addrOffset68k + params));
+    static unsigned count = 0;
+    fprintf(stderr, "##%4u Atari ## %s\n", count++, CConversion::textAtari2Host(addrOffset68k + params));
     (void) params;
     (void) addrOffset68k;
 
