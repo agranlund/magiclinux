@@ -1290,6 +1290,18 @@ void m68k_execute(void)
                                 get_dbg_timestamp(), REG_PC, REG_PC - addrOsRomStart, REG_A[0], REG_D[0], REG_D[1],
                                 m68k_passpoints[i].name, REG_PC - m68k_passpoints[i].pc);
                     #if 1
+                    if (i == 2)
+                    {
+                        uint32_t sp = REG_A[7];
+                        if (sp < mem68kSize - 8)
+                        {
+                            uint16_t sp4 = (mem68k[sp + 4] << 8) + mem68k[sp + 5];
+                            uint16_t sp6 = (mem68k[sp + 6] << 8) + mem68k[sp + 7];
+                            fprintf(stderr, " 4(sp) = 0x%04x\n", sp4);
+                            fprintf(stderr, " 6(sp) = 0x%04x\n", sp6);
+                        }
+                    }
+
                     if ((i <= 1) && (REG_PC == m68k_passpoints[i].pc))
                     {
                         print_app(REG_A[0]);
