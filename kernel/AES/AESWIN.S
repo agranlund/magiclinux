@@ -3456,18 +3456,23 @@ wwc_unshade:
 
 wwc_no_shade:
 	IF FASTCLICK_SUPPORT
- move.l   act_appl,a0
- jsr      set_mouse_app            ; !!
- move.w   d1,-(sp)                ; d1 retten
+ tst.b    -$12(a6)                 ; Fenster ist aktiv ?
+ bne.b    wwc_n1                   ; ja, immer gleich verschieben
+ ; Mausklick auf Fenstertitel im Hintergrund
+ move.l   act_appl,a0              ; screnmgr
+ jsr      set_mouse_app            ; Mausklicks an aktive Applikation verhindern
+ move.w   d1,-(sp)                 ; d1 retten
  jsr      evnt_drag
- move.w   (sp)+,d1                ; d1 zurÅck
- btst     #EVB_TIM,d0             ; NE: drag detected, EQ: mouse button released
+ move.w   (sp)+,d1                 ; d1 zurÅck
+ btst     #EVB_TIM,d0              ; NE: drag detected, EQ: mouse button released
+ bne.b    wwc_n1                   ; ja, immer verschieben
+ bra      wwc_topit                ; nein, Fenster toppen
 	ELSE
  btst     #0,gr_mkmstate+1         ; Langer Klick ?
-	ENDIF
  bne.b    wwc_n1                   ; ja, immer verschieben
  tst.b    -$12(a6)                 ; Fenster ist aktiv ?
  beq      wwc_topit                ; nein, Fenster toppen
+	ENDIF
  btst     #2,look_flags+1          ; expliziter Backdropper ?
  beq.b    wwc_n1                   ; ja, verschieben
  bra      wwc_do_drop              ; nein, Backdrop
