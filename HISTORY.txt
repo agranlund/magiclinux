@@ -398,4 +398,5 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
   while background windows can be either put to front, using a short click, or moved, using a long click.
 - Note that a side effect of the Fast Click feature is that background are automatically moved to front
   while being reduced or expanded by double clicking the title bar.
-
+- APPLICAT: Icon window can be topped, and error alert when no more AES windows available
+  (issue #108)
