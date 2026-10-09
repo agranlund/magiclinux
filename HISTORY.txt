@@ -400,3 +400,9 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
   while being reduced or expanded by double clicking the title bar.
 - APPLICAT: Icon window can be topped, and error alert when no more AES windows available
   (issue #108)
+
+2026-10-10
+
+- APPLICAT v1.04: keyboard scroll support for icon window, selection malfunctions in application
+  column resolved, .inf file can be passed as parameter
+
