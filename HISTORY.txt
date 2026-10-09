@@ -405,4 +405,5 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 
 - APPLICAT v1.04: keyboard scroll support for icon window, selection malfunctions in application
   column resolved, .inf file can be passed as parameter
+- MCMD v2.70: REM internal command added, for compatibility
 
