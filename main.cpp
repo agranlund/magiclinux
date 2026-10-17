@@ -35,7 +35,8 @@ static void print_opt(const struct option *options)
 {
     const char *argnames[] =
     {
-        nullptr,
+        nullptr,        // --help
+        nullptr,        // --version
         "config-file",
         nullptr,
         nullptr,
@@ -56,6 +57,7 @@ static void print_opt(const struct option *options)
     const char *descriptions[] =
     {
         "                     display help text and exit",
+        "                  display version text and exit",
         "       open configuration file in editor and exit",
         "              configuration file (default: ~/.config/magic-on-linux.conf)",
         "             write configuration file with default values and exit",
@@ -564,28 +566,35 @@ int main(int argc, char * const argv[])
     {
         // optind, initialised to 1, is an external variable from getopt()
         // and next index to be processed.
+        // Attention: Always hold this table in sync with print_opt() accordingly!
         int long_option_index = 0;
         static const struct option long_options[] =
         {
             {"help",              no_argument,       nullptr, 'h' },
+            {"version",           no_argument,       nullptr, 'v' },
             {"config",            required_argument, nullptr, 'c' },
             {"config-edit",       no_argument,       nullptr, 'e' },
             {"config-write",      no_argument,       nullptr, 'w' },
             {"atari-screen-mode", required_argument, nullptr, 'a' },
             {"geometry",          required_argument, nullptr, 'g' },
             {"stretch",           required_argument, nullptr, 's' },
+            #define MOUSE_OPT 8
             {"mouse-mode",        required_argument, nullptr,  0 },      // long_option_index 7
             {"memsize",           required_argument, nullptr, 'm' },
             {"lang",              required_argument, nullptr, 'l' },
             {"rootfs",            required_argument, nullptr, 'r' },
             {"kernel",            required_argument, nullptr, 'k' },
+            #define CART_OPT 13
             {"cartridge",         required_argument, nullptr,  0 },      // long_option_index 12
+            #define EDITOR_OPT (CART_OPT + 1)
             {"editor",            required_argument, nullptr,  0 },      // long_option_index 13
+            #define A2H_OPT (EDITOR_OPT + 1)
             {"tconv-a2h",         required_argument, nullptr,  0 },      // long_option_index 14
+            #define H2A_OPT (EDITOR_OPT + 2)
             {"tconv-h2a",         required_argument, nullptr,  0 },      // long_option_index 15
             {nullptr,             0,                 nullptr,  0 }
         };
-        c = getopt_long(argc, argv, "hc:ewa:g:s:m:l:r:k:",
+        c = getopt_long(argc, argv, "hvc:ewa:g:s:m:l:r:k:",
                         long_options, &long_option_index);
         //printf("getopt_long() -> %d (c = '%c'), long_option_index = %d\n", c, c, long_option_index);
 
@@ -605,30 +614,40 @@ int main(int argc, char * const argv[])
                     printf(" with arg %s", optarg);
                 printf("\n");
                 #endif
-                if (long_option_index == 7)
+                if (long_option_index == MOUSE_OPT)
                 {
                     arg_mouse_mode = optarg;
                 }
                 else
-                if (long_option_index == 12)
+                if (long_option_index == CART_OPT)
                 {
                     arg_cartridge = optarg;
                 }
                 else
-                if (long_option_index == 13)
+                if (long_option_index == EDITOR_OPT)
                 {
                     editor_command = optarg;
                 }
                 else
-                if (long_option_index == 14)
+                if (long_option_index == A2H_OPT)
                 {
                     file_a2h = optarg;
                 }
                 else
-                if (long_option_index == 15)
+                if (long_option_index == H2A_OPT)
                 {
                     file_h2a = optarg;
                 }
+                break;
+
+            case 'v':
+                printf("\n");
+                printf(PROGRAM_NAME " v" VERSION_STRING "\n");
+                printf("Run Atari 68k programs in MagiC OS on Linux or macOS\n");
+                printf("(C) Andreas Kromke 2026 A.D.\n");
+                printf("https://gitlab.com/AndreasK/magiclinux\n");
+                printf("\n");
+                return 0;
                 break;
 
             case 'h':

@@ -117,7 +117,7 @@ class Preferences
     static bool AtariHostRootRdOnly;                // Atari M: is write protected
 	static char AtariScrapFileUnixPath[1024];       // the clipboard file is called "scrap" in GEM
 	static char AtariTempFilesUnixPath[1024];
-    static char szPrintingCommand[256];
+    static char szPrintingCommand[256];             // processes MagiC queue files
     static char szAuxPath[256];
     static unsigned Monitor;                        // 0: default
     static int AtariScreenX;                        // -1: auto

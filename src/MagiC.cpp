@@ -1557,7 +1557,7 @@ void CMagiC::PutKeyToBuffer(uint8_t key)
 
 /** **********************************************************************************************
  *
- * @brief The emulator thread encounteres bus error, i.e. called in 68k emulator thread
+ * @brief The emulator thread encountered a bus error, i.e. called in 68k emulator thread
  *
  * @param[in] addr          Atari address in host-endian format
  * @param[in] accessMode    textual description of access mode, e.g. "read byte"

@@ -227,6 +227,11 @@ Atari applications that seem to work (whitelist, alphabetically)
 - 7UP 2.33PL8 [https://github.com/pulsar122/7UP-Editor]
 - Arrow 1.1
 - Artworx v1.42 (complains about missing GDOS, needs case-insensitive drive)
+- BLOCKS v0.92 (Atari Corp. 1992)
+- BREAKOUT (Atari Corp. 1992, by Mike Fulton)
+  Note that this program only works with some keyboard layouts, like DE and US,
+  but not always with UK and FR, depending on colour depth. Symptoms are crippled
+  blocks or an invisible ball. The reason is unclear.
 - CAB 1.5 (freeware)
 - Chagall v01.00
 - COPS [https://tho-otto.de/snapshots/cops/]
@@ -249,6 +254,7 @@ Atari applications that seem to work (whitelist, alphabetically)
 - Intrface 2.30 [https://storage.atari-source.org/atari/mirrors/chapelie.rma.ac.be/atari/programming/]
 - Krieg der Kerne (2/1987)
 - Kubis (5/1992)
+- LANDMINE (Atari Corp. 1992)
 - LATTICE_C (single-app mode)
 - LINES
 - MAPS (8+3 case-insensitive drive)

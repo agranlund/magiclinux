@@ -138,7 +138,7 @@ bool Preferences::AtariHostHomeRdOnly = true;
 bool Preferences::AtariHostRoot = true;                      // Atari M: as host root
 bool Preferences::AtariHostRootRdOnly = true;                // Atari M: is write protected
 char Preferences::AtariTempFilesUnixPath[1024] = "/tmp";
-char Preferences::szPrintingCommand[256] = "echo printing not yet implemented";
+char Preferences::szPrintingCommand[256] = "echo Configure printing command in configuration file!";
 char Preferences::szAuxPath[256];
 unsigned Preferences::Monitor = 0;
 int Preferences::AtariScreenX = -1;    // -1 = auto
@@ -674,7 +674,7 @@ int Preferences::writePreferences(const char *cfgfile)
     fprintf(f, "%s = %d\n",     var_name[VAR_APP_WINDOW_X], AtariScreenX);
     fprintf(f, "%s = %d\n",     var_name[VAR_APP_WINDOW_Y], AtariScreenY);
     fprintf(f, "[ATARI EMULATION]\n");
-    fprintf(f, "%s = %u\n",     var_name[VAR_ATARI_MEMORY_SIZE], AtariMemSize);
+    fprintf(f, "%s = %u kB\n",  var_name[VAR_ATARI_MEMORY_SIZE], AtariMemSize >> 10);
     fprintf(f, "%s = %s\n",     var_name[VAR_ATARI_LANGUAGE], AtariLanguage);
     fprintf(f, "# language "" is default, i.e. no changes on start\n");
     fprintf(f, "%s = %s\n",     var_name[VAR_SHOW_HOST_MENU], bShowHostMenu ? "YES" : "NO");
@@ -817,6 +817,76 @@ static int eval_signed(int *outval, const char **in)
         *outval = (int) value;
         *in = endptr;
         return 0;
+    }
+    return 1;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Evaluate large unsigned number with optional suffix "B" or "k" or "M" or "kB" or "MB"
+ *
+ * @param[out] outval   number
+ * @param[in]  minval   minimum valid number
+ * @param[in]  maxval   maximum valid number
+ * @param[out] in       input line pointer, will be advanced accordingly
+ *
+ * @return 0 for OK or 1 for error
+ *
+ ************************************************************************************************/
+static int eval_large_size(unsigned *outval, unsigned minval, unsigned maxval, const char **in)
+{
+    unsigned value;
+    const char *endptr = *in;
+
+    // first get the number itself
+    int ret = eval_unsigned(&value, 0, 0xffffffff, &endptr);
+    if (ret)
+    {
+        return ret;     // error
+    }
+
+    // skip spaces
+    while(*endptr == ' ')
+    {
+        endptr++;
+    }
+
+    // get optional suffix "B" or "k" or "M" or "kB" or "MB"
+    char c = toupper(*endptr);
+    unsigned shift = 0;
+    if (c == 'K')
+    {
+        endptr++;
+        shift = 10;     // kBytes, 2^10
+    }
+    else
+    if (c == 'M')
+    {
+        endptr++;
+        shift = 20;     // MBytes, 2^20
+    }
+
+    c = toupper(*endptr);
+    if (c == 'B')
+    {
+        endptr++;    // "100 B" or "123 GB" or just "100" or "123G"
+    }
+
+    value <<= shift;
+
+    if (endptr > *in)
+    {
+        if ((value >= minval) && (value <= maxval))
+        {
+            *outval = (unsigned) value;
+            *in = endptr;
+            return 0;
+        }
+        else
+        {
+            fprintf(stderr, "value %u out of range %u..%u\n", value, minval, maxval);
+        }
     }
     return 1;
 }
@@ -1087,7 +1157,7 @@ int Preferences::evaluatePreferencesLine(const char *line)
             break;
 
         case VAR_ATARI_MEMORY_SIZE:
-            num_errors += eval_unsigned(&AtariMemSize, ATARI_RAM_SIZE_MIN, ATARI_RAM_SIZE_MAX, &line);
+            num_errors += eval_large_size(&AtariMemSize, ATARI_RAM_SIZE_MIN, ATARI_RAM_SIZE_MAX, &line);
             break;
 
         case VAR_ATARI_LANGUAGE:

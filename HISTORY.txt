@@ -407,3 +407,10 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
   column resolved, .inf file can be passed as parameter
 - MCMD v2.70: REM internal command added, for compatibility
 
+2026-10-17
+
+- Version 1.0
+- The configuration file accepts suffixes like "kB" or "MB" for Atari memory size, like
+  the command line.
+- Misleading default value for printing command corrected.
+- Command line option "-v" alias "--version" added.
