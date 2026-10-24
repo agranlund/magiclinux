@@ -414,3 +414,8 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
   the command line.
 - Misleading default value for printing command corrected.
 - Command line option "-v" alias "--version" added.
+
+2026-10-24
+
+- MagiCDesk v5.12: Volume free percentage overflow avoided.
+
