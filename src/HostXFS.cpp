@@ -2477,10 +2477,13 @@ INT32 CHostXFS::xfs_xattr
  * @param[in]  name             filename, can be long or 8+3
  * @param[in]  rwflag           0: read, otherwise: write
  * @param[in]  attr             attribute to write if rwflag > 0
- * @param[out] symlink_target          pointer to symlink buffer
+ * @param[out] symlink_target   pointer to symlink buffer
  * @param[in]  addrOffset68k    Host address of 68k memory
  *
  * @return E_OK or 32-bit negative error code
+ *
+ * @note In TOS/KAOS 1, 2 or 3 and EmuTOS, Fattrib() does not find folders! However,
+ *       it does in MagiC, TOS 4 and Hatari's emulated volume.
  *
  * @note Contrary to Fxattr(), this old function ALWAYS follows symbolic links.
  *
