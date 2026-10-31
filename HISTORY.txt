@@ -419,3 +419,10 @@ Avoid double pthread_cancel/join() for emulation task on shutdown.
 
 - MagiCDesk v5.12: Volume free percentage overflow avoided.
 
+2026-10-31
+
+MCMD v2.71:
+- "IF EXIST bla" finds files and folders, "IF EXIST bla\" only finds folders, like in MS-DOS.
+- "IF" also works in interactive mode, like in MS-DOS.
+- Some help texts improved.
+
