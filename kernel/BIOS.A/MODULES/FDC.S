@@ -10,21 +10,13 @@
 */
 
 boot_dsel_floppies:
-/*
- lea      giselect,a0              ; Soundchip
- move.b   #7,(a0)                  ; Register 7 selektieren
- move.b   #$c7,2(a0)               ; Port A/B auf Ausgang,
-                                   ;  Kan„le A/B/C Sound aus
- move.b   #$f8,2(a0)               ; Port A/B auf Ausgang,
-                                   ;  Kan„le A/B/C Rauschen aus
- move.b   #$e,(a0)                 ; Register 14 selektieren
- move.b   #7,2(a0)                 ; Floppies A/B deselektieren und Seite 0
-*/
  lea      giselect,a0              ; Soundchip
  move.b   #7,(a0)                  ; Register 7 selektieren
  move.b   #$c0,2(a0)
  move.b   #$e,(a0)                 ; Register 14 selektieren
- move.b   #7,2(a0)                 ; Floppies A/B deselektieren und Seite 0
+ move.b   2(a0),d0                 ; alten Registerwert auslesen
+ ori.b    #7,d0                    ; Floppies A/B deselektieren und Seite 0
+ move.b   d0,2(a0)                 ; nur die drei Bits „ndern
  rts
 
 
