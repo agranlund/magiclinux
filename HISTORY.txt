@@ -430,3 +430,5 @@ MCMD v2.71:
 
 - APPLICAT v1.10: Changed to Fast Click mouse button handling.
 - AtariDebugOut() strips trailing "\n" or "\r\n" to avoid empty lines in debug output.
+  Note that you now can use the new EMU_DBG.LIB to print transparently to
+  the emulator or, if not available, to stdout.
