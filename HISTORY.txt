@@ -426,3 +426,7 @@ MCMD v2.71:
 - "IF" also works in interactive mode, like in MS-DOS.
 - Some help texts improved.
 
+2026-11-01
+
+- APPLICAT v1.10: Changed to Fast Click mouse button handling.
+
