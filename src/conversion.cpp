@@ -498,11 +498,12 @@ unsigned char CConversion::charAtari2UpperCase(unsigned char c)
  * @brief [static] Convert Atari text to host text and return it
  *
  * @param[in]  atari_text   text in Atari character set
+ * @param[in]  strip_lf     true: remove trailing "\r\n"
  *
  * @return text in utf-8 coding
  *
  ************************************************************************************************/
-const char *CConversion::textAtari2Host(const unsigned char *atari_text)
+const char *CConversion::textAtari2Host(const unsigned char *atari_text, bool strip_lf)
 {
     static char buf[1024];
 
@@ -515,6 +516,22 @@ const char *CConversion::textAtari2Host(const unsigned char *atari_text)
         p += len;
     }
     *p = '\0';
+
+    if (strip_lf)
+    {
+        //printf("p[-2] = %d %d\n", p[-1], p[-2]);
+        if ((p > buf) && (p[-1] == '\n'))
+        {
+            p--;
+            *p = '\0';
+            if ((p > buf) && (p[-1] == '\r'))
+            {
+                p--;
+                *p = '\0';
+            }
+        }
+    }
+
     return buf;
 }
 

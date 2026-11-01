@@ -42,7 +42,7 @@ class CConversion
     static void convTextFileAtari2Host(const char *filename, char **pBuffer);
     static void convTextFileHost2Atari(const char *filename, uint8_t **pBuffer);
 
-    static const char *textAtari2Host(const unsigned char *atari_text);
+    static const char *textAtari2Host(const unsigned char *atari_text, bool strip_lf);
 	static int host2AtariError(int error);
 	static void hostDateToDosDate(time_t host_time, uint16_t *time, uint16_t *date);
 	static void dosDateToHostDate(uint16_t time, uint16_t date, time_t *host_time);

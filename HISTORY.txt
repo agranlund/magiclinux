@@ -429,4 +429,4 @@ MCMD v2.71:
 2026-11-01
 
 - APPLICAT v1.10: Changed to Fast Click mouse button handling.
-
+- AtariDebugOut() strips trailing "\n" or "\r\n" to avoid empty lines in debug output.

@@ -303,7 +303,7 @@ static sint32 NF_Stderr_dispatch(uint32 fncode, uint32 args)
         str_ptr = nf_getparameter(args, 0);
 
         atari2HostSafeStrncpy(buffer, str_ptr, sizeof(buffer));
-        fputs(CConversion::textAtari2Host((unsigned char *)buffer), output);
+        fputs(CConversion::textAtari2Host((unsigned char *) buffer, false), output);
         fflush(output);
         return (sint32)strlen(buffer);
     }

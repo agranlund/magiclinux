@@ -3311,9 +3311,9 @@ bool CMagiC::sendDragAndDropFile(const char *allocated_path)
 uint32_t CMagiC::AtariSysHalt(uint32_t params, uint8_t *addrOffset68k)
 {
     const unsigned char *errMsg = (const unsigned char *) (addrOffset68k + params);
-    DebugError2("() -- %s", CConversion::textAtari2Host(errMsg));
+    DebugError2("() -- %s", CConversion::textAtari2Host(errMsg, true));
 
-    showAlert("The emulator was halted", CConversion::textAtari2Host(errMsg));
+    showAlert("The emulator was halted", CConversion::textAtari2Host(errMsg, false));
     pTheMagiC->stopExec();
     return 0;
 }
@@ -3446,7 +3446,7 @@ uint32_t CMagiC::AtariDebugOut(uint32_t params, uint8_t *addrOffset68k)
 {
     // Treat like error here to make sure that this debug output will not be suppressed
     static unsigned count = 0;
-    fprintf(stderr, "##%4u Atari ## %s\n", count++, CConversion::textAtari2Host(addrOffset68k + params));
+    fprintf(stderr, "##%4u Atari ## %s\n", count++, CConversion::textAtari2Host(addrOffset68k + params, true));
     (void) params;
     (void) addrOffset68k;
 
