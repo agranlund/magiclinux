@@ -432,3 +432,11 @@ MCMD v2.71:
 - AtariDebugOut() strips trailing "\n" or "\r\n" to avoid empty lines in debug output.
   Note that you now can use the new EMU_DBG.LIB to print transparently to
   the emulator or, if not available, to stdout.
+
+2026-11-04
+
+- COPS.ACC 1.10alpha, old version preserved as COPS109.ACX:
+  Event busy loop repaired (evnt_multi() with timeout zero whenever a CPX was
+  active). Should save CPU and power and should now be usable with Fast Click.
+  This is mainly untested and thus more or less experimental.
+
