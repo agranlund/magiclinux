@@ -192,12 +192,18 @@ However, it seems that at least not all ".st" images are accepted, maybe because
 in the boot sector that are not fully MS-DOS conformant.
 
 
+Network
+=======
+
+This functionality was added and tested by Thorsten Otto (RIP).
+Adapt the section "[ETH<n>]" in configuration file according to your needs.
+The network driver for Atari side can be found here: https://github.com/th-otto/magxnet/tree/master
+
+
 This and That
 =============
 
 NVDI seems to freeze during start when ASSIGN.SYS is missing.
-
-Network driver for Atari side: https://github.com/th-otto/magxnet/tree/master
 
 Thanks to Thorsten Otto for the DFS_FAT FAT32 endianess bugfix (meta data on disk are always little-endian).
 
