@@ -1,0 +1,27 @@
+HOWTO build MagiC Kernel for Atari:
+
+Update build date in MAGIBIOS.S:
+
+D_DAY    EQU 29
+D_MONTH  EQU 12
+D_YEAR   EQU 2003
+D_BCD    EQU $12292003			; mmttjj
+
+MagiC version number and build date are defined in AESCONF.INC and used
+in AESMAIN.S. Unfortunately this is independent from the date
+in HOSTBIOS.S.
+
+
+First build kernel for MagicOnLinux, because some files are also needed
+for Atari. This might be improved later.
+
+Commands
+========
+
+md internat
+md de
+md en
+md fr
+m_bios
+m_aes
+link

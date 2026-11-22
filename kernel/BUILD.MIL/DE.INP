@@ -1,0 +1,28 @@
+de\milnbios
+internat\milan
+..\build\prebuilt\internat\read_inf
+..\build\prebuilt\internat\math
+..\build\prebuilt\internat\std
+..\build\prebuilt\de\magido8
+..\build\prebuilt\de\malloc
+..\build\prebuilt\internat\xfs_vdos.o ..\build\prebuilt\internat\vfat_s.o ..\build\prebuilt\internat\vfat.o
+..\build\prebuilt\internat\dfs_u.o
+..\build\prebuilt\internat\dev_bio7.o ..\build\prebuilt\internat\dev_pipe.o ..\build\prebuilt\internat\dev_mem.o
+..\build\internat\dfs_fat.o
+#prebuilt\mxvdiknl.o
+#..\build\prebuilt\internat\drivers.o
+#..\build\prebuilt\internat\filediv.o
+#..\build\prebuilt\internat\init_res.o
+#..\build\prebuilt\internat\string.o
+#..\build\prebuilt\internat\tos.o
+de\aesmain.o internat\aesevt.o de\aesfrm.o internat\aesobj.o
+internat\aeswin.o internat\aesmen.o internat\aesgraf.o internat\aesrsc.o
+..\build\prebuilt\internat\farbic.o
+..\build\prebuilt\internat\wdialog.o
+..\build\prebuilt\internat\listbox.o
+..\build\prebuilt\de\fnt_menu.o
+..\build\prebuilt\internat\shelsort.o
+..\build\prebuilt\internat\wdintrfc.o
+..\build\prebuilt\de\fsel.o
+..\build\prebuilt\internat\mtsmn.o
+..\build\prebuilt\internat\ende.o
