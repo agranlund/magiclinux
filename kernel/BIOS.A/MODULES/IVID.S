@@ -11,43 +11,45 @@ pal_tab:
  DC.W     $033f,$0f3f,$03ff,$0000
 
 boot_init_video:
- cmpi.b   #4,machine_type               ;Falcon?
- bne      boot_iv_st_tt
+ cmpi.b   #4,machine_type          ; Falcon?
+ bne      boot_iv_st_tt            ; nein, also ST oder TT
+
+* Falcon
 
  move.b   MON_ID.w,d1
  lsr.w    #6,d1
- and.w    #3,d1                              
- move.w   d1,monitor.w                  ;Monitortyp
+ and.w    #3,d1
+ move.w   d1,monitor.w             ; Monitortyp
 
- move.w   #STMODES+COL80+BPS1,d0        ;ST-hoch
- move.b   #2,sshiftmd.w                 ;ST-hoch
- cmp.w    #MONO_MON,d1                  ;SM 124?
+ move.w   #STMODES+COL80+BPS1,d0   ; ST-hoch
+ move.b   #2,sshiftmd.w            ; ST-hoch
+ cmp.w    #MONO_MON,d1             ; SM 124?
  beq.s    boot_iv_flc
- cmp.w    #VGA_MON,d1                   ;VGA-Monitor?
+ cmp.w    #VGA_MON,d1              ; VGA-Monitor?
  beq.s    boot_iv_flc
- move.w   #STMODES+COL80+BPS2,d0        ;ST-mittel
- move.b   #1,sshiftmd.w                 ;ST-mittel
-
+ move.w   #STMODES+COL80+BPS2,d0   ; ST-mittel
+ move.b   #1,sshiftmd.w            ; ST-mittel
 boot_iv_flc:
- bsr      falcon_vmode                  ;ST-Hoch oder ST-Mittel setzen
+ bsr      falcon_vmode             ; ST-Hoch oder ST-Mittel setzen, d0 als Parameter
 
- lea      $ffff9800.w,a1                ;Zeiger auf die Falcon-Palette
- move.l   #$ffffffff,(a1)+              ;Farbe 0: weiû
- clr.l    (a1)+                         ;Farbe 1: schwarz
-
+ lea      $ffff9800.w,a1           ; Zeiger auf die Falcon-Palette
+ move.l   #$ffffffff,(a1)+         ; Farbe 0: weiû
+ clr.l    (a1)+                    ; Farbe 1: schwarz
  bra.b    boot_iv_l1
-     
-boot_iv_st_tt: 
- moveq    #1,d1                         ; ST-Syncmode fÅr TT (intern)
+
+* ST oder TT
+
+boot_iv_st_tt:
+ moveq    #1,d1                    ; ST-Syncmode fÅr TT (intern)
  cmpi.b   #3,machine_type
- beq.b    boot_iv_l2                     ; TT
- move.w   syshdr+os_palmode(pc),d0      ; wegen MAS- Fehler
+ beq.b    boot_iv_l2               ; TT
+ move.w   syshdr+os_palmode(pc),d0 ; wegen MAS-Fehler
  btst     #0,d0
- beq.b    boot_iv_l1                     ; NTSC
+ beq.b    boot_iv_l1               ; NTSC
  bsr      delay_special_b
  moveq    #2,d1
 boot_iv_l2:
- move.b   d1,$ffff820a                  ; ST:50 Hz/PAL TT:Sync intern
+ move.b   d1,$ffff820a             ; ST:50 Hz/PAL TT:Sync intern
 
 * Farbpalette setzen
 

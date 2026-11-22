@@ -1,4 +1,4 @@
-* "™ffentliche" BIOS-Variablen"
+* "™ffentliche" BIOS-Variablen" siehe auch [https://atari-wiki.co.uk/index.php?title=Complete_memory_map_listing]
 
 proc_lives	EQU $380
 proc_regs 	EQU $384
@@ -29,10 +29,10 @@ _v_bas_ad 	EQU $44e
 vblsem		EQU $452
 nvbls		EQU $454
 _vblqueue 	EQU $456
-colorptr		EQU $45a
-screenpt		EQU $45e
-_vbclock		EQU $462
-_frclock		EQU $466
+colorptr		EQU $45a       ; colour palette to load at next VBL
+screenpt		EQU $45e       ; video RAM base for next VBL
+_vbclock		EQU $462       ; count of VBL interrupts
+_frclock		EQU $466       ; count of unblocked VBL interrupts
 hdv_init		EQU $46a
 swv_vec		EQU $46e
 hdv_bpb		EQU $472

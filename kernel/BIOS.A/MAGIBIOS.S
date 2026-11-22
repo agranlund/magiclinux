@@ -205,10 +205,10 @@ MSys           equ  0                   ;Mac-Systemfunktionen unter MagiC-Mac
 FDC_TIMEOUT    EQU  400            ; war vorher 300
 ;  FDC_TIMEOUT    EQU  600            ; fÅr Julian
 
-D_DAY     EQU  31
-D_MONTH   EQU  10
+D_DAY     EQU  22
+D_MONTH   EQU  11
 D_YEAR    EQU  2026
-D_BCD     EQU  $31102026			; mmttjj
+D_BCD     EQU  $11222026			; mmttjj
 
 NCOOKIES  EQU  35
 
@@ -664,19 +664,25 @@ inst_cook:
 
  bsr      boot_dsel_floppies            ; Floppies deselektieren
 
- bsr      boot_init_video               ; Videosystem initialisieren
+* Auf dem Falcon wird bei der Video-Initialisierung der VBL-Interrupt
+* aktiviert, was wir nicht wollen. Wir lîschen daher den Exception-Vektor 5,
+* anhand dessen die Falcon-Funktion feststellen kann, daû das System noch
+* nicht initialisiert ist.
+
+ clr.l    $14                           ; Hack, um Boot-Phase zu signalisieren
+ bsr      boot_init_video               ; [IVID.S] Videosystem initialisieren
 
 * Beginn der TPA setzen (je nachdem, ob GEM enthalten ist)
 
  movea.l  syshdr+os_magic(pc),a0        ; Zeiger auf GEM- Parameterblock
  cmpi.l   #$87654321,(a0)+              ; gÅltig ?
  beq.b    bot_aestpa                    ; ja
- lea      syshdr+os_membot(pc),a0       ; TPA- Daten ohne AES
+ lea      syshdr+os_membot(pc),a0       ; TPA-Daten ohne AES
 bot_aestpa:
  move.l   (a0)+,end_os
  move.l   (a0),exec_os
 
-* Installation einiger Exceptionvektoren fÅr Disk und Ausgabe
+* Installation einiger Exception-Vektoren fÅr Disk und Ausgabe
 
  move.l   #flp_hdv_init,hdv_init
  move.l   #flp_rwabs,hdv_rw
@@ -718,7 +724,7 @@ bot_nofast:
  move.w   #-1,pe_slice             ; Zeitscheibensteuerung abschalten
  clr.l    act_appl                 ; single task
 
-* Funktionen fÅr Plattentreiber
+* Funktionen fÅr Festplattentreiber
 
  move.l   #'_DMA',dma_sem+bl_name  ; ACSI/FDC- Semaphore initialisieren
  move.l   #'_NCR',ncr_sem+bl_name  ; SCSI- Semaphore
@@ -747,33 +753,32 @@ bot_nofast:
  move.l   #hdl_pling,bell_hook     ; Ton fÅr ^G
  move.l   #hdl_klick,kcl_hook      ; Tastenklickroutine
  move.l   #warm_boot,warmbvec      ; Sprungvektor fÅr Ctrl-Alt-Del
-
-
  move.l   #cold_boot,coldbvec      ; Sprungvektor fÅr Ctrl-Alt-Rshift-Del
 
 * RAM- syshdr erstellen (wozu ?)
 
  bsr      create_ram_syshdr
 
-* unbenutzte oder Bomben- Exceptionvektoren initialisieren
+* Exception-Vektoren 2..63 (Bomben oder unbenutzt) initialisieren,
+* wenn kein ROM-Steckmodul aktiviert ist.
+* Man beachte, daû Vektor 5 (div by zero) spÑter umgebogen wird.
 
- lea      only_rte(pc),a3
- lea      dummyfn(pc),a4
- lea      8,a0
- moveq    #$3d,d0
- lea      exc02(pc),a1
- move.l   #exc03-exc02,d1
+ cmpi.l   #$fa52235f,$fa0000       ; ROM-Steckmodul?
+ beq.b    bot_skip_2_63            ; ja, Schleife Åberspringen
 
-* Benutzte Exceptionroutinen initialisieren
-
- cmpi.l   #$fa52235f,$fa0000
- beq.b    bot_l1
- moveq    #$3d,d0
+ lea      8,a0                     ; ab exception #2, Adresse 8
+ lea      exc02(pc),a1             ; Exception-Routinen 2..63, alle gleich
+ move.l   #exc03-exc02,d1          ; Abstand im Code zwischen zwei Routinen
+ moveq    #62-1,d0                 ; 62 Vektoren
 bot_loop:
  move.l   a1,(a0)+
  adda.l   d1,a1
  dbf      d0,bot_loop
-bot_l1:
+
+* weitere Exception-Routinen, auch mit ROM-Steckmodul
+
+bot_skip_2_63:
+ lea      only_rte(pc),a3          ; nur rte
  move.l   a3,$14                   ; Division durch 0
  tst.w    cpu_typ
  beq.b    excp_00                  ; 68000: priv.viol. bringt Bomben
@@ -813,7 +818,7 @@ excp_00:
  moveq    #6,d0
  lea      $64,a1                   ; Autovektor- Interrupt Levels 1..7
 bot_loop2:
- move.l   a3,(a1)+
+ move.l   a3,(a1)+                 ; erstmal Dummy-Vektoren (nur rte)
  dbf      d0,bot_loop2
 
  move.w   #-1,palette_last.w       ; Palette fÅr den Falcon nicht Ñndern!
@@ -829,8 +834,9 @@ bot_loop2:
  move.l   a3,$88.w                 ; Trap #2      (Dummy)
  move.l   #int_linea,$28.w         ; Line-A
 
-* etv_timer und etv_term auf RTS, VBL- Queue lîschen
+* etv_timer und etv_term auf RTS, VBL-Queue lîschen
 
+ lea      dummyfn(pc),a4           ; nur rts
  move.l   a4,etv_timer
 ;move.l   #bios_critic,etv_critic  ; wird vom DOS erledigt
  move.l   a4,etv_term
@@ -841,7 +847,7 @@ bot_loop3:
  clr.l    (a0)+
  dbf      d0,bot_loop3
 
-* Devicevektoren initialisieren
+* Device-Vektoren initialisieren
 
  lea      ori_dev_vecs(pc),a0      ; ROM-GerÑtevektoren
  lea      dev_vecs,a1
@@ -945,7 +951,7 @@ bot_l4:
  move.l   #syshdr_code,swv_vec       ; Monitorwechsel ist Reset
  move.w   #1,vblsem
 
-* Cartridge testen
+* ROM-Steckmodul (Cartridge) testen
 
 ;    IFEQ HADES
  clr.w    d0
@@ -1442,19 +1448,30 @@ only_rte:
 
 **********************************************************************
 *
-* void Vsync( void )
+* XBIOS(37): void Vsync( void )
 *
 Vsync:
  bsr.b   _Vsync
  rte
 
+
+**********************************************************************
+*
+* void _Vsync( void )
+*
+* Warte auf VBL-Interrupt
+*
+* verÑndert Register d0
+*
 _Vsync:
  move     sr,-(sp)
- andi     #$fbff,sr           ; !!!
+ andi     #$fbff,sr           ; Interrupt level 4,5,6 freigeben, insbesondere vblank
+ * Warte, bis die Zahl der VBL-Interupts geÑndert wurde
  move.l   _frclock,d0
 vsy_loop:
  cmp.l    _frclock,d0
  beq.b    vsy_loop
+ * Schleifen-Ende
  move     (sp)+,sr
  rts
 
@@ -1521,7 +1538,7 @@ xbios_tab:
  DC.L     Prtblk
  DC.L     Vsync
  DC.L     Supexec
- DC.L     Puntaes           ; 39, Puntaes
+ DC.L     Puntaes             ; 39, Puntaes
  DC.L     dummy_rte
  DC.L     Floprate            ; 41
  DC.L     DMAread             ; 42
@@ -2037,14 +2054,14 @@ putch:
  addq.l   #4,sp
 
  move.l   (sp)+,a0
- move.l  (sp)+,a2
+ move.l   (sp)+,a2
  rts
 
 
 
 **********************************************************************
 *
-* Exceptionvektoren 2 bis 64 (d.h. 62 StÅck)
+* Exception-Routinen 2 bis 64 (d.h. 62 StÅck)
 *
 
 exc02:    move.b    #2,-(sp)
