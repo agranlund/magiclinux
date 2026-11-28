@@ -205,10 +205,10 @@ MSys           equ  0                   ;Mac-Systemfunktionen unter MagiC-Mac
 FDC_TIMEOUT    EQU  400            ; war vorher 300
 ;  FDC_TIMEOUT    EQU  600            ; fÅr Julian
 
-D_DAY     EQU  22
+D_DAY     EQU  28
 D_MONTH   EQU  11
 D_YEAR    EQU  2026
-D_BCD     EQU  $11222026			; mmttjj
+D_BCD     EQU  $1128026			; mmttjj
 
 NCOOKIES  EQU  35
 
