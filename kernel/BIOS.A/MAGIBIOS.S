@@ -208,7 +208,7 @@ FDC_TIMEOUT    EQU  400            ; war vorher 300
 D_DAY     EQU  28
 D_MONTH   EQU  11
 D_YEAR    EQU  2026
-D_BCD     EQU  $1128026			; mmttjj
+D_BCD     EQU  $11282026			; mmttjj
 
 NCOOKIES  EQU  35
 
