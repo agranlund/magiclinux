@@ -301,6 +301,7 @@ Atari applications that seem to work (whitelist, alphabetically)
 -                          shows strange graphics in 16 colours (packed pixel)
 - Signum 4 4.40 (25.05.98) runs in relative mouse mode in 16M, 32k, 256, 16ip, 4ip colours and monochrome
 -                          shows strange graphics in 16 colours (packed pixel)
+- SpareTime (https://de.mia-jaap.de/software/sparetime)
 - Technobox CAD/2 (needs case-insensitive drive)
 - Texel 2.10
 - Vision (http://jlusetti.free.fr/vision.htm)
