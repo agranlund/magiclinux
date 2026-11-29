@@ -304,6 +304,7 @@ Atari applications that seem to work (whitelist, alphabetically)
 - SpareTime (https://de.mia-jaap.de/software/sparetime)
 - Technobox CAD/2 (needs case-insensitive drive)
 - Texel 2.10
+- That's Write 4.07
 - Vision (http://jlusetti.free.fr/vision.htm)
 - Wordplus 2.02 UK
 - Wordplus 3.20 TT UK
