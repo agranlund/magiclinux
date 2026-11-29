@@ -456,4 +456,5 @@ MCMD v2.71:
   - Year less than 100 will be replaced by current century.
   - Empty month will be replaced by current month.
   - More checks for correct date format.
+- ROOTFS.VER added, but not yet shown in emulator's window title.
 
