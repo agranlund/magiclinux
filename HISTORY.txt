@@ -449,4 +449,11 @@ MCMD v2.71:
 2026-11-29
 
 - COPS.ACC v2026-11-29
+- MAGXDESK v5.14: wait for button release after each double-click
+- new MGSEARCH:
+  - Date format changed from "dd/mm/yy" to "yyyy-mm-dd" (ISO).
+  - Empty year will be replaced by current year.
+  - Year less than 100 will be replaced by current century.
+  - Empty month will be replaced by current month.
+  - More checks for correct date format.
 
