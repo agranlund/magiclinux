@@ -445,3 +445,8 @@ MCMD v2.71:
 
 - MAGXDESK v5.13: free space calculation corrected (ll.s)
 - PRINT.TPP translated to English and added as output helper.
+
+2026-11-29
+
+- COPS.ACC v2026-11-29
+
