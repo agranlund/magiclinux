@@ -202,6 +202,27 @@ void HostHandles::freeHostFD(HostFD *fd)
 }
 
 
+/** **********************************************************************************************
+ *
+ * @brief Free an open host handle
+ *
+ * @param[in] hhdl    host handle
+ *
+ ************************************************************************************************/
+void HostHandles::freeHostHandle(uint16_t hhdl)
+{
+    HostFD *hostFD = HostHandles::getHostFD(hhdl);
+    if (hostFD == nullptr)
+    {
+        DebugWarning2("() -- invalid hostFD");
+    }
+    else
+    {
+        HostHandles::freeHostFD(hostFD);
+    }
+}
+
+
 /*
  * Fsfirst/Fsnext and Dopendir/Dreaddir/Drewinddir/Dclosedir handling with LRU management
  *

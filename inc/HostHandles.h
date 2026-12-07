@@ -63,6 +63,7 @@ class HostHandles
     static HostFD *getFreeHostFD();
     static uint16_t allocHostFD(HostFD **pfd, uint32_t mode);
     static void freeHostFD(HostFD *fd);
+    static void freeHostHandle(uint16_t hhdl);
     static HostFD *getHostFD(uint16_t hhdl);
     static HostFD *findHostFD(host_dev_t dev, host_ino_t ino, uint16_t *hhdl);
 

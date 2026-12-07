@@ -1046,11 +1046,111 @@ INT32 CHostXFS::xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
 
 /** **********************************************************************************************
  *
+ * @brief Check, if a relative host path contains invalid cross-atari-drive-".." elements
+ *
+ * @param[in]  drv_rel          Atari drive number 0..25
+ * @param[in]  hhdl_rel         hhdl for relative directory
+ * @param[in]  host_path        host path
+ *
+ * @return Atari error code
+ *
+ * Called by xfs_path2DD().
+ *
+ ************************************************************************************************/
+INT32 CHostXFS::validateHostPath(uint16_t drv_rel, HostHandle_t hhdl_rel, char *host_path)
+{
+    INT32 atari_ret;
+    HostHandle_t hhdl_child, hhdl_parent;
+    uint16_t drv_child, drv_parent;
+    char *p;
+    char *p_next = host_path;
+
+    for (;;)
+    {
+        p = p_next;
+
+        // scanning host path for ".." or "../"
+        p = strstr(p, "..");
+        if (!p)
+        {
+            break;
+        }
+
+        p_next = p + 2;
+        while((*p_next) && (*p_next != '/'))
+        {
+            p_next++;
+        }
+
+        if (p_next - p > 2)
+        {
+            // maybe "..bla" or "..bla/", skip it
+            continue;
+        }
+
+        /*
+         get child of ".."
+        */
+
+        if (p == host_path)
+        {
+            // path starts with "..", i.e. we already have the child
+            hhdl_child = hhdl_rel;
+            drv_child = drv_rel;
+            DebugInfo2("() - child path of \"..\" is located on drive %c:", 'A' + drv_child);
+        }
+        else
+        {
+            // get Atari drive of child directory, i.e. that one before ".."
+            *p = '\0';      // shorten path
+            atari_ret = hostpath2HostFD(drv_rel, hhdl_rel, host_path,
+                            O_DIRECTORY | O_RDONLY, &hhdl_child, &drv_child,
+                            nullptr, nullptr);
+            if ((atari_ret < 0) && (atari_ret != ELINK))
+            {
+                *p = '.';       // restore path
+                return atari_ret;
+            }
+            HostHandles::freeHostHandle(hhdl_child); // we do not need that
+            DebugInfo2("() - child path \"%s\" of \"..\" is located on drive %c:", host_path, 'A' + drv_child);
+            *p = '.';       // restore path
+        }
+
+        /*
+         get ".."
+        */
+
+        char c = *p_next;
+        *p_next = '\0';         // shorten path after ".."
+        atari_ret = hostpath2HostFD(drv_rel, hhdl_rel, host_path,
+                        O_DIRECTORY | O_RDONLY, &hhdl_parent, &drv_parent,
+                        nullptr, nullptr);
+        if ((atari_ret < 0) && (atari_ret != ELINK))
+        {
+            *p_next = c;            // restore path
+            return atari_ret;
+        }
+        HostHandles::freeHostHandle(hhdl_parent); // we do not need that
+        DebugInfo2("() - parent path \"%s\" is located on drive %c:", host_path, 'A' + drv_parent);
+        *p_next = c;            // restore path
+        if (drv_child != drv_parent)
+        {
+            DebugError2("() - host path \"%s\" would leave drive %c:", host_path, 'A' + drv_child);
+            return EPTHNF;
+        }
+    }
+
+    return E_OK;
+}
+
+
+/** **********************************************************************************************
+ *
  * @brief Helper function to open a host path, relative or absolute
  *
  * @param[in]  drv              Atari drive number 0..25
  * @param[in]  reldir           relative directory or nullptr
- * @param[in]  rel_hhdl         hhdl for relative directory
+ * @param[in]  hhdl_rel         hhdl for relative directory or -1
  * @param[in]  path             host path
  * @param[in]  flags            O_PATH for root, otherwise O_DIRECTORY | O_RDONLY
  * @param[out] hhdl             handle to be passed to Atari
@@ -1070,8 +1170,7 @@ INT32 CHostXFS::xfs_freeDD(HOSTXFS_DD *dd, uint8_t *addrOffset68k)
 INT32 CHostXFS::hostpath2HostFD
 (
     uint16_t drv,
-    HostFD *reldir,
-    uint16_t rel_hhdl,
+    uint16_t hhdl_rel,
     const char *path,
     int flags,
     HostHandle_t *hhdl,
@@ -1080,6 +1179,7 @@ INT32 CHostXFS::hostpath2HostFD
     unsigned *remain_len
 )
 {
+    HostFD *rel_hostFD;
     uint16_t dest_drv = drv;
     if (remain_len != nullptr)
     {
@@ -1093,14 +1193,28 @@ INT32 CHostXFS::hostpath2HostFD
         return ENHNDL;
     }
 
-    int rel_fd = (reldir != nullptr) ? reldir->fd : -1;
+    if (hhdl_rel != (uint16_t) -1)
+    {
+        rel_hostFD = HostHandles::getHostFD(hhdl_rel);
+        if (rel_hostFD == nullptr)
+        {
+            DebugWarning2("() -> EINTRN");
+            return EINTRN;
+        }
+    }
+    else
+    {
+        rel_hostFD = nullptr;
+    }
+
+    int rel_fd = (rel_hostFD != nullptr) ? rel_hostFD->fd : -1;
     DebugInfo2("() : rel host fd = %d, path = \"%s\"", rel_fd, path);
     if ((rel_fd >= 0) && (path[0] == '\0'))
     {
         // the relative directory itself is addressed with an empty path
-        reldir->ref_cnt++;  // TODO: correct?
-        *hhdl = rel_hhdl;
-        dest_drv = reldir->drv;
+        rel_hostFD->ref_cnt++;  // TODO: correct?
+        *hhdl = hhdl_rel;
+        dest_drv = rel_hostFD->drv;
         DebugInfo2("() : host fd = %d (reused)", rel_fd);
     }
     else
@@ -1500,7 +1614,7 @@ INT32 CHostXFS::xfs_drv_open(XFS_DMD *dmd, uint8_t *addrOffset68k)
     DebugInfo2("() : open directory \"%s\"", pathname);
 
     HostHandle_t hhdl;
-    INT32 atari_ret = hostpath2HostFD(drv, nullptr, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY,
+    INT32 atari_ret = hostpath2HostFD(drv, -1, pathname, /* O_PATH*/ O_DIRECTORY | O_RDONLY,
                                  &hhdl, nullptr, nullptr, nullptr);
 
     dd->dirID = hhdl;           // host endian format
@@ -1576,6 +1690,7 @@ INT32 CHostXFS::xfs_path2DD
     XFS_DMD *dmd = (XFS_DMD *) (addrOffset68k + dmd68k);
     GET_DRV_68K_CHG(drv, dmd->d_drive)
     const char *pathname = *ppathname;
+    INT32 atari_ret;
     DebugInfo2("(drv = %u (%c:), mode = %d, dirID = %d, vRefNum = %d, name = \"%s\")",
          drv, 'A' + drv, mode, rel_dd->dirID, rel_dd->vRefNum, pathname);
 
@@ -1594,6 +1709,15 @@ INT32 CHostXFS::xfs_path2DD
 
     atariFnameToHostFname((const uint8_t *) pathname, upperCase, host_pathbuf, sizeof(host_pathbuf));
     DebugInfo2("() - host path is \"%s\"", host_pathbuf);
+
+    // prevent cross-drive ".." in path
+    atari_ret = validateHostPath(drv, rel_dd->dirID, host_pathbuf);
+    if (atari_ret)
+    {
+        DebugWarning2("() -> %d", atari_ret);
+        return atari_ret;
+    }
+
     if (mode == 0)
     {
         //
@@ -1637,7 +1761,7 @@ INT32 CHostXFS::xfs_path2DD
     HostHandle_t hhdl;
     uint16_t dest_drv;      // cross-drive link?
     unsigned remain_len;    // remaining characters (not bytes!) after found symbolic link
-    INT32 atari_ret = hostpath2HostFD(drv, rel_hostFD, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY,
+    atari_ret = hostpath2HostFD(drv, hhdl_rel, host_pathbuf, /*O_PATH?*/ O_DIRECTORY | O_RDONLY,
                                      &hhdl, &dest_drv, *symlink_target, &remain_len);
 
     #if 1

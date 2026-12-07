@@ -458,3 +458,13 @@ MCMD v2.71:
   - More checks for correct date format.
 - ROOTFS.VER added, but not yet shown in emulator's window title.
 
+2026-12-07 (v1.0.1)
+
+- Prevent host paths that are not accessible by the Atari, and
+  prefer the default virtual drive when looking for the corresponding
+  Atari path.
+- Correctly handle malformed Atari paths starting with double backslash, like "C:\\FOLDER".
+- Prevent cross-drive parent evaluation, like "C:\..", which used to point
+  to "H:\Documents", but shall not.
+- Show rootfs version in window title.
+
