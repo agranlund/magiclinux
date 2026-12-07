@@ -56,6 +56,8 @@
 
 static CMagiC *pTheMagiC = nullptr;
 int CMagiC::kernelApiVersion = -1;
+char CMagiC::rootfsVersion[32];
+
 
 
 #ifndef NDEBUG
@@ -647,6 +649,44 @@ int CMagiC::LoadReloc
     memset(bbase, 0, be32toh(exehead.blen));
     *basePage = bp;
     return 0;
+}
+
+
+/** **********************************************************************************************
+ *
+ * @brief Load rootfs version text file
+ *
+ * @param[in]   path           host path of Atari rootfs
+ * @param[in]   fname          file name
+ *
+ ************************************************************************************************/
+const char *CMagiC::getRootfsVersion(void)
+{
+    char buf[256];
+    strcpy(buf, Preferences::AtariRootfsPath);
+    int len = strlen(buf);
+    if (len && buf[len - 1] != '/')
+    {
+        buf[len++] = '/';
+
+    }
+    strcpy(buf + len, "ROOTFS.VER");
+    FILE *f = fopen(buf, "rt");
+    if (!f)
+    {
+        strcpy(rootfsVersion, "unknown");
+    }
+    else
+    {
+        len = fread(rootfsVersion, 1, 31, f);
+        fclose(f);
+        if (len > 10)
+        {
+            len = 10;
+        }
+        rootfsVersion[len] = '\0';
+    }
+    return rootfsVersion;
 }
 
 

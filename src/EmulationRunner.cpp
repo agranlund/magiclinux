@@ -329,12 +329,15 @@ void EmulationRunner::_StartEmulatorThread(void)
  ************************************************************************************************/
 void EmulationRunner::_OpenWindow(void)
 {
-    sprintf(m_window_title, PROGRAM_NAME " v" VERSION_STRING " (%ux%u%s)",
-                            Preferences::AtariScreenWidth, Preferences::AtariScreenHeight,
-                            Preferences::videoModeToShortString(Preferences::atariScreenColourMode));
-#if !defined(NDEBUG)
-    strcat(m_window_title, " [DEBUG]");
+#if defined(NDEBUG)
+    const char *debug = "";
+#else
+    const char *debug = " [DEBUG]";
 #endif
+    sprintf(m_window_title, PROGRAM_NAME " v" VERSION_STRING " (%ux%u%s) %s - rootfs %s",
+                            Preferences::AtariScreenWidth, Preferences::AtariScreenHeight,
+                            Preferences::videoModeToShortString(Preferences::atariScreenColourMode),
+                            debug, CMagiC::getRootfsVersion());
     m_visible = false;
 
     // get initial screen size

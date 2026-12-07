@@ -78,6 +78,8 @@ class CMagiC
     bool m_bEmulatorHasEnded;
     bool m_bShutdown;
     static int kernelApiVersion;
+    static char rootfsVersion[32];
+    static const char *getRootfsVersion(void);
 
    private:
     struct Atari68kData
