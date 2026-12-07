@@ -1586,6 +1586,12 @@ INT32 CHostXFS::xfs_path2DD
     const char *atari_p;
 
     bool upperCase = drv_caseInsens[drv];   // 8+3 drives usually also are case-insensitive
+
+    // Process malformed Atari paths like C:\\FOLDER. Unfortunately the MagiC kernel does not do this
+    // and will pass the C: root directory and "\FOLDER" instead of "FOLDER".
+    while(*pathname == '\\')
+        pathname++;
+
     atariFnameToHostFname((const uint8_t *) pathname, upperCase, host_pathbuf, sizeof(host_pathbuf));
     DebugInfo2("() - host path is \"%s\"", host_pathbuf);
     if (mode == 0)
