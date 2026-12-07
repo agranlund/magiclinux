@@ -625,6 +625,7 @@ bool CHostXFS::hostFnameToAtariFname8p3(const char *host_fname, unsigned char *d
  * @return status
  * @retval 0    success
  * @retval -1   overflow
+ * @retval -2   host path not accessible by Atari
  * @retval 1    already an Atari path, only characters converted
  *
  ************************************************************************************************/
@@ -642,9 +643,15 @@ int CHostXFS::hostPath2AtariPath(const char *src, unsigned default_drv, char uns
             return -1;
         }
 
-        unsigned drv;
-        for (drv = 0; drv < NDRIVES; drv++)
+        // first check default Atari drive, then from A: to Z: without default drive
+        int idrv;
+        for (idrv = -1; idrv < NDRIVES; idrv++)
         {
+            if (idrv == (int) default_drv)
+            {
+                continue;   // already tested with idrv = -1
+            }
+            unsigned drv = (idrv >= 0) ? idrv : default_drv;
             const char *host_root = drv_host_path[drv];
             if (host_root != nullptr)
             {
@@ -665,12 +672,10 @@ int CHostXFS::hostPath2AtariPath(const char *src, unsigned default_drv, char uns
             }
         }
 
-        if (drv >= NDRIVES)
+        if (idrv >= NDRIVES)
         {
-            *dst++ = default_drv + 'A';
-            *dst++ = ':';
-            *dst++ = '\\';
-            bufsiz -= 3;
+            DebugWarning2("() - Host path is not accessible from any Atari drive: %s", src);
+            return -2;
         }
     }
     else
@@ -1207,13 +1212,20 @@ INT32 CHostXFS::hostpath2HostFD
             if (ret == 1)
             {
                 // The path apparently is an Atari path, on U: or some volume image.
-                DebugWarning("() -- Atari path is \"%s\", apparently not HostXFS", atariPath);
+                DebugWarning2("() -- Atari path is \"%s\", apparently not HostXFS", atariPath);
                 /*
-                Wir müssen den Atari-Pfad als Symlink zurückgeben, und zwar als absoluten Symlink,
-                mit Laufwerk-Angabe. path2DD muß trotzdem einen DD zurückgeben, in dem der symlink
-                liegt, weil in magidos.s bei pthdd_link der DD per unlock_dd freigeben wird, ohne
-                auf NULL zu testen. Vielleicht sollten wir das noch einbauen.
+                We must return the Atari path as symbolic link, in particular as absolute one,
+                including drive. However, path2DD() must return a DD containing the symbolic link,
+                because in the kernel (magidos.s) pthdd_link() will deallocate the DD via unlock_dd()
+					 without checking for null pointer. Maybe this should be added here
                 */
+                close(dir_fd);
+                return EPTHNF;
+            }
+            else
+            {
+                // The path apparently is not an Atari path and not accessible
+                DebugWarning2("() -- Host path is not accessible by Atari");
                 close(dir_fd);
                 return EPTHNF;
             }
