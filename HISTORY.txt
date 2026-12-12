@@ -468,3 +468,7 @@ MCMD v2.71:
   to "H:\Documents", but shall not.
 - Show rootfs version in window title.
 
+2026-12-12
+
+- Adaptions for Ubuntu 26.04 in the install script
+
