@@ -12,10 +12,16 @@ Linux*)
 
     case "$distribution" in
     ubuntu | debian)
-        echo sudo apt install libsdl2-dev libsdl2-mixer-dev gxmessage
-
-        # remove this block after manual adaption for Ubuntu 22.04
         release=`lsb_release -r -s 2>/dev/null`
+        sudo apt install libsdl2-dev libsdl2-mixer-dev
+        if test "$release" == "26.04"; then
+            echo "Ubuntu 26.04 misses gxmessage. You might try to install the 24.04 version from:"
+            echo "    http://de.archive.ubuntu.com/ubuntu/pool/universe/g/gxmessage/gxmessage_3.4.3-2build2_amd64.deb"
+        else
+            sudo apt install gxmessage
+        fi
+
+        # remove this block after manual adaptation for Ubuntu 22.04
         echo "OS release is $release"
         if test "$release" == "22.04"; then
             echo "Ubuntu 22.04 is outdated and needs some adaptations. See MANUAL.txt. Stopping here."
