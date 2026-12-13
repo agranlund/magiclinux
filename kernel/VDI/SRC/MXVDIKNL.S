@@ -1510,8 +1510,10 @@ chk_blitter:		movem.l	d1/a0-a1,-(sp)
 						move.l	#bus_err_tst,8.w	;eigenen Vektor eintragen
 
 						moveq 	#0,d0
+						IFEQ	RAVEN
 						tst.w 	$ffff8a00.w			;auf Hardware zugreifen
 						moveq 	#2,d0					;Blitter ist vorhanden
+						ENDIF
 bus_err_tst:		move.l	a1,8.w				;Busfehler-Vektor zurck
 						movea.l	a0,sp					;Stackpointer zurck
 						move		d1,sr					;Statusregister zurck
