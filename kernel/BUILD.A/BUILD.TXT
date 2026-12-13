@@ -22,6 +22,7 @@ md internat
 md de
 md en
 md fr
+m_vdi
 m_bios
 m_aes
 link

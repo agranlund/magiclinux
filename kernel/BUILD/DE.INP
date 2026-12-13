@@ -9,7 +9,7 @@ prebuilt\internat\dfs_u.o
 prebuilt\internat\dev_bio7.o prebuilt\internat\dev_pipe.o prebuilt\internat\dev_mem.o
 internat\dfs_fat.o
 internat\hostxfs.o
-prebuilt\internat\mxvdiknp.o
+internat\mxvdiknp.o
 prebuilt\internat\drivers.o
 prebuilt\internat\filediv.o
 prebuilt\internat\init_res.o
