@@ -1,0 +1,19 @@
+HOWTO build MagiC Kernel for Raven:
+
+The Raven kernel uses the Atari BIOS with RAVEN=1
+Build date and version are the same as for Atari
+See BUILD.A\BUILD.TXT for more info.
+
+AES objects come from BUILD.A so first run a_aes.bat there.
+
+PREBUILT\IDE.O is made from BIOS.A\MODULES\IDE.C with Pure C.
+pcc -B -C -P -DRAVEN=1 -Oprebuilt\ide.o ..\bios.a\modules\ide.c
+
+Commands
+========
+
+md de
+md en
+md fr
+m_bios
+link

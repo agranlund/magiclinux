@@ -20,6 +20,9 @@
 * void *Physbase( void )
 *
 Physbase:
+     IFNE RAVEN
+ move.l   _v_bas_ad,d0
+     ELSE
  moveq    #0,d0
  move.l   d0,a0
  movep.w  -$7dff(a0),d0            ; $ffff8201 und $ffff8203 auslesen
@@ -28,6 +31,7 @@ Physbase:
  beq.b    phb_st
  move.b   $ffff820d,d0             ; STe
 phb_st:
+     ENDIF
  rte
 
 **********************************************************************
@@ -45,7 +49,7 @@ Logbase:
 *
 
 Getrez:
-     IFNE HADES
+     IFNE HADES|RAVEN
  moveq #2,d0
  rte
      ELSE

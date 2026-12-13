@@ -60,7 +60,12 @@ COMMAND		EQU	$37			; "Apple"-Taste fr Calamus-Untersttzung
 XFS95     EQU  0
 	INCLUDE "HADES.INC"
 	ELSE
+	IFNE RAVEN
+XFS95     EQU  0
+	INCLUDE "RAVEN.INC"
+	ELSE
 XFS95     EQU  1
+	ENDIF
 	ENDIF
 
 	EXPORT      _start
@@ -595,6 +600,13 @@ syshdr_code:
 ;                             ;    (geht auch fr mc68040)
  clr.b    sctr2               ;vme int off, scsi count0/eop und buserror off
      ELSE
+     IFNE RAVEN
+ move     #$2700,sr
+ clr.l    d0                  ; Cache aus
+ DC.W     cpusha              ; Caches zurckschreiben
+ DC.W     _movec,_cacr        ; Cache setzen
+ DC.W     cinva               ; caches invalid
+     ELSE
  move     #$2700,sr
  move.w   #$100,$ffff8606          ; 3.06: DMA-Write an Peripherie
  move.w   #0,$ffff8606             ; 3.06: DMA-Read (nur Leitung geklappert)
@@ -620,6 +632,7 @@ syshdr_l1:
  pmove    long_zero,tt1
  frestore long_zero                ; fr 68882
 bot_ok1:
+     ENDIF
      ENDIF
 
 
@@ -684,11 +697,19 @@ bot_aestpa:
 
 * Installation einiger Exception-Vektoren fr Disk und Ausgabe
 
+     IFNE RAVEN
+ move.l   #dummy_hdv_init,hdv_init
+ move.l   #dummy_rwabs,hdv_rw
+ move.l   #dummy_getbpb,hdv_bpb
+ move.l   #dummy_mediach,hdv_mediach
+ move.l   #dummy_boot,hdv_boot
+     ELSE
  move.l   #flp_hdv_init,hdv_init
  move.l   #flp_rwabs,hdv_rw
  move.l   #flp_getbpb,hdv_bpb
  move.l   #flp_mediach,hdv_mediach
  move.l   #flp_boot,hdv_boot
+     ENDIF
  move.l   #FDC_TIMEOUT,flptimeout
  move.l   #bcostat_prt,prv_lsto
  move.l   #bconout_prt,prv_lst
@@ -794,7 +815,7 @@ bot_skip_2_63:
 ; 68060: jede Menge Schweinkram (hier nur fr den Hades einbinden)
 ;
 
-     IFNE HADES
+     IFNE HADES|RAVEN
  cmp.w    #60,cpu_typ              ; 68060: movep bringt Bomben!
  bcs.b    excp_00
  move.l   #unim_int_instr,$f4.w
@@ -860,6 +881,7 @@ bot_loop4:
 
 * TOS 2.05 hat folgende Initialisierung:
 
+     IFEQ RAVEN
  movea.l  8,a0
  movea.l  sp,a1
  move.l   #bot_l2,8
@@ -868,6 +890,7 @@ bot_loop4:
 bot_l2:
  move.l   a0,8
  movea.l  a1,sp
+     ENDIF
 
 * MFP und Vektoren initialisieren
 
@@ -898,7 +921,7 @@ bot_l3:
 
 ; Aufl”sung setzen (MagiX)
 
-     IFNE HADES
+     IFNE HADES|RAVEN
  move.b   #2,sshiftmd.w            ; Aufl”sung: ST-High
      ELSE
  cmpi.b   #4,machine_type          ; Falcon?
@@ -1033,6 +1056,12 @@ no_magic_pc:
 
 * Prozessorcaches und PMMU initialisieren
 
+     IFNE RAVEN
+ move.l   #$a0c08000,d0            ; 68060: Caches, Branch-Cache, Store-Buffer an
+ nop
+ movec    d0,cacr
+ nop
+     ELSE
      IFNE HADES
  cmp.w    #40,cpu_typ         ; ab 040er CPU: hier keine Init mehr?!?
  bcc.b    bot_cpu_weiter
@@ -1059,9 +1088,10 @@ bot_cpu_nopmmu:
                               ; $2000: write allocate
  movec    d0,cacr
 bot_cpu_weiter:
+     ENDIF
 
 ;
-     IFEQ HADES
+     IFEQ HADES|RAVEN
  cmp.b    #4,machine_type
  bne.b    try_ext_scsidrvr
  bsr      dsp_stdinit              ;DSP-Code hochladen
@@ -1114,6 +1144,7 @@ try_ext_scsidrvr:
 
 ;Test auf SCSI-RAM. Setze Busfehlervektor fr den Fall, daž die
 ; Systemvariable $868 Schrott enthalten sollte.
+     IFEQ RAVEN
  movea.l  8.w,a0
  movea.l  sp,a1
  move.l   #no_scsiram,8.w          ;Busfehlervektor setzen
@@ -1135,6 +1166,7 @@ no_scsiram:
  movea.l  a1,sp
  move.l   a0,8.w                   ;Busfehlervektor zurck
 ;
+     ENDIF
 try_dskboot:
  move.l   hdv_rw,-(sp)
  bsr      dskboot                  ; von Floppy booten
@@ -1148,8 +1180,15 @@ try_dskboot:
  jsr      secb_ext                 ; (Sektorpufferliste!)
  move.b   #3,machine_type          ; wieder TT eintragen
      ELSE
+     IFNE RAVEN
+ move.b   #4,machine_type          ; Booten von IDE erzwingen
+ bsr      dmaboot                  ; von IDE booten
+ jsr      secb_ext                 ; (Sektorpufferliste!)
+ clr.b    machine_type             ; wieder ST eintragen
+     ELSE
  bsr      dmaboot                  ; von SCSI und ACSI booten
  jsr      secb_ext                 ; (Sektorpufferliste!)
+     ENDIF
      ENDIF
 
 boot_no_dma:
@@ -1286,7 +1325,7 @@ int_vbl:
  bmi      ivbl_locked              ; ja, ende
  movem.l  d0/d1/d2/d3/d4/d5/d6/d7/a0/a1/a2/a3/a4/a5/a6,-(sp)
  addq.l   #1,_vbclock              ; Anzahl aller VBL-Routinen mitz„hlen
-     IFEQ HADES
+     IFEQ HADES|RAVEN
  tst.b    machine_type
  beq.b    ivbl_st                  ; kein DMA-Sound !
 
@@ -1369,7 +1408,7 @@ ivbl_monitor_change:
 ivbl_monitor_ok:
      ENDIF
  jsr      vdi_cursor               ; Cursorblinken
-     IFEQ HADES
+     IFEQ HADES|RAVEN
  move.w   palette_last.w,d1        ; Palette fr den Falcon „ndern?
  bmi.s    ivbl_setcolor
 
@@ -2566,9 +2605,15 @@ bconout_midi:
  move.w   (a0),d1
 _bconout_midi:
 bcomidi_loop:
+     IFNE RAVEN
+ btst     #7,RAVEN_PADDR_MFP2+$2D  ; MFP2-RS232 Sendepuffer leer?
+ beq.b    bcomidi_loop
+ move.b   d1,RAVEN_PADDR_MFP2+$2F
+     ELSE
  btst     #1,midictl             ; MIDI-ACIA
  beq.b    bcomidi_loop
  move.b   d1,midi             ; MIDI-Senderegister
+     ENDIF
  rts
 
 
@@ -2766,11 +2811,21 @@ bcostat_con:
  rts
 
 bcostat_ikbd:
+     IFNE RAVEN
+ move.b   RAVEN_PADDR_UART1+RAVEN_UART_LSR,d2
+ lsr.b    #4,d2                    ; THR leer -> Bit 1
+     ELSE
  move.b   keyctl,d2             ; IKBD-ACIA
+     ENDIF
  bra.b    _bcostat
 
 bcostat_midi:
+     IFNE RAVEN
+ move.b   RAVEN_PADDR_MFP2+$2D,d2
+ lsr.b    #6,d2                    ; Sendepuffer leer -> Bit 1
+     ELSE
  move.b   midictl,d2             ; MIDI-ACIA
+     ENDIF
 _bcostat:
  moveq    #-1,d0
  btst     #1,d2
@@ -2786,7 +2841,11 @@ bconout_ikbd:
    move.w   (a0),d1
 
 _bconout_ikbd:
+     IFNE RAVEN
+   btst     #5,RAVEN_PADDR_UART1+RAVEN_UART_LSR
+     ELSE
    btst     #1,keyctl            ;Keyboard-ACIA
+     ENDIF
    beq.b    _bconout_ikbd        ;Sender noch nicht bereit
 
    move.w    d0,-(sp)
@@ -2797,7 +2856,11 @@ _o_ikbd_wait:
    cmp.b    tcdr,d2
    beq.b    _o_ikbd_wait
    dbf      d0,_o_ikbd_timc
+     IFNE RAVEN
+   move.b   d1,RAVEN_PADDR_UART1+RAVEN_UART_THR
+     ELSE
    move.b   d1,keybd             ;Zeichen in Senderegister schreiben
+     ENDIF
    move.w (sp)+,d0
    rts
 
@@ -3301,9 +3364,22 @@ imfp_loop:
  bsr      _mfpint
  dbf      d7,imfp_loop
 
+     IFNE RAVEN
+ move.l   #key_int,$74.w           ; Keyboard: UART1 RX, IPL 5
+ or.b     #$01,RAVEN_PADDR_UART1+RAVEN_UART_FCR  ; RX-FIFO an
+ move.b   #$01,RAVEN_PADDR_UART1+RAVEN_UART_IER  ; RX-Interrupt an
+
+ bclr     #4,RAVEN_PADDR_MFP2+$07  ; MIDI: MFP2 RS232 Puffer voll
+ bclr     #4,RAVEN_PADDR_MFP2+$0B
+ bclr     #4,RAVEN_PADDR_MFP2+$0F
+ bclr     #4,RAVEN_PADDR_MFP2+$13
+ move.l   #midi_int,$170.w
+ bset     #4,RAVEN_PADDR_MFP2+$07
+     ELSE
  lea      midikey_int(pc),a2
  moveq    #6,d0
  bsr      _mfpint
+     ENDIF
 
  lea      int_mfp2(pc),a2          ; CTS- Interruptroutine
  moveq    #2,d0
@@ -4064,6 +4140,11 @@ ci_0:
 * Bestimmung des Prozessors
 *
 
+     IFNE RAVEN
+get_cpu_typ:
+ moveq    #60,d0
+ rts
+     ELSE
      IFEQ HADES
 get_cpu_typ:
  move.l   sp,a0                    ; Hier Stack retten wegen ggf. Exception
@@ -4142,6 +4223,7 @@ cpu_40_60_ok:
 set_cpu_typ:
  move.l   a0,sp                    ; Stack wiederherstellen
  rts
+     ENDIF
      ENDIF
 
      IFNE HADES
@@ -4394,6 +4476,11 @@ pmmu_tt1:
      IFNE    HADES
      INCLUDE "HAD_SCSI.S"
      INCLUDE "UNIM_INT.S"
+     ENDIF
+
+     IFNE    RAVEN
+exception EQU exc11                ; Line-F
+     INCLUDE "MODULES\UNIM_INT.S"
      ENDIF
      
      END

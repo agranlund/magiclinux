@@ -387,6 +387,7 @@ dma_noide:
      
 ;SCSI
 db_scsidev:
+     IFEQ RAVEN
  movea.l  8.w,a0                   ; TT/Medusa mit "echtem" SCSI-Chip?
  movea.l  sp,a1
  move.l   #dma_noscsi,8.w          ; Busfehlervektor setzen
@@ -462,6 +463,7 @@ db_ac_loop:
                                    ;   versuche Bootsektor auszufÅhren
  tst.w    d0
  bne.b    db_ac_loop               ; Fehler beim AusfÅhren des Bootsektors
+     ENDIF
      
 dmab_ende:
  rts
@@ -683,6 +685,36 @@ cps_20:
  move.l   (a1)+,(a0)+
  dbra     d0,cps_20
  rts
+
+     IFNE RAVEN
+**********************************************************************
+*
+* Raven hat keine Floppy
+*
+
+dummy_hdv_init:
+ move.l   #$52,maxacctim           ; 0,4sec
+ clr.w    _nflops
+ clr.w    mediach_statx            ; 2*char, fÅr A: und B: kein Diskwechsel
+ clr.w    current_disk             ; Disk A: liegt in Drive A:
+ rts
+
+dummy_rwabs:
+ moveq    #EUNDEV,d0
+ rts
+
+dummy_getbpb:
+ moveq    #0,d0                    ; NULL-Zeiger, d.h. BPB ist ungÅltig
+ rts
+
+dummy_mediach:
+ moveq    #EUNDEV,d0
+ rts
+
+dummy_boot:
+ moveq    #1,d0
+ rts
+     ENDIF
 
 
 **********************************************************************

@@ -147,10 +147,19 @@ wait_for_ready (IDEREGS *ide, ULONG timeout)
 	
 	until = *_hz_200 + timeout;
 	
+#if RAVEN
+	status = ide->asrdor;
+	while (status & 0x80)
+	{
+		status = ide->asrdor;
+		if (*_hz_200 > until) return TIMEOUT;
+	}
+#else
 	while (*GPIP & 0x20)
 		if (*_hz_200 > until) return TIMEOUT;		
 	
 	status = ide->srcr;
+#endif
 
 	if (status & (IDE_SERR|IDE_SDRQ))
 		return status;
@@ -167,7 +176,11 @@ ide_identify (int device, void *data)
 	idestatus status;
 
 	ide->sdh = ((device & 7) << 4) | 0xa0;
+#if RAVEN
+	ide->asrdor = 0x02;	/* keine Interrupts */
+#else
 	ide->asrdor = 0;
+#endif
 	ide->srcr = IDE_IDENTIFY;
 	
 	status = wait_for_ready (ide, LONG_TIMEOUT);
@@ -232,10 +245,14 @@ ide_diagnostic (void)
 	ide->asrdor = 0;
 	ide->srcr = IDE_DIAGNOSTIC;
 
+#if RAVEN
+	wait_for_ready (ide, LONG_TIMEOUT);
+#else
 	until = *_hz_200 + LONG_TIMEOUT;
 	
 	while (*GPIP & 0x20)
 		if (*_hz_200 > until) return TIMEOUT;		
+#endif
 	
 	return ide->er;
 }
